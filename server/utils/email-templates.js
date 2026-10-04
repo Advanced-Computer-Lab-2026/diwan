@@ -42,3 +42,31 @@ Your Diwan password was just changed and you were logged out on all devices. If 
   );
   return { subject, text, html };
 }
+
+export function advisorAddedEmail({ fullName, coordinatorName }) {
+  const subject = 'You have been added to the Diwan advising system';
+  const text = `Hello ${fullName},
+
+${coordinatorName} has added you to the Diwan advising system. You can now log in to view advising students and work on their schedules.`;
+  const html = layout(
+    'Added to the advising system',
+    `<p>Hello ${escapeHtml(fullName)},</p>
+  <p>${escapeHtml(coordinatorName)} has added you to the Diwan advising system.</p>
+  <p>You can now log in to view advising students and work on their schedules.</p>`,
+  );
+  return { subject, text, html };
+}
+
+export function advisorRemovedEmail({ fullName, coordinatorName }) {
+  const subject = 'You have been removed from the Diwan advising system';
+  const text = `Hello ${fullName},
+
+${coordinatorName} has removed you from the Diwan advising system. You can no longer act as an advisor. Your account and your previous advising actions are kept.`;
+  const html = layout(
+    'Removed from the advising system',
+    `<p>Hello ${escapeHtml(fullName)},</p>
+  <p>${escapeHtml(coordinatorName)} has removed you from the Diwan advising system, so you can no longer act as an advisor.</p>
+  <p>Your account and your previous advising actions are kept.</p>`,
+  );
+  return { subject, text, html };
+}

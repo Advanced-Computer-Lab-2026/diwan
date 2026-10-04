@@ -30,7 +30,7 @@ Diwan is a university scheduling and advising system. It manages course catalogu
 - `models/password-reset-model.js`: one document per reset attempt. Only HMAC hashes of the code and reset token are stored (TTL-indexed).
 - `routes/index.js`: mounts every feature router once under `/api`. Each feature area owns its own `routes/<area>-routes.js` file; add routes there rather than editing `app.js` or `index.js`.
 - `controllers/<area>-controller.js`: request handlers. `validators/<area>-validators.js`: the zod schemas passed to `validate`.
-- `middleware/`: `require-auth.js` (sets `req.user`, `req.authSession`), `require-role.js`, `validate.js`, `rate-limit.js`, `error-handler.js`, `not-found.js`.
+- `middleware/`: `require-auth.js` (sets `req.user`, `req.authSession`), `require-role.js`, `require-advising-member.js`, `validate.js`, `rate-limit.js`, `error-handler.js`, `not-found.js`.
 - `utils/`: `app-error.js`, `auth-token.js` (JWT + cookie helpers), `access.js` (`assertSelfOrRole`), `send-email.js` + `email-templates.js` (see Email below).
 - `seed/index.js`: `npm run seed` wipes and recreates demo data, needed because evaluators cannot edit the DB. It runs the seeders in the `seeders` array in order. Each feature adds its own `seed/<area>-seed.js` and registers it there. `users-seed.js` creates 21 accounts (all roles, inactive ones, advisors in and not yet in the advising system, normal/advising/probation students), all with password `SEED_DEFAULT_PASSWORD` (default `Diwan@2026`). Refuses to run when `NODE_ENV=production`.
 
@@ -44,6 +44,15 @@ Diwan is a university scheduling and advising system. It manages course catalogu
   3. `POST /password-reset/confirm` `{ resetToken, newPassword }`: the password needs 8+ characters, a letter and a number, and must differ from the current one. Success logs the user out on all devices and sends a "password changed" email.
 - Rate limits (per IP + email, 15 minutes): 10 failed logins, 5 reset requests, 15 failed code checks. Exceeding them returns 429 `TOO_MANY_REQUESTS`.
 - Postman: `postman/auth.postman_collection.json` and `postman/password-reset.postman_collection.json` (run `npm run seed` first, then run each collection top to bottom; the reset collection explains where to paste the code). Add each feature's requests as its own `postman/<area>.postman_collection.json`.
+
+## Advisors API (`/api/advisors`)
+Coordinator only (`requireAuth` + `requireRole(ROLES.COORDINATOR)`). Advisor accounts already exist; adding or removing only changes `isAdvisingMember`, so the account and its history are never deleted.
+- `GET /`: advisors in the advising system with their `assignedStudentCount`. Paginated (`page`, `limit` up to 100).
+- `GET /lookup?email=`: the advisor's `fullName`, `isActive` and `isAdvisingMember`, shown before adding (Req 11). 404 `ADVISOR_NOT_FOUND` when no advisor account uses the email.
+- `POST /` `{ email }`: adds the advisor (Req 11). 409 `ACCOUNT_INACTIVE` or `ADVISOR_ALREADY_ADDED`.
+- `DELETE /:email`: removes the advisor (Req 12). 409 `ADVISOR_NOT_IN_SYSTEM`, or `ADVISOR_HAS_STUDENTS` while advising students are still assigned to them (reassign first).
+- Adding and removing email the advisor (Req 13, `advisorAddedEmail` / `advisorRemovedEmail`). A failed email is logged and does not fail the request.
+- `requireAdvisingMember` (after `requireAuth`) returns 403 `NOT_ADVISING_MEMBER` for an advisor who was removed from the advising system. Put it on every advisor-only route.
 
 ## Backend Conventions
 - **Auth**: a JWT holding the session id is sent in the httpOnly cookie `diwan_token` (a `Bearer` header also works, for Postman). `requireAuth` reloads the user and session on every request, so deactivation and logout take effect immediately (401 = not logged in or session invalid, 403 `ACCOUNT_INACTIVE` = deactivated).

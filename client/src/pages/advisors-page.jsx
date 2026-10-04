@@ -125,7 +125,7 @@ export function AdvisorsPage() {
   }, [loadAdvisors]);
 
   function handleAdded(advisor) {
-    setMessage({ tone: 'success', text: `${advisor.fullName} was added to the advising system.` });
+    setMessage({ tone: 'success', text: `${advisor.fullName} was added to the advising system and notified by email.` });
     loadAdvisors();
   }
 
@@ -133,7 +133,7 @@ export function AdvisorsPage() {
     setRemoving(true);
     try {
       await removeAdvisor(pendingRemoval.email);
-      setMessage({ tone: 'success', text: `${pendingRemoval.fullName} was removed from the advising system.` });
+      setMessage({ tone: 'success', text: `${pendingRemoval.fullName} was removed from the advising system and notified by email.` });
       setPendingRemoval(null);
       loadAdvisors();
     } catch (error) {
