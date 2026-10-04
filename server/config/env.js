@@ -9,6 +9,8 @@ const envSchema = z.object({
   CLIENT_URL: z.url().default('http://127.0.0.1:5173'),
   JWT_SECRET: z.string().min(32, 'JWT_SECRET must be at least 32 characters'),
   SESSION_TTL_HOURS: z.coerce.number().positive().default(24),
+  // Password given to every account created by `npm run seed`.
+  SEED_DEFAULT_PASSWORD: z.string().min(8, 'SEED_DEFAULT_PASSWORD must be at least 8 characters').default('Diwan@2026'),
 });
 
 const parsed = envSchema.safeParse(process.env);
