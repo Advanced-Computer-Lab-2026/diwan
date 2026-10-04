@@ -28,8 +28,16 @@ Diwan is a university scheduling and advising system. It manages course catalogu
   - `password` is `select: false` and is hashed in a pre-save hook. The model's hooks run only on `create()`/`save()`: change email, role or password via `save()`, never `updateOne`/`findByIdAndUpdate`. `insertMany` also skips hashing.
 - `models/session-model.js`: one document per login (TTL-indexed on `expiresAt`). Logout sets `revokedAt`.
 - `routes/index.js`: mounts every feature router once under `/api`. Each feature area owns its own `routes/<area>-routes.js` file; add routes there rather than editing `app.js` or `index.js`.
+- `controllers/<area>-controller.js`: request handlers. `validators/<area>-validators.js`: the zod schemas passed to `validate`.
 - `middleware/`: `require-auth.js` (sets `req.user`, `req.authSession`), `require-role.js`, `validate.js`, `error-handler.js`, `not-found.js`.
 - `utils/`: `app-error.js`, `auth-token.js` (JWT + cookie helpers), `access.js` (`assertSelfOrRole`).
+- `seed/index.js`: `npm run seed` wipes and recreates demo data, needed because evaluators cannot edit the DB. It runs the seeders in the `seeders` array in order. Each feature adds its own `seed/<area>-seed.js` and registers it there. `users-seed.js` creates 21 accounts (all roles, inactive ones, advisors in and not yet in the advising system, normal/advising/probation students), all with password `SEED_DEFAULT_PASSWORD` (default `Diwan@2026`). Refuses to run when `NODE_ENV=production`.
+
+## Auth API (`/api/auth`)
+- `POST /login` `{ email, password }`: sets the `diwan_token` cookie and returns `{ data: { user } }`. Errors: 400 `VALIDATION_ERROR` (non-GUC email etc.), 401 `INVALID_CREDENTIALS` (same response for an unknown email or a wrong password), 403 `ACCOUNT_INACTIVE` (only after a correct password).
+- `POST /logout`: revokes the session in MongoDB and clears the cookie. Always returns 200.
+- `GET /me`: the logged-in user (`requireAuth`).
+- Postman: `postman/auth.postman_collection.json` (run `npm run seed` first, then run the collection top to bottom). Add each feature's requests as its own `postman/<area>.postman_collection.json`.
 
 ## Backend Conventions
 - **Auth**: a JWT holding the session id is sent in the httpOnly cookie `diwan_token` (a `Bearer` header also works, for Postman). `requireAuth` reloads the user and session on every request, so deactivation and logout take effect immediately (401 = not logged in or session invalid, 403 `ACCOUNT_INACTIVE` = deactivated).
@@ -44,6 +52,7 @@ From `server/` (copy `.env.example` to `.env` first and set `MONGODB_URI` and a 
 - `npm install`: install dependencies.
 - `npm run dev`: start the API with auto-reload (nodemon).
 - `npm start`: start the API.
+- `npm run seed`: reset the database to the demo data (deletes existing users and sessions).
 
 ## Development Standards
 All code changes must strictly adhere to the conventions defined in `PROJECT_CONVENTIONS.md`. This includes:
