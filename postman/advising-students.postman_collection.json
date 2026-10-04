@@ -1,0 +1,458 @@
+{
+  "info": {
+    "name": "Diwan - Advising students (Advisor)",
+    "description": "Req 50-53. Run `npm run seed` first, then run the folders top to bottom. Postman keeps the login cookie between requests, so the order matters. The status and request-type filters are not tested yet because the workflow summary is a stub (Req 6).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://127.0.0.1:5001/api"
+    },
+    {
+      "key": "password",
+      "value": "Diwan@2026"
+    },
+    {
+      "key": "advisorEmail",
+      "value": "ahmed.zaki@guc.edu.eg"
+    },
+    {
+      "key": "nonMemberEmail",
+      "value": "omar.khaled@guc.edu.eg"
+    },
+    {
+      "key": "studentEmail",
+      "value": "salma.wael@student.guc.edu.eg"
+    },
+    {
+      "key": "studentId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "1 - Access rules",
+      "item": [
+        {
+          "name": "Login as a student",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{studentEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeds', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List as a student - forbidden",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Login as an advisor not in the advising system",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{nonMemberEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeds', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "List as non-member advisor - forbidden",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 403', () => pm.response.to.have.status(403));",
+                  "pm.test('Error code is NOT_ADVISING_MEMBER', () => pm.expect(pm.response.json().error.code).to.eql('NOT_ADVISING_MEMBER'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "2 - Req 50-52: list, search, filter",
+      "item": [
+        {
+          "name": "Login as an advising-system advisor",
+          "request": {
+            "method": "POST",
+            "url": "{{baseUrl}}/auth/login",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"email\": \"{{advisorEmail}}\",\n  \"password\": \"{{password}}\"\n}"
+            }
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Login succeeds', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 50 - list all advising students",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('Has data, page, limit, total', () => { pm.expect(b.data).to.be.an('array'); pm.expect(b).to.have.keys('data', 'page', 'limit', 'total'); });",
+                  "pm.test('Each item has the required fields', () => { pm.expect(b.data.length).to.be.above(0); b.data.forEach((s) => pm.expect(s).to.include.keys('id', 'fullName', 'email', 'studentId', 'major', 'currentSemester', 'assignedAdvisor', 'advisingReason', 'workflowStatus', 'blockingStep', 'lastUpdate')); });",
+                  "pm.test('Includes students of other advisors', () => { const names = new Set(b.data.map((s) => s.assignedAdvisor && s.assignedAdvisor.fullName)); pm.expect(names.size).to.be.above(1); });",
+                  "pm.collectionVariables.set('studentId', b.data[0].studentId);"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 51 - search by email fragment",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?q=MOHAMED.REDA",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Every result matches', () => { const d = pm.response.json().data; pm.expect(d.length).to.be.above(0); d.forEach((s) => pm.expect(s.email.toLowerCase().includes('mohamed.reda')).to.be.true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 51 - search by student ID",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?q=55-13021",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Every result matches', () => { const d = pm.response.json().data; pm.expect(d.length).to.be.above(0); d.forEach((s) => pm.expect(s.studentId.includes('55-13021')).to.be.true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 51 - regex characters are escaped (no match, no crash)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?q=%28",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('No results', () => pm.expect(pm.response.json().total).to.eql(0));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 52 - filter by major",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?major=CSEN",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Every result matches', () => { const d = pm.response.json().data; pm.expect(d.length).to.be.above(0); d.forEach((s) => pm.expect(s.major === 'CSEN').to.be.true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 52 - filter by advising reason",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?advisingReason=probation",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Every result matches', () => { const d = pm.response.json().data; pm.expect(d.length).to.be.above(0); d.forEach((s) => pm.expect(s.advisingReason === 'probation').to.be.true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 52 - My assigned students (advisor=me)",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?advisor=me",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Every result matches', () => { const d = pm.response.json().data; pm.expect(d.length).to.be.above(0); d.forEach((s) => pm.expect(s.assignedAdvisor && s.assignedAdvisor.fullName === 'Ahmed Zaki').to.be.true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Req 52 - combined filters",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?advisor=me&major=CSEN&advisingReason=probation",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Every result matches', () => { const d = pm.response.json().data; pm.expect(d.length).to.be.above(0); d.forEach((s) => pm.expect(s.major === 'CSEN' && s.advisingReason === 'probation' && s.assignedAdvisor && s.assignedAdvisor.fullName === 'Ahmed Zaki').to.be.true); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Pagination - limit 1",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?page=1&limit=1",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('One item, total counts all', () => { pm.expect(b.data.length).to.eql(1); pm.expect(b.limit).to.eql(1); pm.expect(b.total).to.be.above(1); });"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid advising reason - 400",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?advisingReason=nonsense",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Invalid advisor value - 400",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students?advisor=abc",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "name": "3 - Req 53: student details",
+      "item": [
+        {
+          "name": "Open an advising student",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students/{{studentId}}",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+                  "pm.test('Has the extra detail fields', () => pm.expect(pm.response.json().data).to.include.keys('gpa', 'completedHours', 'academicStanding', 'workflowStatus', 'blockingStep', 'lastUpdate'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Unknown student ID - 404",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students/99-9999",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+                  "pm.test('Error code is STUDENT_NOT_FOUND', () => pm.expect(pm.response.json().error.code).to.eql('STUDENT_NOT_FOUND'));"
+                ]
+              }
+            }
+          ]
+        },
+        {
+          "name": "Malformed student ID - 400",
+          "request": {
+            "method": "GET",
+            "url": "{{baseUrl}}/advising-students/abc",
+            "header": []
+          },
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+                  "pm.test('Error code is VALIDATION_ERROR', () => pm.expect(pm.response.json().error.code).to.eql('VALIDATION_ERROR'));"
+                ]
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}
