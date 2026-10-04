@@ -1,0 +1,32 @@
+:root {
+  --navy: #182b43;
+  --navy-deep: #122238;
+  --teal: #16686e;
+  --teal-hover: #10555a;
+  --teal-light: #e7f3ef;
+  --page: #f6f5f1;
+  --surface: #fffefa;
+  --text: #203147;
+  --muted: #626f7c;
+  --border: #e2e5e1;
+  --gold: #c7a56b;
+  --warning: #79511d;
+  --warning-light: #faf0da;
+  --danger: #a63535;
+  --radius: 12px;
+  --space-1: 4px;
+  --space-2: 8px;
+  --space-3: 12px;
+  --space-4: 16px;
+  --space-5: 24px;
+  --space-6: 32px;
+  --space-7: 48px;
+  --font-body: 'Avenir Next', 'Segoe UI', Arial, sans-serif;
+  --font-display: 'Iowan Old Style', 'Palatino Linotype', Georgia, serif;
+  font-family: var(--font-body);
+  color: var(--text);
+  background: var(--page);
+  font-synthesis: none;
+  text-rendering: optimizeLegibility;
+  -webkit-font-smoothing: antialiased;
+}
