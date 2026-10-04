@@ -1,0 +1,8 @@
+.advisor-form { display: flex; flex-direction: column; gap: 12px; }
+.advisor-form-row { display: flex; align-items: flex-end; gap: 12px; flex-wrap: wrap; }
+.advisor-form-field { flex: 1 1 280px; }
+.advisor-message { margin-bottom: 16px; }
+.advisor-confirm { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
+.advisor-confirm-actions { display: flex; gap: 10px; }
+.button-danger { background: var(--danger); color: white; }
+.button-danger:hover:not(:disabled) { background: #8c2b2b; }
