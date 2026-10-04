@@ -1,5 +1,6 @@
 import User from '../models/user-model.js';
 import Session from '../models/session-model.js';
+import PasswordReset from '../models/password-reset-model.js';
 import env from '../config/env.js';
 import { ROLES, STUDENT_TYPES, ACADEMIC_STANDINGS } from '../config/constants.js';
 
@@ -40,6 +41,7 @@ const students = [
 ];
 
 export default async function seedUsers() {
+  await PasswordReset.deleteMany({});
   await Session.deleteMany({});
   await User.deleteMany({});
 

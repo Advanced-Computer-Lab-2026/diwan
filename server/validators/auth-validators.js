@@ -10,6 +10,25 @@ const gucEmail = z
     error: 'Use your GUC email (@guc.edu.eg or @student.guc.edu.eg)',
   });
 
+const newPassword = z
+  .string({ error: 'New password is required' })
+  .min(8, { error: 'Password must be at least 8 characters' })
+  .max(128, { error: 'Password is too long' })
+  .regex(/[A-Za-z]/, { error: 'Password must contain a letter' })
+  .regex(/\d/, { error: 'Password must contain a number' });
+
+export const passwordResetRequestSchema = z.object({ email: gucEmail });
+
+export const passwordResetVerifySchema = z.object({
+  email: gucEmail,
+  otp: z.string({ error: 'Code is required' }).trim().regex(/^\d{6}$/, { error: 'The code is 6 digits' }),
+});
+
+export const passwordResetConfirmSchema = z.object({
+  resetToken: z.string({ error: 'Reset token is required' }).regex(/^[a-f0-9]{64}$/, { error: 'Invalid reset token' }),
+  newPassword,
+});
+
 export const loginSchema = z.object({
   email: gucEmail,
   password: z

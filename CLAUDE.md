@@ -27,17 +27,23 @@ Diwan is a university scheduling and advising system. It manages course catalogu
   - Staff emails must end in `@guc.edu.eg`, student emails in `@student.guc.edu.eg`. Student IDs match `XX-XXXX` or `XX-XXXXX`.
   - `password` is `select: false` and is hashed in a pre-save hook. The model's hooks run only on `create()`/`save()`: change email, role or password via `save()`, never `updateOne`/`findByIdAndUpdate`. `insertMany` also skips hashing.
 - `models/session-model.js`: one document per login (TTL-indexed on `expiresAt`). Logout sets `revokedAt`.
+- `models/password-reset-model.js`: one document per reset attempt. Only HMAC hashes of the code and reset token are stored (TTL-indexed).
 - `routes/index.js`: mounts every feature router once under `/api`. Each feature area owns its own `routes/<area>-routes.js` file; add routes there rather than editing `app.js` or `index.js`.
 - `controllers/<area>-controller.js`: request handlers. `validators/<area>-validators.js`: the zod schemas passed to `validate`.
-- `middleware/`: `require-auth.js` (sets `req.user`, `req.authSession`), `require-role.js`, `validate.js`, `error-handler.js`, `not-found.js`.
-- `utils/`: `app-error.js`, `auth-token.js` (JWT + cookie helpers), `access.js` (`assertSelfOrRole`).
+- `middleware/`: `require-auth.js` (sets `req.user`, `req.authSession`), `require-role.js`, `validate.js`, `rate-limit.js`, `error-handler.js`, `not-found.js`.
+- `utils/`: `app-error.js`, `auth-token.js` (JWT + cookie helpers), `access.js` (`assertSelfOrRole`), `send-email.js` + `email-templates.js` (see Email below).
 - `seed/index.js`: `npm run seed` wipes and recreates demo data, needed because evaluators cannot edit the DB. It runs the seeders in the `seeders` array in order. Each feature adds its own `seed/<area>-seed.js` and registers it there. `users-seed.js` creates 21 accounts (all roles, inactive ones, advisors in and not yet in the advising system, normal/advising/probation students), all with password `SEED_DEFAULT_PASSWORD` (default `Diwan@2026`). Refuses to run when `NODE_ENV=production`.
 
 ## Auth API (`/api/auth`)
 - `POST /login` `{ email, password }`: sets the `diwan_token` cookie and returns `{ data: { user } }`. Errors: 400 `VALIDATION_ERROR` (non-GUC email etc.), 401 `INVALID_CREDENTIALS` (same response for an unknown email or a wrong password), 403 `ACCOUNT_INACTIVE` (only after a correct password).
 - `POST /logout`: revokes the session in MongoDB and clears the cookie. Always returns 200.
 - `GET /me`: the logged-in user (`requireAuth`).
-- Postman: `postman/auth.postman_collection.json` (run `npm run seed` first, then run the collection top to bottom). Add each feature's requests as its own `postman/<area>.postman_collection.json`.
+- Password reset (Req 2), three steps:
+  1. `POST /password-reset/request` `{ email }`: emails a 6-digit code, valid for `OTP_TTL_MINUTES` (default 10). Always returns the same 200, so it cannot reveal which emails exist. Inactive accounts get no email. A new code can be requested only after 60 seconds.
+  2. `POST /password-reset/verify` `{ email, otp }`: returns `{ resetToken }`. A code works once, and 5 wrong attempts lock it (`OTP_LOCKED`).
+  3. `POST /password-reset/confirm` `{ resetToken, newPassword }`: the password needs 8+ characters, a letter and a number, and must differ from the current one. Success logs the user out on all devices and sends a "password changed" email.
+- Rate limits (per IP + email, 15 minutes): 10 failed logins, 5 reset requests, 15 failed code checks. Exceeding them returns 429 `TOO_MANY_REQUESTS`.
+- Postman: `postman/auth.postman_collection.json` and `postman/password-reset.postman_collection.json` (run `npm run seed` first, then run each collection top to bottom; the reset collection explains where to paste the code). Add each feature's requests as its own `postman/<area>.postman_collection.json`.
 
 ## Backend Conventions
 - **Auth**: a JWT holding the session id is sent in the httpOnly cookie `diwan_token` (a `Bearer` header also works, for Postman). `requireAuth` reloads the user and session on every request, so deactivation and logout take effect immediately (401 = not logged in or session invalid, 403 `ACCOUNT_INACTIVE` = deactivated).
@@ -46,13 +52,14 @@ Diwan is a university scheduling and advising system. It manages course catalogu
 - **Errors**: throw `new AppError(status, message, { code, details })`. Express 5 forwards async errors automatically, so no try/catch or async wrapper is needed. Mongoose validation, cast, duplicate-key and body-parser errors are mapped automatically.
 - **Response shape**: success `{ data }`, lists `{ data, page, limit, total }`, errors `{ error: { message, code, details } }`.
 - **Files**: kebab-case with a role suffix (`term-model.js`, `term-controller.js`, `term-routes.js`).
+- **Email**: `await sendEmail({ to, ...someTemplate({ ... }) })` from `utils/send-email.js`, with templates added to `utils/email-templates.js` (each returns `{ subject, text, html }`). Without `SMTP_HOST` in `.env`, emails are printed in the server console instead of sent. `MAIL_OVERRIDE_TO` redirects every email to one inbox, for demo accounts that have no real mailbox.
 
 ## Development Commands
 From `server/` (copy `.env.example` to `.env` first and set `MONGODB_URI` and a `JWT_SECRET` of at least 32 characters; the server refuses to start without them):
 - `npm install`: install dependencies.
 - `npm run dev`: start the API with auto-reload (nodemon).
 - `npm start`: start the API.
-- `npm run seed`: reset the database to the demo data (deletes existing users and sessions).
+- `npm run seed`: reset the database to the demo data (deletes existing users, sessions and password resets).
 
 ## Development Standards
 All code changes must strictly adhere to the conventions defined in `PROJECT_CONVENTIONS.md`. This includes:
