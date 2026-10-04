@@ -1,5 +1,7 @@
 import User from '../models/user-model.js';
 import AppError from '../utils/app-error.js';
+import sendEmail from '../utils/send-email.js';
+import { advisorAddedEmail, advisorRemovedEmail } from '../utils/email-templates.js';
 import { ROLES, STUDENT_TYPES } from '../config/constants.js';
 
 function toAdvisorSummary(advisor, assignedStudentCount) {
@@ -11,6 +13,14 @@ function toAdvisorSummary(advisor, assignedStudentCount) {
     isAdvisingMember: advisor.isAdvisingMember,
     ...(assignedStudentCount !== undefined && { assignedStudentCount }),
   };
+}
+
+// Req 13. The membership change is already saved, so a failed email must not fail the request.
+function notifyAdvisor(advisor, template, coordinator) {
+  sendEmail({
+    to: advisor.email,
+    ...template({ fullName: advisor.fullName, coordinatorName: coordinator.fullName }),
+  }).catch((error) => console.error(`Advisor email to ${advisor.email} failed:`, error.message));
 }
 
 // Advisor accounts already exist (there is no sign-up); this only finds them.
@@ -84,6 +94,7 @@ export async function addAdvisor(req, res) {
 
   advisor.isAdvisingMember = true;
   await advisor.save();
+  notifyAdvisor(advisor, advisorAddedEmail, req.user);
 
   res.json({ data: toAdvisorSummary(advisor, 0) });
 }
@@ -111,6 +122,7 @@ export async function removeAdvisor(req, res) {
 
   advisor.isAdvisingMember = false;
   await advisor.save();
+  notifyAdvisor(advisor, advisorRemovedEmail, req.user);
 
   res.json({ data: toAdvisorSummary(advisor, 0) });
 }
