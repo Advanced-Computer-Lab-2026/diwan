@@ -3,7 +3,16 @@ import mongoose from 'mongoose';
 const academicTermSchema = new mongoose.Schema(
   {
     season: { type: String, enum: ['Winter', 'Spring', 'Summer'], required: true },
-    year: { type: Number, required: true, min: 2000 },
+    // e.g. "2025/2026": Winter 2025, Spring 2026 and Summer 2026 all belong to it
+    academicYear: {
+      type: String,
+      required: true,
+      match: [/^\d{4}\/\d{4}$/, 'Academic year must look like 2025/2026'],
+      validate: {
+        validator: (v) => Number(v.slice(5)) === Number(v.slice(0, 4)) + 1,
+        message: 'The second year must be the first year + 1, e.g. 2025/2026',
+      },
+    },
     termStart: { type: Date, required: true },
     termEnd: { type: Date, required: true },
     teachingStart: { type: Date, required: true },
@@ -16,7 +25,7 @@ const academicTermSchema = new mongoose.Schema(
 );
 
 // Only one Winter 2026, one Spring 2026, etc.
-academicTermSchema.index({ season: 1, year: 1 }, { unique: true });
+academicTermSchema.index({ season: 1, academicYear: 1 }, { unique: true });
 
 // Dates must be in a sensible order
 academicTermSchema.pre('validate', function () {
