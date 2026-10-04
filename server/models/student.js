@@ -41,9 +41,6 @@ const studentSchema = new mongoose.Schema({
   ],
   // Only change this with $inc so concurrent payments can't corrupt it
   walletBalance: { type: Number, default: 0, min: 0 },
-
-  // Normal students
-  scheduleTemplateId: { type: ObjectId, ref: 'ScheduleTemplate', default: null },
 });
 
 // Probation is GPA 3.70 or above (req 59)
