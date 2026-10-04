@@ -10,6 +10,7 @@ import courseRoutes from './course-routes.js';
 import courseOfferingRoutes from './course-offering-routes.js';
 import scheduleTemplateRoutes from './schedule-template-routes.js';
 import scheduleRoutes from './schedule-routes.js';
+import advisingStudentRoutes from './advising-student-routes.js';
 
 // Every feature area is mounted here once, so owners only edit their own route file.
 const router = Router();
@@ -25,5 +26,6 @@ router.use('/courses', courseRoutes);
 router.use('/course-offerings', courseOfferingRoutes);
 router.use('/schedule-templates', scheduleTemplateRoutes);
 router.use('/schedules', scheduleRoutes);
+router.use('/advising-students', advisingStudentRoutes);
 
 export default router;
