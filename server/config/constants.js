@@ -27,5 +27,11 @@ export const GPA_RANGE = Object.freeze({ MIN: 0.7, MAX: 5.0 });
 export const STAFF_EMAIL_PATTERN = /^[^\s@]+@guc\.edu\.eg$/i;
 export const STUDENT_EMAIL_PATTERN = /^[^\s@]+@student\.guc\.edu\.eg$/i;
 
+export const ADVISING_REASONS = Object.freeze({
+  PROBATION: 'probation',
+  GRADUATION_CHECK: 'graduation_check',
+  GENERAL: 'general',
+});
+
 // The spec says "XX-XXXX" but its own example (64-12345) has five digits, so accept both.
 export const STUDENT_ID_PATTERN = /^\d{2}-\d{4,5}$/;

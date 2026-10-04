@@ -6,6 +6,7 @@ import {
   STUDENT_TYPES,
   MAJORS,
   ACADEMIC_STANDINGS,
+  ADVISING_REASONS,
   GPA_RANGE,
   STAFF_EMAIL_PATTERN,
   STUDENT_EMAIL_PATTERN,
@@ -34,6 +35,7 @@ const studentSchema = new mongoose.Schema(
     gpa: { type: Number, min: GPA_RANGE.MIN, max: GPA_RANGE.MAX },
     completedHours: { type: Number, min: 0, default: 0 },
     assignedAdvisor: { type: mongoose.Schema.Types.ObjectId, ref: 'User', default: null },
+    advisingReason: { type: String, enum: Object.values(ADVISING_REASONS) },
   },
   { _id: false },
 );
