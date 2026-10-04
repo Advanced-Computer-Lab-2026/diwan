@@ -30,6 +30,15 @@ const studentSchema = new mongoose.Schema({
   ],
   advisorId: { type: ObjectId, ref: 'Advisor', default: null },
   assignedBy: { type: ObjectId, ref: 'Coordinator', default: null },
+    // Req 14: every assignment is kept, the newest is also in advisorId
+  advisorHistory: [
+    {
+      _id: false,
+      advisorId: { type: ObjectId, ref: 'Advisor', required: true },
+      assignedBy: { type: ObjectId, ref: 'Coordinator', required: true },
+      assignedAt: { type: Date, default: Date.now },
+    },
+  ],
   // Only change this with $inc so concurrent payments can't corrupt it
   walletBalance: { type: Number, default: 0, min: 0 },
 

@@ -9,7 +9,13 @@ const userSchema = new mongoose.Schema(
       unique: true,
       lowercase: true,
       trim: true,
-      match: [/^[^\s@]+@(student\.)?guc\.edu\.eg$/, 'Email must be a GUC email'],
+      validate: {
+        validator(v) {
+          const domain = this.role === 'student' ? /^[^\s@]+@student\.guc\.edu\.eg$/ : /^[^\s@]+@guc\.edu\.eg$/;
+          return domain.test(v);
+        },
+        message: 'Students need an @student.guc.edu.eg email; staff need an @guc.edu.eg email',
+      },
     },
     passwordHash: { type: String, required: true, select: false },
     isActive: { type: Boolean, default: true },
