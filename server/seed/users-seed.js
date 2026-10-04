@@ -38,6 +38,15 @@ const students = [
   { fullName: 'Ziad Emad', email: 'ziad.emad@student.guc.edu.eg', advisor: 'ahmed.zaki@guc.edu.eg', student: { studentId: '52-10915', studentType: ADVISING, major: 'CSEN', currentSemester: 9, gpa: 2.6, completedHours: 226 } },
   { fullName: 'Omar Tamer', email: 'omar.tamer@student.guc.edu.eg', advisor: 'yasmine.adel@guc.edu.eg', student: { studentId: '49-11188', studentType: ADVISING, major: 'CSEN', currentSemester: 10, gpa: 2.2, completedHours: 250 } },
   { fullName: 'Nada Hesham', email: 'nada.hesham@student.guc.edu.eg', student: { studentId: '61-12876', studentType: ADVISING, major: 'DMET', currentSemester: 3, gpa: 2.9, completedHours: 52 } },
+  // Team members' real GUC inboxes, so emailed features (e.g. password reset codes) can be demoed live.
+  { fullName: 'Abdelrahman Wasfy', email: 'abdelrahman.wasfy@student.guc.edu.eg', advisor: 'ahmed.zaki@guc.edu.eg', student: { studentId: '55-15101', studentType: ADVISING, major: 'CSEN', currentSemester: 7, gpa: 2.3, completedHours: 176 } },
+  { fullName: 'Hussein Elrayes', email: 'hussein.elrayes@student.guc.edu.eg', advisor: 'nour.elsayed@guc.edu.eg', student: { studentId: '58-15102', studentType: ADVISING, major: 'DMET', currentSemester: 6, gpa: 3.75, academicStanding: PROBATION, completedHours: 130 } },
+  { fullName: 'Ahmed Makhlouf', email: 'ahmed.ahmedmakhlouf@student.guc.edu.eg', advisor: 'yasmine.adel@guc.edu.eg', student: { studentId: '52-15103', studentType: ADVISING, major: 'CSEN', currentSemester: 9, gpa: 2.0, completedHours: 230 } },
+  { fullName: 'Bassel Abouyoussef', email: 'bassel.abouyoussef@student.guc.edu.eg', student: { studentId: '61-15104', studentType: ADVISING, major: 'DMET', currentSemester: 4, gpa: 2.8, completedHours: 80 } },
+  { fullName: 'Mohamed Asser', email: 'mohamed.mohamedasser@student.guc.edu.eg', student: { studentId: '58-15105', studentType: NORMAL, major: 'CSEN', currentSemester: 5, gpa: 1.7, completedHours: 128 } },
+  { fullName: 'Mohammad Haggag', email: 'mohammad.haggag@student.guc.edu.eg', student: { studentId: '58-15106', studentType: NORMAL, major: 'DMET', currentSemester: 5, gpa: 2.2, completedHours: 128 } },
+  { fullName: 'Omar Elsawaf', email: 'omar.elsawaf@student.guc.edu.eg', student: { studentId: '55-15107', studentType: NORMAL, major: 'CSEN', currentSemester: 7, gpa: 1.6, completedHours: 188 } },
+  { fullName: 'Marawan Mohamed', email: 'marawan.mohamed@student.guc.edu.eg', student: { studentId: '61-15108', studentType: NORMAL, major: 'DMET', currentSemester: 3, gpa: 2.5, completedHours: 64 } },
 ];
 
 export default async function seedUsers() {
