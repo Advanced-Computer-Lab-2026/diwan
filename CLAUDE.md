@@ -8,15 +8,18 @@ Diwan is a university scheduling and advising system. It manages course catalogu
 - **Advising Students**: Require personalized schedules created by Advisors/Coordinators, involving mandatory course selection, credit-hour allowance management, extra-hour requests (with payment processing), and graduation planning.
 
 ## Architecture & Structure
-The repository is currently in the documentation and requirements phase.
 - `docs/`: Contains the core specifications of the system.
-    - `functional_requirements.md`: Detailed list of all system requirements, including user roles (Student, Advisor, Coordinator, Administrator) and their specific actions.
-    - `non-functional_requirements.md`: System constraints and quality attributes.
-    - `MET_and_DMET_curriculum.md`: Curriculum details for the MET and DMET majors.
-- `reports/`: Placeholder for project reports.
+ - `functional_requirements.md`: Detailed list of all system requirements, including user roles (Student, Advisor, Coordinator, Administrator) and their specific actions.
+ - `non-functional_requirements.md`: System constraints and quality attributes.
+ - `MET_and_DMET_curriculum.md`: Curriculum details for the MET and DMET majors.
+ - `ACL Course Information.md`: Course rules, deadlines and grading.
+- `server/`: Express + Mongoose API (ES modules).
 
 ## Development Commands
-*Note: The codebase is currently in the requirements phase. No executable code or build scripts are present yet.*
+From `server/` (copy `.env.example` to `.env` first):
+- `npm install`: install dependencies.
+- `npm run dev`: start the API with auto-reload (nodemon).
+- `npm start`: start the API.
 
 ## Development Standards
 All code changes must strictly adhere to the conventions defined in `PROJECT_CONVENTIONS.md`. This includes:
