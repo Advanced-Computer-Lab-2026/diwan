@@ -1,45 +1,57 @@
 import { Router } from 'express';
-import { z } from 'zod';
 import requireAuth from '../middleware/require-auth.js';
 import requireRole from '../middleware/require-role.js';
 import validate from '../middleware/validate.js';
-import { ROLES, STAFF_EMAIL_PATTERN } from '../config/constants.js';
+import { ROLES } from '../config/constants.js';
+import {
+  listAdvisorsSchema,
+  advisorEmailQuerySchema,
+  advisorEmailBodySchema,
+  advisorEmailParamsSchema,
+  listAssignmentsSchema,
+  studentIdParamsSchema,
+  assignAdvisorBodySchema,
+} from '../validators/advisor-validators.js';
 import {
   listAdvisors,
   lookupAdvisor,
   addAdvisor,
   removeAdvisor,
 } from '../controllers/advisor-controller.js';
+import {
+  listAssignments,
+  assignAdvisor,
+  getAssignmentHistory,
+  getMyAdvisor,
+} from '../controllers/advisor-assignment-controller.js';
 
 // Owner: slot E (reqs 11-15)
 const router = Router();
 
-const advisorEmail = z
-  .string({ error: 'Enter the advisor\'s GUC email.' })
-  .trim()
-  .toLowerCase()
-  .regex(STAFF_EMAIL_PATTERN, 'Advisor emails must end in @guc.edu.eg.');
-
-const listAdvisorsSchema = z.object({
-  page: z.coerce.number().int().min(1).default(1),
-  limit: z.coerce.number().int().min(1).max(100).default(20),
-});
-
 const coordinatorOnly = [requireAuth, requireRole(ROLES.COORDINATOR)];
 
-router.get('/', ...coordinatorOnly, validate({ query: listAdvisorsSchema }), listAdvisors);
+// Req 15: an advising student's own advisor.
+router.get('/my-advisor', requireAuth, requireRole(ROLES.STUDENT), getMyAdvisor);
+
+// Req 14: assign or reassign advisors to advising students.
+router.get('/assignments', ...coordinatorOnly, validate({ query: listAssignmentsSchema }), listAssignments);
+router.put(
+  '/assignments/:studentId',
+  ...coordinatorOnly,
+  validate({ params: studentIdParamsSchema, body: assignAdvisorBodySchema }),
+  assignAdvisor,
+);
 router.get(
-  '/lookup',
+  '/assignments/:studentId/history',
   ...coordinatorOnly,
-  validate({ query: z.object({ email: advisorEmail }) }),
-  lookupAdvisor,
+  validate({ params: studentIdParamsSchema }),
+  getAssignmentHistory,
 );
-router.post('/', ...coordinatorOnly, validate({ body: z.object({ email: advisorEmail }) }), addAdvisor);
-router.delete(
-  '/:email',
-  ...coordinatorOnly,
-  validate({ params: z.object({ email: advisorEmail }) }),
-  removeAdvisor,
-);
+
+// Reqs 11-12: add or remove advisors from the advising system.
+router.get('/', ...coordinatorOnly, validate({ query: listAdvisorsSchema }), listAdvisors);
+router.get('/lookup', ...coordinatorOnly, validate({ query: advisorEmailQuerySchema }), lookupAdvisor);
+router.post('/', ...coordinatorOnly, validate({ body: advisorEmailBodySchema }), addAdvisor);
+router.delete('/:email', ...coordinatorOnly, validate({ params: advisorEmailParamsSchema }), removeAdvisor);
 
 export default router;

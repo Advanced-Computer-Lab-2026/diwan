@@ -46,13 +46,18 @@ Diwan is a university scheduling and advising system. It manages course catalogu
 - Postman: `postman/auth.postman_collection.json` and `postman/password-reset.postman_collection.json` (run `npm run seed` first, then run each collection top to bottom; the reset collection explains where to paste the code). Add each feature's requests as its own `postman/<area>.postman_collection.json`.
 
 ## Advisors API (`/api/advisors`)
-Coordinator only (`requireAuth` + `requireRole(ROLES.COORDINATOR)`). Advisor accounts already exist; adding or removing only changes `isAdvisingMember`, so the account and its history are never deleted.
+Coordinator only (`requireAuth` + `requireRole(ROLES.COORDINATOR)`) unless stated. Advisor accounts already exist; adding or removing only changes `isAdvisingMember`, so the account and its history are never deleted.
 - `GET /`: advisors in the advising system with their `assignedStudentCount`. Paginated (`page`, `limit` up to 100).
 - `GET /lookup?email=`: the advisor's `fullName`, `isActive` and `isAdvisingMember`, shown before adding (Req 11). 404 `ADVISOR_NOT_FOUND` when no advisor account uses the email.
 - `POST /` `{ email }`: adds the advisor (Req 11). 409 `ACCOUNT_INACTIVE` or `ADVISOR_ALREADY_ADDED`.
 - `DELETE /:email`: removes the advisor (Req 12). 409 `ADVISOR_NOT_IN_SYSTEM`, or `ADVISOR_HAS_STUDENTS` while advising students are still assigned to them (reassign first).
 - Adding and removing email the advisor (Req 13, `advisorAddedEmail` / `advisorRemovedEmail`). A failed email is logged and does not fail the request.
 - `requireAdvisingMember` (after `requireAuth`) returns 403 `NOT_ADVISING_MEMBER` for an advisor who was removed from the advising system. Put it on every advisor-only route.
+- Assignments (Req 14), Coordinator only. The current advisor is `student.assignedAdvisor`; `models/advisor-assignment-model.js` keeps one document per assignment period (`assignedAt`, `endedAt`, `assignedBy`), so reassignment preserves the advisor history and never touches schedules, requests or plans. `seed/advisor-assignments-seed.js` creates the open periods for seeded students.
+  - `GET /assignments?search=&status=all|assigned|unassigned`: advising students with their current advisor. `search` matches student ID, name or email.
+  - `PUT /assignments/:studentId` `{ advisorEmail }`: assigns or reassigns. 404 `STUDENT_NOT_FOUND` (not an advising student) or `ADVISOR_NOT_FOUND`; 409 `ADVISOR_NOT_AVAILABLE` (inactive or not in the advising system), `ALREADY_ASSIGNED`, or `ASSIGNMENT_CHANGED` when another Coordinator changed it at the same moment.
+  - `GET /assignments/:studentId/history`: every advisor the student has had, newest first.
+- `GET /my-advisor` (Req 15), students only: `{ advisor: { fullName, email } | null }`. 403 `NOT_ADVISING_STUDENT` for normal students.
 
 ## Backend Conventions
 - **Auth**: a JWT holding the session id is sent in the httpOnly cookie `diwan_token` (a `Bearer` header also works, for Postman). `requireAuth` reloads the user and session on every request, so deactivation and logout take effect immediately (401 = not logged in or session invalid, 403 `ACCOUNT_INACTIVE` = deactivated).
