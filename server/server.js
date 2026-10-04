@@ -2,6 +2,7 @@ import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
 import connectDB from './config/db.js';
+import courseOfferingRoutes from './routes/course-offering-routes.js';
 
 // Load env vars
 dotenv.config();
@@ -23,6 +24,8 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString()
   });
 });
+
+app.use('/api/course-offerings', courseOfferingRoutes);
 
 const PORT = process.env.PORT || 5001;
 
