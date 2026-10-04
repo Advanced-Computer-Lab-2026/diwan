@@ -13,10 +13,34 @@ Diwan is a university scheduling and advising system. It manages course catalogu
  - `non-functional_requirements.md`: System constraints and quality attributes.
  - `MET_and_DMET_curriculum.md`: Curriculum details for the MET and DMET majors.
  - `ACL Course Information.md`: Course rules, deadlines and grading.
-- `server/`: Express + Mongoose API (ES modules).
+- `server/`: Express 5 + Mongoose 9 API (ES modules).
+- `client/`: React 19 + Vite frontend (shared UI components in `client/src/components/`).
+
+## Backend Structure (`server/`)
+- `server.js`: entry point. `import 'dotenv/config'` must stay the first import (ESM imports are hoisted).
+- `app.js`: Express app (helmet, CORS with credentials for `CLIENT_URL`, JSON body, cookies, `/api` routes, 404 + error handler).
+- `config/env.js`: validates env vars at startup with zod; import `env` from here instead of reading `process.env`.
+- `config/constants.js`: shared enums and patterns (`ROLES`, `STUDENT_TYPES`, `MAJORS`, `ACADEMIC_STANDINGS`, `GPA_RANGE`, email and student ID patterns). Use these instead of string literals.
+- `models/user-model.js`: one `users` collection for all roles (`student`, `advisor`, `coordinator`, `admin`).
+  - Normal vs. advising is `student.studentType`, not a role. Student-only fields live in the `student` subdocument.
+  - `isActive` controls login (deactivation keeps history). `isAdvisingMember` marks advisors added to the advising system.
+  - Staff emails must end in `@guc.edu.eg`, student emails in `@student.guc.edu.eg`. Student IDs match `XX-XXXX` or `XX-XXXXX`.
+  - `password` is `select: false` and is hashed in a pre-save hook. The model's hooks run only on `create()`/`save()`: change email, role or password via `save()`, never `updateOne`/`findByIdAndUpdate`. `insertMany` also skips hashing.
+- `models/session-model.js`: one document per login (TTL-indexed on `expiresAt`). Logout sets `revokedAt`.
+- `routes/index.js`: mounts every feature router once under `/api`. Each feature area owns its own `routes/<area>-routes.js` file; add routes there rather than editing `app.js` or `index.js`.
+- `middleware/`: `require-auth.js` (sets `req.user`, `req.authSession`), `require-role.js`, `validate.js`, `error-handler.js`, `not-found.js`.
+- `utils/`: `app-error.js`, `auth-token.js` (JWT + cookie helpers), `access.js` (`assertSelfOrRole`).
+
+## Backend Conventions
+- **Auth**: a JWT holding the session id is sent in the httpOnly cookie `diwan_token` (a `Bearer` header also works, for Postman). `requireAuth` reloads the user and session on every request, so deactivation and logout take effect immediately (401 = not logged in or session invalid, 403 `ACCOUNT_INACTIVE` = deactivated).
+- **Protecting routes**: `router.get('/', requireAuth, requireRole(ROLES.ADMIN), handler)`. For "users may only view their own X", use `assertSelfOrRole(req.user, targetUserId, ...allowedRoles)`.
+- **Validation**: every endpoint uses `validate({ params, query, body })` with zod schemas, and controllers read `req.validated.<part>`. Express 5 makes `req.query` read-only, so never write back to it.
+- **Errors**: throw `new AppError(status, message, { code, details })`. Express 5 forwards async errors automatically, so no try/catch or async wrapper is needed. Mongoose validation, cast, duplicate-key and body-parser errors are mapped automatically.
+- **Response shape**: success `{ data }`, lists `{ data, page, limit, total }`, errors `{ error: { message, code, details } }`.
+- **Files**: kebab-case with a role suffix (`term-model.js`, `term-controller.js`, `term-routes.js`).
 
 ## Development Commands
-From `server/` (copy `.env.example` to `.env` first):
+From `server/` (copy `.env.example` to `.env` first and set `MONGODB_URI` and a `JWT_SECRET` of at least 32 characters; the server refuses to start without them):
 - `npm install`: install dependencies.
 - `npm run dev`: start the API with auto-reload (nodemon).
 - `npm start`: start the API.
