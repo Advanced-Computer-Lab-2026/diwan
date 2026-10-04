@@ -59,6 +59,14 @@ Coordinator only (`requireAuth` + `requireRole(ROLES.COORDINATOR)`) unless state
   - `GET /assignments/:studentId/history`: every advisor the student has had, newest first.
 - `GET /my-advisor` (Req 15), students only: `{ advisor: { fullName, email } | null }`. 403 `NOT_ADVISING_STUDENT` for normal students.
 
+## Users API (`/api/users`)
+- Account status (Req 10), Administrator only. Code in `controllers/user-account-controller.js` and `validators/user-validators.js` (the same router will also hold Req 4's profile routes).
+  - `GET /?search=&role=all|student|advisor|coordinator|admin&status=all|active|inactive`: every account. `search` matches name, email or student ID.
+  - `PATCH /:userId/status` `{ isActive }`: activates or deactivates. Only `isActive` changes, so no history is lost; deactivating also revokes the user's open sessions. 409 `OWN_ACCOUNT` for the admin's own account, 404 `USER_NOT_FOUND`.
+
+## Frontend Services
+- `client/src/services/api-client.js`: `request(path, options)` calls the API with the auth cookie (`credentials: 'include'`) and throws an `Error` carrying `status`, `code` and `details` from the API's error shape. Feature services (`<area>-service.js`) build on it. The base URL is `VITE_API_URL`, defaulting to `http://127.0.0.1:5001/api`.
+
 ## Backend Conventions
 - **Auth**: a JWT holding the session id is sent in the httpOnly cookie `diwan_token` (a `Bearer` header also works, for Postman). `requireAuth` reloads the user and session on every request, so deactivation and logout take effect immediately (401 = not logged in or session invalid, 403 `ACCOUNT_INACTIVE` = deactivated).
 - **Protecting routes**: `router.get('/', requireAuth, requireRole(ROLES.ADMIN), handler)`. For "users may only view their own X", use `assertSelfOrRole(req.user, targetUserId, ...allowedRoles)`.
