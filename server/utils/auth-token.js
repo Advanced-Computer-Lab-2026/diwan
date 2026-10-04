@@ -16,14 +16,17 @@ export function verifyAuthToken(token) {
   return jwt.verify(token, env.JWT_SECRET);
 }
 
+function baseCookieOptions() {
+  return { httpOnly: true, secure: env.isProduction, sameSite: 'lax', path: '/' };
+}
+
 export function authCookieOptions() {
-  return {
-    httpOnly: true,
-    secure: env.isProduction,
-    sameSite: 'lax',
-    path: '/',
-    maxAge: SESSION_TTL_MS,
-  };
+  return { ...baseCookieOptions(), maxAge: SESSION_TTL_MS };
+}
+
+// clearCookie must use the same options as when the cookie was set (minus maxAge).
+export function clearAuthCookieOptions() {
+  return baseCookieOptions();
 }
 
 // Browsers send the httpOnly cookie; Postman and scripts may use a Bearer header instead.
