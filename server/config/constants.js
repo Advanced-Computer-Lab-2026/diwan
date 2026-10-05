@@ -21,6 +21,14 @@ export const ACADEMIC_STANDINGS = Object.freeze({
   PROBATION: 'probation',
 });
 
+export const SEASONS = Object.freeze(['Winter', 'Spring', 'Summer']);
+
+// "2026/2027": Winter 2026, Spring 2027 and Summer 2027 all belong to it.
+export const ACADEMIC_YEAR_PATTERN = /^20\d{2}\/20\d{2}$/;
+
+// Deadlines are compared by calendar day in this timezone, not by server clock time.
+export const UNIVERSITY_TIMEZONE = 'Africa/Cairo';
+
 // GUC grading scale: 0.7 is the best GPA and 5.0 the worst.
 export const GPA_RANGE = Object.freeze({ MIN: 0.7, MAX: 5.0 });
 
