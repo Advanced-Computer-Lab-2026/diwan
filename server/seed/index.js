@@ -6,10 +6,11 @@ import connectDB from '../config/db.js';
 import seedUsers from './users-seed.js';
 import seedAdvisorAssignments from './advisor-assignments-seed.js';
 import seedTerms from './terms-seed.js';
+import seedCourses from './courses-seed.js';
 
 // Seeders run in this order, so later ones can look up records created by earlier ones.
 // Add your feature's seeder here (e.g. seedCourses after seedUsers).
-const seeders = [seedUsers, seedAdvisorAssignments, seedTerms];
+const seeders = [seedUsers, seedAdvisorAssignments, seedTerms, seedCourses];
 
 if (env.isProduction) {
   console.error('Refusing to seed: NODE_ENV is production.');
