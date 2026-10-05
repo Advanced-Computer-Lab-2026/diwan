@@ -71,6 +71,14 @@ Reqs 16-17. Full integration guide for features that depend on terms: `docs/acad
 - `GET /`, `GET /current`, `GET /:termId`: any logged-in user. `POST /` and `PATCH /:termId`: Administrator only. 404 `TERM_NOT_FOUND`, 409 `TERM_EXISTS`.
 - `seed/terms-seed.js` recreates four terms on every seed; seeders that reference terms must run after it and look terms up by `academicYear` + `season`.
 
+## Courses API (`/api/courses`)
+Reqs 18-21. Full integration guide, including the Req 128 CSV import design: `docs/course-catalogue-integration.md`.
+- `models/course-model.js` (`Course`, collection `courses`): `code` (`CSEN 301`, unique ignoring case through the hidden `codeKey`), `name`, `creditHours` (1-12, the sheet's total), optional `lectureHours`/`tutorialHours`/`labHours` (must add up to `creditHours` when set), `type` (`COURSE_TYPES`: core, elective, huma), `studyPlan` (`[{ major, semester }]`, the major and recommended semester), `offeringSeasons` (`SEASONS`), `prerequisites` (course IDs). Update with `set()` + `save()` so the hook runs.
+- The API takes prerequisites as **codes** and returns `[{ id, code, name }]`. Loops are rejected across the whole catalogue.
+- `utils/course-catalogue.js`: `normalizeCourseCode`, `toCodeKey`, `resolvePrerequisites`, `findPrerequisiteCycle`, `findCourseUsage`. Features that store course references add a check to `USAGE_CHECKS` there, so a used course cannot be deleted.
+- `GET /` (filters `search`, `major`, `semester`, `type`, `season`; sorted by code) and `GET /:courseId` (adds `requiredBy`): any logged-in user. `POST /`, `PATCH /:courseId`, `DELETE /:courseId`: Administrator only. 404 `COURSE_NOT_FOUND`, 409 `COURSE_EXISTS`, 409 `COURSE_IN_USE` (blockers in `details`).
+- `seed/courses-seed.js` recreates the 76-course MET/DMET catalogue (curriculum sheet plus 10 electives); look courses up by code, never by ID.
+
 ## Frontend Services
 - `client/src/services/api-client.js`: `request(path, options)` calls the API with the auth cookie (`credentials: 'include'`) and throws an `Error` carrying `status`, `code` and `details` from the API's error shape. Feature services (`<area>-service.js`) build on it. The base URL is `VITE_API_URL`, defaulting to `http://127.0.0.1:5001/api`.
 
