@@ -1,9 +1,11 @@
 import { useCallback, useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
+import { PreferenceList } from '../components/preference-list.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { getById } from '../services/advising-student-service.js';
+import { getForStudent } from '../services/scheduling-preference-service.js';
 
 const formatDate = (value) => value
   ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
@@ -15,6 +17,7 @@ const standingLabel = { good: 'Good standing', probation: 'Probation' };
 export function AdvisingStudentDetailsPage() {
   const { studentId } = useParams();
   const [state, setState] = useState({ status: 'loading', student: null, error: null });
+  const [preferenceState, setPreferenceState] = useState({ status: 'loading', preference: null, error: null });
 
   const loadStudent = useCallback(async () => {
     setState((current) => ({ ...current, status: 'loading' }));
@@ -29,6 +32,20 @@ export function AdvisingStudentDetailsPage() {
   useEffect(() => {
     loadStudent();
   }, [loadStudent]);
+
+  const loadPreferences = useCallback(async () => {
+    setPreferenceState((current) => ({ ...current, status: 'loading' }));
+    try {
+      const { data } = await getForStudent(studentId);
+      setPreferenceState({ status: 'ready', preference: data, error: null });
+    } catch (error) {
+      setPreferenceState({ status: 'error', preference: null, error });
+    }
+  }, [studentId]);
+
+  useEffect(() => {
+    loadPreferences();
+  }, [loadPreferences]);
 
   const student = state.student;
 
@@ -64,6 +81,30 @@ export function AdvisingStudentDetailsPage() {
                 <Detail label="Completed hours" value={student.completedHours ?? '-'} />
                 <Detail label="Academic standing" value={standingLabel[student.academicStanding] || student.academicStanding || '-'} />
               </div>
+            </section>
+            <section className="panel" aria-labelledby="scheduling-preferences-heading">
+              <div className="panel-header">
+                <div>
+                  <h2 id="scheduling-preferences-heading">Scheduling preferences</h2>
+                  <p className="muted">The student's requested scheduling priorities.</p>
+                </div>
+              </div>
+              <ResourceState status={preferenceState.status} error={preferenceState.error} onRetry={loadPreferences}>
+                {preferenceState.preference && (
+                  <>
+                    <PreferenceList
+                      entries={preferenceState.preference.entries}
+                      emptyMessage="This student has not submitted preferences. A schedule can still be created."
+                    />
+                    {preferenceState.preference.note && (
+                      <div className="notice"><strong>Note:</strong> {preferenceState.preference.note}</div>
+                    )}
+                    <p className="muted">
+                      Last updated: {formatDate(preferenceState.preference.updatedAt)}
+                    </p>
+                  </>
+                )}
+              </ResourceState>
             </section>
           </>
         )}
