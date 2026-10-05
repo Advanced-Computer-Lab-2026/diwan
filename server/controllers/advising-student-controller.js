@@ -93,3 +93,10 @@ export async function getStudentDetails(req, res) {
     },
   });
 }
+// Req 52: the advisors the Advisor filter can choose from.
+export async function listAdvisorOptions(req, res) {
+  const advisors = await User.find({ role: ROLES.ADVISOR, isAdvisingMember: true })
+    .select('fullName')
+    .sort({ fullName: 1 });
+  res.json({ data: advisors.map((advisor) => ({ id: advisor._id, fullName: advisor.fullName })) });
+}

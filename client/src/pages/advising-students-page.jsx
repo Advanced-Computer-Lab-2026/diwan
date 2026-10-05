@@ -5,7 +5,7 @@ import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
-import { list } from '../services/advising-student-service.js';
+import { list, listAdvisors } from '../services/advising-student-service.js';
 import '../styles/advisors.css';
 
 const SEARCH_DELAY_MS = 300;
@@ -45,6 +45,7 @@ export function AdvisingStudentsPage() {
   const navigate = useNavigate();
   const [filters, setFilters] = useState({ q: '', advisor: 'all', major: 'all', advisingReason: 'all', status: 'all', requestType: 'all' });
   const [page, setPage] = useState(1);
+  const [advisorState, setAdvisorState] = useState({ status: 'loading', advisors: [], error: null });
   const [state, setState] = useState({ status: 'loading', students: [], total: 0, error: null });
 
   const loadStudents = useCallback(async () => {
@@ -56,6 +57,20 @@ export function AdvisingStudentsPage() {
       setState({ status: 'error', students: [], total: 0, error });
     }
   }, [filters, page]);
+
+  useEffect(() => {
+    let cancelled = false;
+    listAdvisors()
+      .then(({ data }) => {
+        if (!cancelled) setAdvisorState({ status: 'ready', advisors: data, error: null });
+      })
+      .catch((error) => {
+        if (!cancelled) setAdvisorState({ status: 'error', advisors: [], error });
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   useEffect(() => {
     const timer = setTimeout(loadStudents, SEARCH_DELAY_MS);
@@ -84,13 +99,17 @@ export function AdvisingStudentsPage() {
   ];
 
   const totalPages = Math.max(1, Math.ceil(state.total / PAGE_LIMIT));
+  const advisorOptions = [
+    ...ADVISOR_OPTIONS,
+    ...advisorState.advisors.map((advisor) => ({ value: advisor.id, label: advisor.fullName })),
+  ];
 
   return (
     <div className="page-stack">
       <PageHeading
         eyebrow="Advising"
         title="Advising students"
-        description="Review the advising students assigned to you and open a student's current academic and workflow details."
+        description="Search and filter all advising students, then open a student's academic and workflow details."
       />
 
       <section className="panel" aria-label="Advising students">
@@ -100,7 +119,7 @@ export function AdvisingStudentsPage() {
           searchLabel="Search advising students"
           placeholder="Student ID, name or email"
           filters={[
-            { key: 'advisor', label: 'Advisor', value: filters.advisor, options: ADVISOR_OPTIONS },
+            { key: 'advisor', label: 'Advisor', value: filters.advisor, options: advisorOptions },
             { key: 'major', label: 'Major', value: filters.major, options: MAJOR_OPTIONS },
             { key: 'advisingReason', label: 'Reason', value: filters.advisingReason, options: REASON_OPTIONS },
             { key: 'status', label: 'Status', value: filters.status, options: STATUS_OPTIONS },
@@ -112,6 +131,8 @@ export function AdvisingStudentsPage() {
             setFilters({ q: '', advisor: 'all', major: 'all', advisingReason: 'all', status: 'all', requestType: 'all' });
           }}
         />
+        {advisorState.status === 'loading' && <p className="muted" role="status">Loading advisor filters...</p>}
+        {advisorState.status === 'error' && <p className="form-error" role="alert">{advisorState.error.message || 'We could not load the advisor filter.'}</p>}
         <ResourceState status={state.status} error={state.error} onRetry={loadStudents}>
           <DataTable
             columns={columns}

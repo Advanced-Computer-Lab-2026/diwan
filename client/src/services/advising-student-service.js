@@ -1,5 +1,9 @@
 import { request } from './api-client.js';
 
+export function listAdvisors() {
+  return request('/advising-students/advisors');
+}
+
 export function list({ q = '', advisor = '', major = '', advisingReason = '', status = '', requestType = '', page = 1, limit = 20 } = {}) {
   const values = { q, advisor, major, advisingReason, status, requestType, page, limit };
   const params = new URLSearchParams();
