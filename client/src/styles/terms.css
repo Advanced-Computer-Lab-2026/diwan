@@ -1,0 +1,12 @@
+.term-date-range, .term-deadline { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; }
+.term-date-range time + time { color: var(--muted); }
+.term-form { display: flex; flex-direction: column; gap: 26px; max-width: 760px; }
+.term-form fieldset { border: 0; margin: 0; padding: 0; min-width: 0; }
+.term-form legend { padding: 0; font-size: 15px; font-weight: 600; }
+.term-form legend + .muted { margin-top: 4px; }
+.term-form-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
+.term-field { align-self: start; }
+.term-field input[aria-invalid='true'], .term-field select[aria-invalid='true'] { border-color: var(--danger); }
+.term-field-error { color: var(--danger); font-size: 12px; margin-top: 6px; }
+.term-form-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }
+@media (max-width: 600px) { .term-form-grid { grid-template-columns: 1fr; } }
