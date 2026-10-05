@@ -64,6 +64,13 @@ Coordinator only (`requireAuth` + `requireRole(ROLES.COORDINATOR)`) unless state
   - `GET /?search=&role=all|student|advisor|coordinator|admin&status=all|active|inactive`: every account. `search` matches name, email or student ID.
   - `PATCH /:userId/status` `{ isActive }`: activates or deactivates. Only `isActive` changes, so no history is lost; deactivating also revokes the user's open sessions. 409 `OWN_ACCOUNT` for the admin's own account, 404 `USER_NOT_FOUND`.
 
+## Terms API (`/api/terms`)
+Reqs 16-17. Full integration guide for features that depend on terms: `docs/academic-terms-integration.md`.
+- `models/term-model.js` (`Term`, collection `terms`): `academicYear` (`2026/2027`), `season` (`SEASONS`), `startDate`, `endDate`, `teachingStartDate`, `teachingEndDate`, `advisingDeadline`, `swapDeadline`. Unique per `academicYear` + `season`. Date order, the start year (Winter in the first year, Spring/Summer in the second) and no overlap between terms are checked in a `pre('validate')` hook, so update with `set()` + `save()`.
+- Virtuals `name`, `isAdvisingOpen`, `isSwapOpen`: deadlines are inclusive by calendar day in `Africa/Cairo`. Use these instead of comparing dates yourself. `Term.findCurrent()` returns the running term, else the next one.
+- `GET /`, `GET /current`, `GET /:termId`: any logged-in user. `POST /` and `PATCH /:termId`: Administrator only. 404 `TERM_NOT_FOUND`, 409 `TERM_EXISTS`.
+- `seed/terms-seed.js` recreates four terms on every seed; seeders that reference terms must run after it and look terms up by `academicYear` + `season`.
+
 ## Frontend Services
 - `client/src/services/api-client.js`: `request(path, options)` calls the API with the auth cookie (`credentials: 'include'`) and throws an `Error` carrying `status`, `code` and `details` from the API's error shape. Feature services (`<area>-service.js`) build on it. The base URL is `VITE_API_URL`, defaulting to `http://127.0.0.1:5001/api`.
 
