@@ -20,7 +20,7 @@ const TIME_PATTERN = /^(?:[01]\d|2[0-3]):[0-5]\d$/;
 
 const emptyEntry = () => ({ kind: 'preferred_day', day: 'Saturday', startTime: '', endTime: '', group: '' });
 const formatDate = (value) => value
-  ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
   : 'Not submitted yet';
 
 function validatePreferences(entries, note) {
@@ -57,6 +57,7 @@ export function SchedulingPreferencesPage() {
   const [entries, setEntries] = useState([]);
   const [note, setNote] = useState('');
   const [saving, setSaving] = useState(false);
+  const [saved, setSaved] = useState(false);
   const [formErrors, setFormErrors] = useState([]);
   const [saveError, setSaveError] = useState(null);
 
@@ -67,6 +68,7 @@ export function SchedulingPreferencesPage() {
       setState({ status: 'ready', preference: data, error: null });
       setEntries(data.entries || []);
       setNote(data.note || '');
+      setSaved(false);
       setFormErrors([]);
       setSaveError(null);
     } catch (error) {
@@ -84,6 +86,7 @@ export function SchedulingPreferencesPage() {
     )));
     setFormErrors([]);
     setSaveError(null);
+    setSaved(false);
   }
 
   function changeKind(index, kind) {
@@ -92,6 +95,7 @@ export function SchedulingPreferencesPage() {
     )));
     setFormErrors([]);
     setSaveError(null);
+    setSaved(false);
   }
 
   function moveEntry(index, offset) {
@@ -102,10 +106,13 @@ export function SchedulingPreferencesPage() {
       [next[index], next[target]] = [next[target], next[index]];
       return next;
     });
+    setSaved(false);
+    setSaveError(null);
   }
 
   async function handleSave(event) {
     event.preventDefault();
+    setSaved(false);
     const errors = validatePreferences(entries, note);
     if (errors.length > 0) {
       setFormErrors(errors);
@@ -119,6 +126,7 @@ export function SchedulingPreferencesPage() {
       setState({ status: 'ready', preference: data, error: null });
       setEntries(data.entries || []);
       setNote(data.note || '');
+      setSaved(true);
     } catch (error) {
       setSaveError(error);
     } finally {
@@ -153,11 +161,13 @@ export function SchedulingPreferencesPage() {
             <div className="notice notice-warning" role="status">The scheduling preference deadline passed on {formatDate(preference.deadline)}. Your preferences are read-only.</div>
           )}
           {preference?.updatedAt && <p className="muted">Last updated {formatDate(preference.updatedAt)}</p>}
+          {saved && <div className="notice" role="status">Preferences saved.</div>}
 
           {!canEdit ? (
             <PreferenceList entries={entries} emptyMessage="No preferences submitted." />
           ) : (
             <form onSubmit={handleSave}>
+              {entries.length === 0 && <p className="muted" role="status">No preferences yet. Use Add preference to start.</p>}
               <ol className="preference-list preference-editor-list">
                 {entries.map((entry, index) => (
                   <li key={index} className="preference-editor-item">
@@ -166,7 +176,7 @@ export function SchedulingPreferencesPage() {
                       <div className="button-row">
                         <button className="button button-quiet" type="button" onClick={() => moveEntry(index, -1)} disabled={index === 0 || saving}>Move up</button>
                         <button className="button button-quiet" type="button" onClick={() => moveEntry(index, 1)} disabled={index === entries.length - 1 || saving}>Move down</button>
-                        <button className="button button-quiet" type="button" onClick={() => setEntries((current) => current.filter((_item, itemIndex) => itemIndex !== index))} disabled={saving}>Remove</button>
+                        <button className="button button-quiet" type="button" onClick={() => { setEntries((current) => current.filter((_item, itemIndex) => itemIndex !== index)); setSaved(false); setSaveError(null); }} disabled={saving}>Remove</button>
                       </div>
                     </div>
                     <label>
@@ -197,11 +207,11 @@ export function SchedulingPreferencesPage() {
                   </li>
                 ))}
               </ol>
-              <button className="button button-secondary" type="button" onClick={() => setEntries((current) => [...current, emptyEntry()])} disabled={entries.length >= 20 || saving}>Add preference</button>
+              <button className="button button-secondary" type="button" onClick={() => { setEntries((current) => [...current, emptyEntry()]); setSaved(false); setSaveError(null); }} disabled={entries.length >= 20 || saving}>Add preference</button>
 
               <label>
                 Note
-                <textarea value={note} onChange={(event) => { setNote(event.target.value); setSaveError(null); }} maxLength={500} rows={4} disabled={saving} />
+                <textarea value={note} onChange={(event) => { setNote(event.target.value); setSaveError(null); setSaved(false); }} maxLength={500} rows={4} disabled={saving} />
                 <span className="muted">{note.length}/500</span>
               </label>
 

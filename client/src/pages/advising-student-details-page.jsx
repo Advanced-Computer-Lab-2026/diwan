@@ -8,7 +8,7 @@ import { getById } from '../services/advising-student-service.js';
 import { getForStudent } from '../services/scheduling-preference-service.js';
 
 const formatDate = (value) => value
-  ? new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'long', year: 'numeric' })
+  ? new Date(value).toLocaleString('en-GB', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false })
   : '-';
 
 const reasonLabel = { probation: 'Probation', graduation_check: 'Graduation check', general: 'General advising' };
