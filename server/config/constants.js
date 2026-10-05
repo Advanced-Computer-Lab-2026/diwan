@@ -33,5 +33,24 @@ export const ADVISING_REASONS = Object.freeze({
   GENERAL: 'general',
 });
 
+export const PREFERENCE_KINDS = Object.freeze([
+  'preferred_day',
+  'avoided_day',
+  'day_off',
+  'preferred_time',
+  'avoided_time',
+  'preferred_group',
+]);
+
+// GUC teaching days run Saturday through Thursday; Friday is not a teaching day.
+export const PREFERENCE_DAYS = Object.freeze([
+  'Saturday',
+  'Sunday',
+  'Monday',
+  'Tuesday',
+  'Wednesday',
+  'Thursday',
+]);
+
 // The spec says "XX-XXXX" but its own example (64-12345) has five digits, so accept both.
 export const STUDENT_ID_PATTERN = /^\d{2}-\d{4,5}$/;
