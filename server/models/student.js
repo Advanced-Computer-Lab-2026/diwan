@@ -15,6 +15,7 @@ const studentSchema = new mongoose.Schema({
   },
   studentType: { type: String, enum: ['Normal', 'Advising'], required: true },
   // Not required: an undeclared major is itself an advising reason
+  faculty: { type: String, enum: ['MET'], default: 'MET' },
   major: { type: String, enum: ['CS', 'DMET'], default: null },
   currentSemester: { type: Number, required: true, min: 1 },
   // GUC scale: 0.7 is the best grade, 5.0 the worst
