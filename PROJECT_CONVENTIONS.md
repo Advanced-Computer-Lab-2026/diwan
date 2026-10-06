@@ -14,10 +14,11 @@ This document outlines the technical and collaborative standards for the Diwan p
 To avoid merge conflicts and satisfy course grading criteria, we follow a strict branching and commit strategy.
 
 ### 1. Branching Strategy
-- `main`: The stable production branch. **No direct commits allowed.**
-- `REPORTS`: Dedicated branch for all weekly Scrum reports.
+- `main`: The stable submission branch. `staging` is merged into it once per Sprint, before the deadline. **No direct commits allowed.**
+- `staging`: The development/integration branch. All feature, fix and docs branches are created from it and merged back into it.
+- `Reports`: Dedicated branch for all weekly Scrum reports.
 - `feature/feature-name`: Use this for every new requirement or bug fix (e.g., `feature/user-auth`, `fix/capacity-bug`).
-- `docs/`: Use this for updates to documentation and requirements.
+- `docs/topic-name`: Use this for updates to documentation and requirements.
 
 ### 2. The Commit Standard
 "Meaningless" commits (e.g., "fixed", "update", ".") are prohibited. Use the **Conventional Commits** format:
@@ -28,8 +29,8 @@ To avoid merge conflicts and satisfy course grading criteria, we follow a strict
 - `style:` (formatting, CSS, UI tweaks) $\rightarrow$ `style: update navbar colors`
 
 ### 3. Pull Request (PR) Process
-1. Push your feature branch to GitHub.
-2. Open a PR into `main`.
+1. Create your branch from an up-to-date `staging` and push it to GitHub.
+2. Open a PR into `staging` (never directly into `main`).
 3. **Review Required**: At least one other team member must review and approve the PR before merging.
 4. **PR Description**: Clearly state which Requirement No. is being addressed and how to test the change.
 
@@ -72,5 +73,5 @@ To avoid merge conflicts, claim your requirement on the project board before sta
 
 ### 3. Agile Discipline
 - **Weekly Sync**: Attendance is mandatory for the weekly Scrum meeting.
-- **Reporting**: The Scrum Master will handle the `REPORTS` branch updates based on meeting minutes.
+- **Reporting**: The Scrum Master will handle the `Reports` branch updates based on meeting minutes.
 - **Deadlines**: All code must be merged and stable a few days before the official Sprint deadline.
