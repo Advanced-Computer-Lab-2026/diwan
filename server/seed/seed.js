@@ -1,0 +1,108 @@
+import dotenv from 'dotenv';
+import mongoose from 'mongoose';
+import bcrypt from 'bcryptjs';
+import connectDB from '../config/db.js';
+
+// Importing every model registers its collection, so the wipe below clears all of them
+import '../models/academic-term.js';
+import '../models/academic-record.js';
+import '../models/course-offering.js';
+import '../models/instructor.js';
+import '../models/notification.js';
+import '../models/schedule-template.js';
+import '../models/scheduling-preference.js';
+import '../models/slot.js';
+import '../models/student-schedule.js';
+import '../models/wallet-transaction.js';
+import Admin from '../models/admin.js';
+import Advisor from '../models/advisor.js';
+import Coordinator from '../models/coordinator.js';
+import Course from '../models/course.js';
+import Student from '../models/student.js';
+
+import { admin, coordinator, advisors, advisingStudents, normalStudents } from './data/users.js';
+import { courses } from './data/courses.js';
+
+dotenv.config();
+
+const seed = async () => {
+  if (process.env.NODE_ENV === 'production') {
+    throw new Error('Refusing to seed a production database');
+  }
+  if (!process.env.SEED_PASSWORD) {
+    throw new Error('Set SEED_PASSWORD in server/.env');
+  }
+
+  await connectDB();
+
+  // 1. Start from an empty database, so running the seed twice gives the same result
+  for (const collection of Object.values(mongoose.connection.collections)) {
+    await collection.deleteMany({});
+  }
+
+  // 2. Every seeded account shares one password, stored hashed
+  const passwordHash = await bcrypt.hash(process.env.SEED_PASSWORD, 10);
+
+  // 3. Staff
+  const adminDoc = await Admin.create({ ...admin, passwordHash });
+  const coordinatorDoc = await Coordinator.create({ ...coordinator, passwordHash });
+
+  const advisorDocs = await Advisor.insertMany(
+    advisors.map((advisor) => ({
+      ...advisor,
+      passwordHash,
+      addedBy: advisor.inAdvisingSystem ? coordinatorDoc._id : null,
+      addedAt: advisor.inAdvisingSystem ? new Date() : null,
+    }))
+  );
+  const advisorIdByEmail = new Map(advisorDocs.map((advisor) => [advisor.email, advisor._id]));
+
+  // 4. Students. advisorEmail in the data becomes the advisor's real _id
+  await Student.insertMany(
+    advisingStudents.map(({ advisorEmail, ...student }) => {
+      const advisorId = advisorEmail ? advisorIdByEmail.get(advisorEmail) : null;
+      if (advisorEmail && !advisorId) {
+        throw new Error(`${student.fullName}: no advisor with email ${advisorEmail}`);
+      }
+      return {
+        ...student,
+        studentType: 'Advising',
+        passwordHash,
+        advisorId,
+        assignedBy: advisorId ? coordinatorDoc._id : null,
+        advisorHistory: advisorId ? [{ advisorId, assignedBy: coordinatorDoc._id }] : [],
+      };
+    })
+  );
+  await Student.insertMany(
+    normalStudents.map((student) => ({ ...student, studentType: 'Normal', passwordHash }))
+  );
+
+  // 5. Courses. Give every course its _id up front, so prerequisites (codes) can become ids
+  const courseIdByCode = new Map(courses.map((course) => [course.code, new mongoose.Types.ObjectId()]));
+
+  await Course.insertMany(
+    courses.map((course) => ({
+      ...course,
+      _id: courseIdByCode.get(course.code),
+      prerequisites: course.prerequisites.map((code) => {
+        const id = courseIdByCode.get(code);
+        if (!id) throw new Error(`${course.code}: unknown prerequisite ${code}`);
+        return id;
+      }),
+      createdBy: adminDoc._id,
+    }))
+  );
+
+  console.log(
+    `Seeded: 1 admin, 1 coordinator, ${advisorDocs.length} advisors, ` +
+      `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses`
+  );
+};
+
+seed()
+  .catch((error) => {
+    console.error(`Seed failed: ${error.message}`);
+    process.exitCode = 1;
+  })
+  .finally(() => mongoose.disconnect());
