@@ -24,3 +24,12 @@ export function updateCourse(courseId, changes) {
 export function deleteCourse(courseId) {
   return request(`/courses/${encodeURIComponent(courseId)}`, { method: 'DELETE' });
 }
+
+export function importCourses(csvText, { dryRun = false } = {}) {
+  const query = dryRun ? '?dryRun=true' : '';
+  return request(`/courses/import${query}`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/csv' },
+    body: csvText,
+  });
+}

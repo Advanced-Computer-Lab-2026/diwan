@@ -6,6 +6,7 @@ import {
   findPrerequisiteCycle,
   resolvePrerequisites,
 } from '../utils/course-catalogue.js';
+import { applyImport, checkImport } from '../utils/course-import.js';
 import { readCourseBody, readCourseQuery, readObjectId } from '../validators/catalogue-validators.js';
 
 const CODE_ORDER = { locale: 'en', numericOrdering: true };
@@ -158,4 +159,34 @@ export async function deleteCourse(req, res) {
   }
   await course.deleteOne();
   res.json({ data: toSummary(course) });
+}
+
+// POST /api/courses/import — checks every row first. dryRun=true writes nothing.
+export async function importCourses(req, res) {
+  if (typeof req.body !== 'string') {
+    throw new AppError(400, 'Send the file as text/csv.', {
+      code: 'IMPORT_INVALID',
+      details: [{ line: 1, column: '', message: 'Send the file as text/csv.' }],
+    });
+  }
+
+  const { errors, plan } = await checkImport(req.body, req.user._id);
+  if (errors.length > 0) {
+    throw new AppError(400, 'The file has errors. Nothing was imported.', { code: 'IMPORT_INVALID', details: errors });
+  }
+
+  const dryRun = req.query.dryRun === 'true';
+  const counts = dryRun
+    ? {
+      created: plan.filter((row) => row.action === 'create').length,
+      updated: plan.filter((row) => row.action === 'update').length,
+    }
+    : await applyImport(plan, req.user._id);
+
+  res.json({
+    data: {
+      ...counts,
+      rows: plan.map(({ line, action, code, name }) => ({ line, action, code, name })),
+    },
+  });
 }

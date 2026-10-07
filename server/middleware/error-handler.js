@@ -25,6 +25,10 @@ function normalizeError(err) {
     return new AppError(400, 'The request body is not valid JSON.', { code: 'INVALID_JSON' });
   }
 
+  if (err?.type === 'entity.too.large') {
+    return new AppError(413, 'The file is larger than 1 MB.', { code: 'FILE_TOO_LARGE' });
+  }
+
   return null;
 }
 

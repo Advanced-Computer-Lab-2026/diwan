@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Pencil, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Import, Pencil, Plus } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
@@ -93,7 +93,10 @@ function Catalogue({ canEdit }) {
         title="Course catalogue"
         description="Courses already in the database, using the catalogue's CS and DMET majors. A course is offered in Winter or Spring, and may also be offered in Summer."
         actions={canEdit && (
-          <Link className="button button-primary" to="/catalogue/new"><Plus size={16} aria-hidden="true" />New course</Link>
+          <>
+            <Link className="button button-secondary" to="/catalogue/import"><Import size={16} aria-hidden="true" />Import CSV</Link>
+            <Link className="button button-primary" to="/catalogue/new"><Plus size={16} aria-hidden="true" />New course</Link>
+          </>
         )}
       />
       {message && <div className="notice" role="status">{message}</div>}
