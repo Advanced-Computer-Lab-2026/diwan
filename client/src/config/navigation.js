@@ -10,7 +10,6 @@ export const plannedModules = [
   { id: 'finance', title: 'Extra hours & wallet', icon: CreditCard, roles: ['advising-student', 'coordinator', 'administrator'], description: 'Extra-hours requests, wallet transactions and payment settlement will be connected here.' },
   { id: 'graduation', title: 'Graduation plans', icon: GraduationCap, roles: ['advising-student', ...academicStaff], description: 'Private draft plans, coordinator decisions and accepted student plans will be added by the graduation-planning team.' },
   { id: 'workflow', title: 'Pending work', icon: LayoutDashboard, roles: ['coordinator'], description: 'The coordinator workflow dashboard will show system-derived blocking steps and requests awaiting action.' },
-  { id: 'catalogue', title: 'Course catalogue', icon: BookOpen, roles: ['administrator'], description: 'Catalogue management and CSV import will be implemented by the administration team.' },
   { id: 'offerings', title: 'Course offerings', icon: Files, roles: ['administrator'], description: 'Term offerings, lecture/tutorial/lab slots, and publication controls will be connected here.' },
   { id: 'accounts', title: 'User accounts', icon: UsersRound, roles: ['administrator'], description: 'Account administration and account status management.' },
 ];
@@ -23,7 +22,10 @@ export function getNavigation(user) {
   if (user.role === 'advising-student') navigation.push({ to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' });
   if (academicStaff.includes(user.role)) navigation.push({ to: '/students', title: 'Advising students', icon: UsersRound, section: 'Academic' });
   if (user.role === 'administrator') {
-    navigation.push({ to: '/terms', title: 'Academic terms', icon: CalendarDays, section: 'Administration' });
+    navigation.push(
+      { to: '/catalogue', title: 'Course catalogue', icon: BookOpen, section: 'Administration' },
+      { to: '/terms', title: 'Academic terms', icon: CalendarDays, section: 'Administration' },
+    );
   }
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
   return navigation;

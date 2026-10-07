@@ -11,6 +11,9 @@ import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
+import CoursesPage from './pages/courses-page.jsx';
+import CourseDetailPage from './pages/course-detail-page.jsx';
+import CourseFormPage from './pages/course-form-page.jsx';
 import TermsPage from './pages/terms-page.jsx';
 import TermFormPage from './pages/term-form-page.jsx';
 
@@ -49,6 +52,10 @@ export default function App() {
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
             <Route element={<AdminGuard />}>
+              <Route path="catalogue" element={<CoursesPage />} />
+              <Route path="catalogue/new" element={<CourseFormPage />} />
+              <Route path="catalogue/:courseId" element={<CourseDetailPage />} />
+              <Route path="catalogue/:courseId/edit" element={<CourseFormPage />} />
               <Route path="terms" element={<TermsPage />} />
               <Route path="terms/new" element={<TermFormPage />} />
               <Route path="terms/:termId/edit" element={<TermFormPage />} />
