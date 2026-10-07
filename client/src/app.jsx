@@ -11,6 +11,8 @@ import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
+import TermsPage from './pages/terms-page.jsx';
+import TermFormPage from './pages/term-form-page.jsx';
 
 function SessionGuard() {
   const { user } = useAuth();
@@ -28,6 +30,11 @@ function DirectoryGuard() {
   return canViewStudentDirectory(user) ? <StudentDirectoryPage /> : <StatusPage denied />;
 }
 
+function AdminGuard() {
+  const { user } = useAuth();
+  return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
+}
+
 export default function App() {
   const { user } = useAuth();
   return (
@@ -41,6 +48,11 @@ export default function App() {
             <Route path="students" element={<DirectoryGuard />} />
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
+            <Route element={<AdminGuard />}>
+              <Route path="terms" element={<TermsPage />} />
+              <Route path="terms/new" element={<TermFormPage />} />
+              <Route path="terms/:termId/edit" element={<TermFormPage />} />
+            </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
             <Route path="*" element={<StatusPage />} />
