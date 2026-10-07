@@ -8,6 +8,7 @@ import './models/advisor.js';
 import './models/coordinator.js';
 import './models/student.js';
 import authRoutes from './routes/auth-routes.js';
+import courseRoutes from './routes/course-routes.js';
 import termRoutes from './routes/term-routes.js';
 import errorHandler from './middleware/error-handler.js';
 
@@ -33,6 +34,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/courses', courseRoutes);
 app.use('/api/terms', termRoutes);
 app.use(errorHandler);
 
