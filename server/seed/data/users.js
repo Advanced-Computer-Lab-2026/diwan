@@ -33,6 +33,11 @@ export const advisingStudents = [
   { fullName: 'Mariam Sherif', email: 'mariam.sherif@student.guc.edu.eg', studentId: '67-15563', major: 'DMET', currentSemester: 4, gpa: 2.6, completedHours: 80, advisingReasons: ['failedCourses', 'unattendedCourses'], advisorEmail: 'khaled.zaki@guc.edu.eg', isActive: false },
   { fullName: 'Ahmed Samir', email: 'ahmed.samir@student.guc.edu.eg', studentId: '64-16702', major: 'DMET', currentSemester: 6, gpa: 3.2, completedHours: 126, advisingReasons: ['transfer'], advisorEmail: null, isActive: true },
   { fullName: 'Farida Nabil', email: 'farida.nabil@student.guc.edu.eg', studentId: '61-17834', major: 'CS', currentSemester: 8, gpa: 2.3, completedHours: 172, advisingReasons: ['unattendedCourses'], advisorEmail: null, isActive: false },
+  // Team members' real GUC inboxes, so emailed features (e.g. the req 2 reset code) can be demoed live
+  { fullName: 'Abdelrahman Wasfy', email: 'abdelrahman.wasfy@student.guc.edu.eg', studentId: '58-18101', major: 'CS', currentSemester: 7, gpa: 2.3, completedHours: 154, advisingReasons: ['failedCourses'], advisorEmail: 'rania.fouad@guc.edu.eg', isActive: true },
+  { fullName: 'Hussein Elrayes', email: 'hussein.elrayes@student.guc.edu.eg', studentId: '61-18102', major: 'DMET', currentSemester: 6, gpa: 3.75, completedHours: 126, advisingReasons: ['probation'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
+  { fullName: 'Ahmed Makhlouf', email: 'ahmed.ahmedmakhlouf@student.guc.edu.eg', studentId: '58-18103', major: 'CS', currentSemester: 9, gpa: 2.0, completedHours: 196, advisingReasons: ['unattendedCourses'], advisorEmail: 'dina.mansour@guc.edu.eg', isActive: true },
+  { fullName: 'Bassel Abouyoussef', email: 'bassel.abouyoussef@student.guc.edu.eg', studentId: '64-18104', major: 'DMET', currentSemester: 4, gpa: 2.8, completedHours: 80, advisingReasons: ['transfer'], advisorEmail: null, isActive: true },
 ];
 
 // 10 normal students, for reqs 30-34 (templates, schedules, swaps)
@@ -48,4 +53,9 @@ export const normalStudents = [
   { fullName: 'Lina Essam', email: 'lina.essam@student.guc.edu.eg', studentId: '64-12087', major: 'DMET', currentSemester: 5, gpa: 2.2, completedHours: 110, isActive: true },
   { fullName: 'Seif Amr', email: 'seif.amr@student.guc.edu.eg', studentId: '61-12650', major: 'CS', currentSemester: 7, gpa: 2.5, completedHours: 154, isActive: true },
   { fullName: 'Habiba Nader', email: 'habiba.nader@student.guc.edu.eg', studentId: '61-13218', major: 'CS', currentSemester: 7, gpa: 1.8, completedHours: 154, isActive: false },
+  // Team members' real GUC inboxes, in swap pairs like the accounts above
+  { fullName: 'Mohamed Asser', email: 'mohamed.mohamedasser@student.guc.edu.eg', studentId: '64-18105', major: 'CS', currentSemester: 5, gpa: 1.7, completedHours: 110, isActive: true },
+  { fullName: 'Omar Elsawaf', email: 'omar.elsawaf@student.guc.edu.eg', studentId: '64-18106', major: 'CS', currentSemester: 5, gpa: 1.6, completedHours: 110, isActive: true },
+  { fullName: 'Mohammad Haggag', email: 'mohammad.haggag@student.guc.edu.eg', studentId: '64-18107', major: 'DMET', currentSemester: 5, gpa: 2.2, completedHours: 110, isActive: true },
+  { fullName: 'Marawan Mohamed', email: 'marawan.mohamed@student.guc.edu.eg', studentId: '64-18108', major: 'DMET', currentSemester: 5, gpa: 2.5, completedHours: 110, isActive: true },
 ];
