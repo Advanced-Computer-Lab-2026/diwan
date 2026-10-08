@@ -8,7 +8,7 @@ import {
   refreshScheduleTemplate,
   setTemplatePublished,
 } from '../controllers/schedule-template-controller.js';
-import { requireRole } from '../middleware/require-role.js';
+import { authorize, protect } from '../middleware/auth-middleware.js';
 import { validate } from '../middleware/validate.js';
 import {
   scheduleTemplateSchema,
@@ -20,17 +20,20 @@ import {
 
 const router = Router();
 
+// Every schedule template action needs a logged-in Coordinator (req 1 login)
+router.use(protect, authorize('coordinator'));
+
 // Req 28
-router.get('/study-groups', requireRole('coordinator'), validate(studyGroupsSchema, 'query'), listStudyGroups);
-router.get('/preview', requireRole('coordinator'), validate(scheduleTemplateSchema, 'query'), previewScheduleTemplate);
-router.post('/', requireRole('coordinator'), validate(scheduleTemplateSchema), createScheduleTemplate);
+router.get('/study-groups', validate(studyGroupsSchema, 'query'), listStudyGroups);
+router.get('/preview', validate(scheduleTemplateSchema, 'query'), previewScheduleTemplate);
+router.post('/', validate(scheduleTemplateSchema), createScheduleTemplate);
 
 // Req 29
-router.post('/:id/refresh', requireRole('coordinator'), validate(templateIdSchema, 'params'), refreshScheduleTemplate);
-router.patch('/:id', requireRole('coordinator'), validate(templateIdSchema, 'params'), validate(templatePublishedSchema), setTemplatePublished);
+router.post('/:id/refresh', validate(templateIdSchema, 'params'), refreshScheduleTemplate);
+router.patch('/:id', validate(templateIdSchema, 'params'), validate(templatePublishedSchema), setTemplatePublished);
 
 // Req 30
-router.get('/:id/students', requireRole('coordinator'), validate(templateIdSchema, 'params'), listTemplateStudents);
-router.post('/:id/students', requireRole('coordinator'), validate(templateIdSchema, 'params'), validate(studentIdsSchema), assignTemplateStudents);
+router.get('/:id/students', validate(templateIdSchema, 'params'), listTemplateStudents);
+router.post('/:id/students', validate(templateIdSchema, 'params'), validate(studentIdsSchema), assignTemplateStudents);
 
 export default router;

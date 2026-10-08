@@ -4,9 +4,10 @@ const API_URL = import.meta.env.VITE_API_URL ?? 'http://localhost:5001/api';
 
 
 export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
+    const response = await fetch(`${API_URL}${path}`, {
     method,
     signal,
+    credentials: 'include',
     headers: {
       ...(body ? { 'Content-Type': 'application/json' } : {})
     },
