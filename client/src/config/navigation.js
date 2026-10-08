@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, UsersRound } from 'lucide-react';
+import { BookOpen, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, UsersRound } from 'lucide-react';
 
 const studentRoles = ['normal-student', 'advising-student'];
 const academicStaff = ['advisor', 'coordinator'];
@@ -23,6 +23,7 @@ export function getNavigation(user) {
   ];
   if (user.role === 'advising-student') navigation.push({ to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' });
   if (academicStaff.includes(user.role)) navigation.push({ to: '/students', title: 'Advising students', icon: UsersRound, section: 'Academic' });
+  if (user.role === 'coordinator') navigation.push({ to: '/schedule-templates', title: 'Schedule templates', icon: CalendarRange, section: 'Scheduling' });
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
   return navigation;
 }
