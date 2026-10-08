@@ -15,6 +15,14 @@ Diwan is a university scheduling and advising system. It manages course catalogu
  - `ACL Course Information.md`: Course rules, deadlines and grading.
 - `server/`: Express + Mongoose API (ES modules).
 
+## Auth (`/api/auth`, Reqs 1-3)
+- `POST /login` `{ email, password }` sets an httpOnly `token` cookie (JWT, 1 day) and returns `{ message, user }`. 401 wrong email/password, 403 deactivated account.
+- `POST /logout` clears the cookie.
+- `POST /forgot-password` `{ email }` emails a 6-digit code (stored hashed in `resetOtp`, valid 10 minutes). `POST /reset-password` `{ email, otp, newPassword }` sets the new password (8+ characters).
+- Protect routes with `middleware/auth-middleware.js`: `router.get('/', protect, authorize('admin'), handler)`. `protect` sets `req.user` (the full Admin/Advisor/Coordinator/Student document) and rejects inactive accounts; `authorize` takes roles `'admin'`, `'coordinator'`, `'advisor'`, `'student'`.
+- Emails: `sendEmail({ to, subject, text })` from `utils/send-email.js`. Without `SMTP_HOST` in `.env` the email is printed in the console.
+- The seed includes 8 student accounts with the team's real GUC emails (end of the lists in `seed/data/users.js`), so the reset code can be demoed to a real inbox.
+
 ## Development Commands
 From `server/` (copy `.env.example` to `.env` first):
 - `npm install`: install dependencies.
