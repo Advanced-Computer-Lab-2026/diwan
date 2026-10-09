@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import { useEffect } from 'react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
@@ -7,124 +7,78 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { getAdvisingStudents } from '../services/demo-service.js';
+import { canViewStudentDetails } from '../services/access.js';
+import { advisorLabel, cairoTimestamp, getStudents, STUDENT_FILTERS, studentQuery, withResultsUrl } from '../services/student-service.js';
 
 export default function StudentDirectoryPage() {
   const { user } = useAuth();
-  const { data, status, error, retry } = useResource(getAdvisingStudents);
-  const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState({ major: '', advisor: '', status: '' });
-  const students = data ?? [];
-  const query = search.trim().toLowerCase();
-  const hasFilters = Boolean(search || filters.major || filters.advisor || filters.status);
-  const advisors = [...new Map(
-    students.filter((student) => student.advisor).map((student) => [student.advisor.id, student.advisor]),
-  ).values()].sort((first, second) => first.fullName.localeCompare(second.fullName));
-  const visibleStudents = students.filter((student) => (
-    (!query || [student.fullName, student.studentId, student.email].some((value) => value.toLowerCase().includes(query)))
-    && (!filters.major || student.major === filters.major)
-    && (!filters.advisor || (student.advisor?.id ?? 'unassigned') === filters.advisor)
-    && (!filters.status || student.scheduleStatus === filters.status)
-  ));
-  const filterOptions = [
-    {
-      key: 'major', label: 'Major', value: filters.major,
-      options: [
-        { value: '', label: 'All majors' },
-        ...[...new Set(students.map((student) => student.major))].sort().map((major) => ({ value: major, label: major })),
-      ],
-    },
-    {
-      key: 'advisor', label: 'Assigned advisor', value: filters.advisor,
-      options: [
-        { value: '', label: 'All advisors' },
-        ...advisors.map((advisor) => ({
-          value: advisor.id,
-          label: `${advisor.fullName}${advisor.id === user?.id ? ' (my assigned students)' : ''}`,
-        })),
-        { value: 'unassigned', label: 'Unassigned' },
-      ],
-    },
-    {
-      key: 'status', label: 'Schedule status', value: filters.status,
-      options: [
-        { value: '', label: 'All statuses' },
-        ...[...new Set(students.map((student) => student.scheduleStatus))].sort().map((value) => ({ value, label: value })),
-      ],
-    },
-  ];
+  const [params, setParams] = useSearchParams();
+  const query = studentQuery(params);
+  const { data, status, error, retry } = useResource(getStudents, [query.toString()]);
+  const returnTo = `/students?${query}`;
+  const generalDetails = canViewStudentDetails(user);
+  const title = user.role === 'advisor' ? 'Advising students' : 'Students';
+  const filters = Object.entries(STUDENT_FILTERS).map(([key, label]) => ({
+    key, label, value: query.get(key) ?? '', options: data?.filterOptions[key] ?? [
+      { value: '', label: `All ${label.toLowerCase()}` },
+      ...(query.get(key) ? [{ value: query.get(key), label: query.get(key) }] : []),
+    ],
+  }));
+  useEffect(() => {
+    if (data && String(data.page) !== params.get('page')) {
+      const next = studentQuery(params);
+      next.set('page', String(data.page));
+      setParams(next, { replace: true });
+    }
+  }, [data, params, setParams]);
   const columns = [
-    {
-      key: 'fullName', label: 'Student',
-      render: (student) => (
-        <div>
-          <Link className="inline-link" to={`/academic-history/${encodeURIComponent(student.studentId)}`}>
-            {student.fullName}
-          </Link>
-          <div className="muted">{student.email}</div>
-        </div>
-      ),
-    },
+    { key: 'fullName', label: 'Student', render: (student) => <div>
+      <Link className="inline-link" to={withResultsUrl(`/${generalDetails ? 'students' : 'academic-history'}/${encodeURIComponent(student.studentId)}`, returnTo)}>{student.fullName}</Link>
+      <div className="muted">{student.email}</div>
+    </div> },
     { key: 'studentId', label: 'Student ID' },
-    { key: 'major', label: 'Major' },
-    { key: 'currentSemester', label: 'Semester' },
-    { key: 'advisor', label: 'Assigned advisor', render: (student) => student.advisor?.fullName ?? 'Unassigned' },
-    { key: 'scheduleStatus', label: 'Schedule status', render: (student) => <Badge tone="info">{student.scheduleStatus}</Badge> },
-    { key: 'blockingStep', label: 'Blocking step', render: (student) => student.blockingStep || 'None' },
-    {
-      key: 'lastUpdated', label: 'Last updated',
-      render: (student) => (
-        <time dateTime={student.lastUpdated}>
-          {new Date(student.lastUpdated).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' })}
-        </time>
-      ),
-    },
+    { key: 'studentType', label: 'Type' },
+    { key: 'major', label: 'Major', render: (student) => student.major ?? 'Undeclared' },
+    { key: 'currentSemester', label: 'Semester', render: (student) => student.currentSemester ?? 'Not available' },
+    { key: 'advisor', label: 'Assigned advisor', render: advisorLabel },
+    { key: 'academicStanding', label: 'Standing', render: (student) => student.academicStanding ?? 'Not available' },
+    { key: 'accountStatus', label: 'Account', render: (student) => <Badge>{student.accountStatus}</Badge> },
+    { key: 'workflowStatus', label: 'Workflow status', render: (student) => student.workflowStatus ?? 'Not available' },
+    { key: 'blockingStep', label: 'Blocking step', render: (student) => student.blockingStep ?? 'Not available' },
+    { key: 'lastUpdated', label: 'Last updated', render: (student) => student.lastUpdated ? <time dateTime={student.lastUpdated}>{cairoTimestamp(student.lastUpdated)}</time> : 'Not available' },
   ];
+  if (user.role === 'coordinator') columns.push({ key: 'academic', label: 'Academic record', render: (student) => student.studentType === 'Advising'
+    ? <Link className="inline-link" to={withResultsUrl(`/academic-history/${encodeURIComponent(student.studentId)}`, returnTo)}>Academic history</Link> : 'Not applicable' });
 
-  function clearFilters() {
-    setSearch('');
-    setFilters({ major: '', advisor: '', status: '' });
+  function change(key, value) {
+    const next = studentQuery(params);
+    if (value) next.set(key, value); else next.delete(key);
+    if (key !== 'page') next.set('page', '1');
+    setParams(next, { replace: key === 'q' });
   }
 
+  const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
-    <section className="page-stack" aria-label="Advising student directory">
-      <PageHeading
-        eyebrow="Advising workspace"
-        title="Advising students"
-        description="Find an advising student and open their academic record."
-        backTo="/"
-        backLabel="Back to overview"
-      />
-      <p className="muted">All advising students are included, not only those assigned to you. Workflow information is read-only.</p>
-      <ResourceState
-        status={status}
-        error={error}
-        onRetry={retry}
-        empty={status === 'success' && students.length === 0}
-        emptyTitle="No advising students"
-        emptyDescription="No advising student records are available."
-      >
-        <section className="panel" aria-label="Student search and results">
-          <FilterBar
-            search={search}
-            onSearch={setSearch}
-            searchLabel="Search advising students"
-            placeholder="Name, student ID or GUC email"
-            filters={filterOptions}
-            onFilterChange={(key, value) => setFilters((current) => ({ ...current, [key]: value }))}
-            onClear={hasFilters ? clearFilters : undefined}
-          />
-          <p className="muted" role="status">Showing {visibleStudents.length} of {students.length} advising students</p>
-          <DataTable
-            columns={columns}
-            rows={visibleStudents}
-            rowKey="id"
-            caption="Advising students and their system-calculated scheduling workflow"
-            emptyTitle="No matching students"
-            emptyDescription="Try a different name, student ID or email, or clear the combined filters."
-          />
-        </section>
-      </ResourceState>
+    <section className="page-stack" aria-label="Student directory">
+      <PageHeading eyebrow="Student workspace" title={title} description="Search student ID, name or email and combine filters to find a student." backTo="/" backLabel="Back to overview" />
+      <p className="muted">{user.role === 'advisor' ? 'All advising students are included, not only those assigned to you.' : 'Normal and advising students, including inactive accounts, are included.'} Workflow information is read-only. Timestamps use Africa/Cairo.</p>
+      <p className="notice notice-warning" role="note" aria-label="Workflow coverage">Workflow reflects available schedule records only. Swap, request, approval, payment and reopening status data is not yet connected.</p>
+      <section className="panel" aria-label="Student search and results">
+        <FilterBar search={query.get('q') ?? ''} onSearch={(value) => change('q', value)} searchLabel="Search students" placeholder="Name, student ID or email" filters={filters} onFilterChange={change} onClear={[...query.keys()].some((key) => key !== 'page') ? () => setParams({ page: '1' }) : undefined} />
+        <ResourceState status={status} error={error} onRetry={retry}>
+          {data && <>
+            <p className="muted" role="status">Showing {data.students.length} of {data.total} students. Sorted by full name, then student ID.</p>
+            <p className="muted">Source term: {data.term ? `${data.term.season} ${data.term.academicYear}` : 'Not available'}</p>
+            {!data.term && <p className="notice notice-warning" role="note" aria-label="Source term unavailable">No source term is available. Workflow status and blocking step are not available.</p>}
+            <DataTable columns={columns} rows={data.students} caption="Students and workflow from available schedule records" emptyTitle="No matching students" emptyDescription="Try a different search or clear the combined filters." />
+            <nav className="pagination" aria-label="Student result pages">
+              <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
+              <span>Page {data.page} of {pageCount}</span>
+              <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
+            </nav>
+          </>}
+        </ResourceState>
+      </section>
     </section>
   );
 }

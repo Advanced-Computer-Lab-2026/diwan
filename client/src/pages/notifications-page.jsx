@@ -1,53 +1,37 @@
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import { Bell, CheckCheck } from 'lucide-react';
 import { PageHeading } from '../components/page-heading.jsx';
 import { Badge } from '../components/badge.jsx';
 import { notificationService } from '../services/notification-service.js';
 import { ResourceState } from '../components/resource-state.jsx';
+import { useResource } from '../hooks/use-resource.js';
 
 export default function NotificationsPage() {
-  const [notifications, setNotifications] = useState([]);
-  const [loading, setLoading] = useState(true);
-  const [error, setError] = useState(null);
-
-  useEffect(() => {
-    loadNotifications();
-  }, []);
-
-  async function loadNotifications() {
-    setLoading(true);
-    try {
-      const data = await notificationService.fetchNotifications();
-      setNotifications(data);
-    } catch (err) {
-      setError(err.message);
-    } finally {
-      setLoading(false);
-    }
-  }
+  const { data, status, error, retry } = useResource(notificationService.fetchNotifications);
+  const [actionError, setActionError] = useState('');
+  const notifications = data ?? [];
 
   async function handleMarkRead(id) {
     try {
       await notificationService.markAsRead(id);
-      setNotifications(prev =>
-        prev.map(n => n._id === id ? { ...n, isRead: true } : n)
-      );
+      setActionError('');
+      retry();
     } catch (err) {
-      alert('Error marking as read: ' + err.message);
+      setActionError(err.message);
     }
   }
 
   async function handleMarkAllRead() {
     try {
       await notificationService.markAllRead();
-      setNotifications(prev => prev.map(n => ({ ...n, isRead: true })));
+      setActionError('');
+      retry();
     } catch (err) {
-      alert('Error marking all as read: ' + err.message);
+      setActionError(err.message);
     }
   }
 
-  if (loading) return <ResourceState status="loading" />;
-  if (error) return <ResourceState status="error" message={error} />;
+  if (status !== 'success') return <ResourceState status={status} error={error} onRetry={retry} />;
 
   return (
     <div className="notifications-container">
@@ -66,6 +50,7 @@ export default function NotificationsPage() {
           )
         }
       />
+      {actionError && <p className="form-error" role="alert">{actionError}</p>}
 
       <div className="notifications-list" style={{ display: 'flex', flexDirection: 'column', gap: 'var(--space-4)', marginTop: 'var(--space-6)' }}>
         {notifications.length === 0 ? (

@@ -1,13 +1,14 @@
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useAuth } from './context/auth-context.jsx';
-import { DemoProvider } from './context/demo-context.jsx';
-import { canViewAcademicHistory, canViewStudentDirectory } from './services/access.js';
+import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory } from './services/access.js';
+import { ResourceState } from './components/resource-state.jsx';
 import AppShell from './components/app-shell.jsx';
 import LoginPage from './pages/login-page.jsx';
 import OverviewPage from './pages/overview-page.jsx';
 import ProfilePage from './pages/profile-page.jsx';
 import NotificationsPage from './pages/notifications-page.jsx';
 import StudentDirectoryPage from './pages/student-directory-page.jsx';
+import StudentDetailsPage from './pages/student-details-page.jsx';
 import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
@@ -29,10 +30,15 @@ function DirectoryGuard() {
   return canViewStudentDirectory(user) ? <StudentDirectoryPage /> : <StatusPage denied />;
 }
 
-export default function App() {
+function DetailsGuard() {
   const { user } = useAuth();
+  return canViewStudentDetails(user) ? <StudentDetailsPage /> : <StatusPage denied />;
+}
+
+export default function App() {
+  const { status, error, retry } = useAuth();
+  if (status !== 'success') return <main className="main-content"><ResourceState status={status} error={error} onRetry={retry} /></main>;
   return (
-    <DemoProvider key={user?.id ?? 'guest'}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route element={<SessionGuard />}>
@@ -41,6 +47,7 @@ export default function App() {
             <Route path="profile" element={<ProfilePage />} />
             <Route path="notifications" element={<NotificationsPage />} />
             <Route path="students" element={<DirectoryGuard />} />
+            <Route path="students/:studentId" element={<DetailsGuard />} />
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
             <Route path="modules/:moduleId" element={<PlannedPage />} />
@@ -49,6 +56,5 @@ export default function App() {
           </Route>
         </Route>
       </Routes>
-    </DemoProvider>
   );
 }
