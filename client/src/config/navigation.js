@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, UsersRound, Bell } from 'lucide-react';
+import { BookOpen, CalendarDays, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, UsersRound, Bell, Wallet } from 'lucide-react';
 
 const studentRoles = ['normal-student', 'advising-student'];
 const academicStaff = ['advisor', 'coordinator'];
@@ -23,6 +23,7 @@ export function getNavigation(user) {
     { to: '/notifications', title: 'Notifications', icon: Bell, section: 'Workspace' },
   ];
   if (user.role === 'advising-student') navigation.push({ to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' });
+  if (user.role === 'advising-student') navigation.push({ to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' });
   if ([...academicStaff, 'administrator'].includes(user.role)) navigation.push({ to: '/students', title: user.role === 'advisor' ? 'Advising students' : 'Students', icon: UsersRound, section: 'Workspace' });
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
   return navigation;
