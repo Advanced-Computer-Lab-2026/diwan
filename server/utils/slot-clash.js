@@ -1,4 +1,5 @@
 import CourseOffering from '../models/course-offering.js';
+import Slot from '../models/slot.js';
 
 const normalizeRoom = (room) => String(room).trim().toLowerCase();
 
@@ -9,35 +10,39 @@ export const slotsClash = (a, b) =>
   a.startTime < b.endTime &&
   b.startTime < a.endTime;
 
-const describeSlot = (slot) =>
-  `${slot.type} group ${slot.groupNumber} (${slot.day} ${slot.startTime}-${slot.endTime}, room ${slot.room})`;
+const describeSlot = (slot, courseCode) =>
+  `${courseCode ? `${courseCode} ` : ''}${slot.type} group ${slot.groupNumber} ` +
+  `(${slot.day} ${slot.startTime}-${slot.endTime}, room ${slot.room})`;
 
 // Returns every room clash between `slots` and each other, and between `slots` and the
-// other offerings in the same term. Pass `excludeOfferingId` when updating an existing
-// offering so it isn't compared against its own saved slots.
-export const findRoomClashes = async (termId, slots, excludeOfferingId = null) => {
+// slots already saved for any offering in the same term. Pass `excludeSlotIds` when
+// updating slots so they aren't compared against their own saved versions.
+export const findRoomClashes = async (termId, slots, excludeSlotIds = []) => {
   const clashes = [];
 
   for (let i = 0; i < slots.length; i++) {
     for (let j = i + 1; j < slots.length; j++) {
       if (slotsClash(slots[i], slots[j])) {
-        clashes.push(`${describeSlot(slots[i])} clashes with ${describeSlot(slots[j])} in the same offering`);
+        clashes.push(`${describeSlot(slots[i])} clashes with ${describeSlot(slots[j])}`);
       }
     }
   }
 
-  const filter = { term: termId };
-  if (excludeOfferingId) filter._id = { $ne: excludeOfferingId };
-  const otherOfferings = await CourseOffering.find(filter).select('course slots').lean();
+  const termOfferings = await CourseOffering.find({ termId }).select('courseId').populate('courseId', 'code').lean();
+  const courseCodeByOffering = new Map(
+    termOfferings.map((offering) => [String(offering._id), offering.courseId?.code])
+  );
+  const savedSlots = await Slot.find({
+    offeringId: { $in: termOfferings.map((offering) => offering._id) },
+    _id: { $nin: excludeSlotIds },
+  }).lean();
 
   for (const slot of slots) {
-    for (const other of otherOfferings) {
-      for (const otherSlot of other.slots) {
-        if (slotsClash(slot, otherSlot)) {
-          clashes.push(
-            `${describeSlot(slot)} clashes with ${describeSlot(otherSlot)} of offering ${other._id}`
-          );
-        }
+    for (const saved of savedSlots) {
+      if (slotsClash(slot, saved)) {
+        clashes.push(
+          `${describeSlot(slot)} clashes with ${describeSlot(saved, courseCodeByOffering.get(String(saved.offeringId)))}`
+        );
       }
     }
   }

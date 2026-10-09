@@ -10,11 +10,13 @@ import {
   updateCourseOffering,
   updateSlot,
 } from '../controllers/course-offering-controller.js';
+import { authorize, protect } from '../middleware/auth-middleware.js';
 
 const router = express.Router();
 
-// TODO: protect every route with the auth and Administrator-only middleware from the
-// auth feature once it is merged into staging.
+// Every course offering action is for logged-in Administrators only.
+router.use(protect, authorize('admin'));
+
 router.route('/').post(createCourseOffering).get(getCourseOfferings);
 // Must stay above '/:id' so "publish" isn't read as an offering id.
 router.patch('/publish', setPublication);
