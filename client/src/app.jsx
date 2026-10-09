@@ -11,6 +11,7 @@ import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
+import ScheduleTemplatesPage from './pages/schedule-templates-page.jsx';
 
 function SessionGuard() {
   const { user } = useAuth();
@@ -21,6 +22,11 @@ function AcademicGuard({ children }) {
   const { user } = useAuth();
   const { studentId } = useParams();
   return canViewAcademicHistory(user, studentId) ? children : <StatusPage denied />;
+}
+
+function CoordinatorGuard({ children }) {
+  const { user } = useAuth();
+  return user?.role === 'coordinator' ? children : <StatusPage denied />;
 }
 
 function DirectoryGuard() {
@@ -41,6 +47,7 @@ export default function App() {
             <Route path="students" element={<DirectoryGuard />} />
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
+            <Route path="schedule-templates" element={<CoordinatorGuard><ScheduleTemplatesPage /></CoordinatorGuard>} />
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
             <Route path="*" element={<StatusPage />} />

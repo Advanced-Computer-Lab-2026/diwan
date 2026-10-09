@@ -1,7 +1,11 @@
 import express from 'express';
 import dotenv from 'dotenv';
 import cors from 'cors';
+import cookieParser from 'cookie-parser';
 import connectDB from './config/db.js';
+import './models/index.js';
+import authRoutes from './routes/auth-routes.js';
+import scheduleTemplateRoutes from './routes/schedule-template-routes.js';
 
 // Load env vars
 dotenv.config();
@@ -12,8 +16,10 @@ connectDB();
 const app = express();
 
 // Middleware
-app.use(cors());
+// credentials: true lets the React app send the login cookie
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://127.0.0.1:5173', credentials: true }));
 app.use(express.json());
+app.use(cookieParser());
 
 // Health Check Route
 app.get('/api/health', (req, res) => {
@@ -23,6 +29,9 @@ app.get('/api/health', (req, res) => {
     timestamp: new Date().toISOString()
   });
 });
+
+app.use('/api/auth', authRoutes);
+app.use('/api/schedule-templates', scheduleTemplateRoutes);
 
 const PORT = process.env.PORT || 5001;
 
