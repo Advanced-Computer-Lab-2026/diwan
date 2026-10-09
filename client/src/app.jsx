@@ -7,6 +7,7 @@ import WeeklySchedulePage from './pages/weekly-schedule-page.jsx';
 import LoginPage from './pages/login-page.jsx';
 import OverviewPage from './pages/overview-page.jsx';
 import ProfilePage from './pages/profile-page.jsx';
+import NotificationsPage from './pages/notifications-page.jsx';
 import StudentDirectoryPage from './pages/student-directory-page.jsx';
 import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
@@ -45,6 +46,7 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route index element={<OverviewPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="schedule" element={<WeeklySchedulePage />} />
             <Route path="students/:studentId/schedule" element={<WeeklySchedulePage />} />
             <Route path="students" element={<DirectoryGuard />} />
