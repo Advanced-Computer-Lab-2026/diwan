@@ -3,6 +3,7 @@ import { useAuth } from './context/auth-context.jsx';
 import { DemoProvider } from './context/demo-context.jsx';
 import { canViewAcademicHistory, canViewStudentDirectory } from './services/access.js';
 import AppShell from './components/app-shell.jsx';
+import WeeklySchedulePage from './pages/weekly-schedule-page.jsx';
 import LoginPage from './pages/login-page.jsx';
 import OverviewPage from './pages/overview-page.jsx';
 import ProfilePage from './pages/profile-page.jsx';
@@ -44,6 +45,8 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route index element={<OverviewPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="schedule" element={<WeeklySchedulePage />} />
+            <Route path="students/:studentId/schedule" element={<WeeklySchedulePage />} />
             <Route path="students" element={<DirectoryGuard />} />
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />

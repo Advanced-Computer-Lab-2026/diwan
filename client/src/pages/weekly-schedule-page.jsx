@@ -1,0 +1,356 @@
+import { useId, useRef, useState } from 'react';
+import { Download, LogIn, Printer, Search } from 'lucide-react';
+import { useNavigate, useParams } from 'react-router-dom';
+import { Badge } from '../components/badge.jsx';
+import { DataTable } from '../components/data-table.jsx';
+import { PageHeading } from '../components/page-heading.jsx';
+import { ResourceState } from '../components/resource-state.jsx';
+import { WeeklyGrid } from '../components/weekly-grid.jsx';
+import { useAuth } from '../context/auth-context.jsx';
+import { useResource } from '../hooks/use-resource.js';
+import { downloadSchedule } from '../services/schedule-pdf.js';
+import { getMySchedule, getStudentSchedule, signInToDatabase } from '../services/schedule-service.js';
+import '../styles/schedule.css';
+
+const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
+const STATUS_TONES = { Processed: 'success', 'Ready for Student Review': 'info', Draft: 'warning' };
+const TYPE_TONES = { Lecture: 'info', Tutorial: 'success', Lab: 'warning' };
+
+// /schedule: a student's own schedule, or the student lookup for staff (req 31)
+// /students/:studentId/schedule: the staff view of one student's schedule (req 31)
+export default function WeeklySchedulePage() {
+  const { studentId } = useParams();
+  const { user } = useAuth();
+  const isStaff = STAFF_ROLES.includes(user.role);
+
+  if (studentId && !isStaff) {
+    return (
+      <section className="page-stack" aria-label="Weekly schedule">
+        <PageHeading eyebrow="Scheduling" title="Weekly schedule" backTo="/schedule" backLabel="Back to my schedule" />
+        <ResourceState status="error" error={{ status: 403, message: 'Students can view only their own schedule.' }} />
+      </section>
+    );
+  }
+  if (!studentId && isStaff) return <StudentLookup />;
+  return <ScheduleView key={studentId ?? 'me'} studentId={studentId} />;
+}
+
+function StudentLookup() {
+  const navigate = useNavigate();
+  const inputId = useId();
+  const [value, setValue] = useState('');
+  const [error, setError] = useState('');
+
+  function handleSubmit(event) {
+    event.preventDefault();
+    const studentId = value.trim();
+    if (!/^\d+-\d+$/.test(studentId)) {
+      setError('Enter a student ID like 64-12345.');
+      return;
+    }
+    navigate(`/students/${encodeURIComponent(studentId)}/schedule`);
+  }
+
+  return (
+    <section className="page-stack schedule-page" aria-label="Find a student's schedule">
+      <PageHeading
+        eyebrow="Scheduling"
+        title="Weekly schedule"
+        description="Open a student's current weekly schedule, registered courses and course details."
+        backTo="/"
+        backLabel="Back to overview"
+      />
+      <form className="panel schedule-lookup" onSubmit={handleSubmit} noValidate>
+        <div>
+          <label htmlFor={inputId}>Student ID</label>
+          <input
+            id={inputId}
+            value={value}
+            placeholder="64-12345"
+            autoComplete="off"
+            aria-invalid={Boolean(error)}
+            aria-describedby={error ? `${inputId}-error` : undefined}
+            onChange={(event) => { setValue(event.target.value); setError(''); }}
+          />
+        </div>
+        <button className="button button-primary" type="submit"><Search size={16} aria-hidden="true" />Open schedule</button>
+        {error && <p id={`${inputId}-error`} className="form-error" role="alert">{error}</p>}
+      </form>
+    </section>
+  );
+}
+
+function ScheduleView({ studentId }) {
+  const { data: view, status, error, retry } = useResource(
+    studentId ? getStudentSchedule : getMySchedule,
+    studentId ? [studentId] : [],
+  );
+  const [selectedCode, setSelectedCode] = useState(null);
+  const [pdfState, setPdfState] = useState('idle');
+  const details = useRef(null);
+  const loaded = status === 'success' && view;
+
+  function selectCourse(code) {
+    setSelectedCode(code);
+    details.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  async function handleDownload() {
+    setPdfState('loading');
+    try {
+      await downloadSchedule(view);
+      setPdfState('idle');
+    } catch {
+      setPdfState('error');
+    }
+  }
+
+  let body;
+  if (status === 'error' && [401, 403].includes(error.status)) {
+    // 403: the database session belongs to another account, e.g. after switching roles in the demo shell
+    body = <DatabaseSignIn onSignedIn={retry} wrongAccount={error.status === 403} />;
+  } else if (status === 'error' && error.status === 404) {
+    body = <ResourceState status="success" empty emptyTitle="Schedule not available yet" emptyDescription={error.message} />;
+  } else {
+    body = (
+      <ResourceState status={status} error={error} onRetry={retry}>
+        {loaded && (
+          <ScheduleContent view={view} isStaffView={Boolean(studentId)} selectedCode={selectedCode} onSelect={selectCourse} details={details} />
+        )}
+      </ResourceState>
+    );
+  }
+
+  return (
+    <section className="page-stack schedule-page" aria-label="Weekly schedule">
+      <PageHeading
+        eyebrow="Scheduling"
+        title={studentId ? `Schedule of ${loaded ? view.student.fullName : studentId}` : 'My weekly schedule'}
+        description={studentId
+          ? `Student ${studentId}. Current term, read-only.`
+          : 'Your lectures, tutorials and labs for the current term, with your registered courses and days off.'}
+        backTo={studentId ? '/schedule' : '/'}
+        backLabel={studentId ? 'Back to student lookup' : 'Back to overview'}
+        actions={loaded && view.canDownload && (
+          <>
+            <button type="button" className="button button-secondary" onClick={() => window.print()}>
+              <Printer size={16} aria-hidden="true" />Print
+            </button>
+            <button type="button" className="button button-primary" onClick={handleDownload} disabled={pdfState === 'loading'}>
+              <Download size={16} aria-hidden="true" />{pdfState === 'loading' ? 'Preparing PDF...' : 'Download PDF'}
+            </button>
+          </>
+        )}
+      />
+      {pdfState === 'error' && <p className="notice notice-warning" role="alert">The PDF could not be prepared. Please try again.</p>}
+      {body}
+    </section>
+  );
+}
+
+function statusNotice(status, isStaffView) {
+  if (status === 'Draft') return 'This draft is still being built. The student cannot see it until it is marked Ready for Student Review.';
+  if (status === 'Ready for Student Review') {
+    return isStaffView
+      ? 'The student can review this schedule. Download and print become available once it is processed.'
+      : 'Your advisor completed this schedule for your review. You can download and print it once it is processed.';
+  }
+  return null;
+}
+
+function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details }) {
+  const headingId = useId();
+  const selected = view.courses.find((course) => course.code === selectedCode) ?? null;
+  const notice = statusNotice(view.status, isStaffView);
+
+  const boxes = view.calendar.map((entry) => ({
+    key: `${entry.code}-${entry.type}-${entry.groupNumber}-${entry.day}-${entry.startTime}`,
+    day: entry.day,
+    startTime: entry.startTime,
+    group: `${entry.type} ${entry.groupNumber}`,
+    course: entry.code,
+    room: entry.room,
+    // WeeklyGrid turns state into a grid-box-<state> class: the selected course, otherwise its type colour (schedule.css)
+    state: entry.code === selectedCode ? 'selected' : entry.type.toLowerCase(),
+    onClick: () => onSelect(entry.code),
+  }));
+
+  const columns = [
+    { key: 'code', label: 'Course code', render: (course) => <span className="course-code">{course.code}</span> },
+    { key: 'name', label: 'Course name', render: (course) => <span className="course-name">{course.name}</span> },
+    { key: 'creditHours', label: 'Credit hours' },
+    { key: 'groups', label: 'Groups', render: (course) => course.groups.map((group) => `${group.type} ${group.groupNumber}`).join(' · ') },
+    {
+      key: 'details',
+      label: 'Details',
+      render: (course) => (
+        <button
+          type="button"
+          className="button button-quiet schedule-no-print"
+          aria-pressed={course.code === selectedCode}
+          onClick={() => onSelect(course.code)}
+        >
+          View details
+        </button>
+      ),
+    },
+  ];
+
+  return (
+    <>
+      <section className="panel" aria-labelledby={`${headingId}-summary`}>
+        <div className="student-banner">
+          <div>
+            <p className="eyebrow">{view.term.season} {view.term.academicYear} · Student {view.student.studentId}</p>
+            <h2 id={`${headingId}-summary`}>{view.student.fullName}</h2>
+            <p className="muted">
+              {view.student.studentType} student · {view.student.major ?? 'Undeclared major'} · Semester {view.student.currentSemester}
+            </p>
+          </div>
+          <Badge tone={STATUS_TONES[view.status] ?? 'neutral'}>{view.status}</Badge>
+        </div>
+        <dl className="metric-grid schedule-metrics">
+          <div className="metric"><dt className="detail-label">Registered courses</dt><dd>{view.courses.length}</dd></div>
+          <div className="metric"><dt className="detail-label">Total credit hours</dt><dd>{view.totalCreditHours}</dd></div>
+          <div className="metric"><dt className="detail-label">Classes per week</dt><dd>{view.calendar.length}</dd></div>
+          <div className="metric">
+            <dt className="detail-label">Days off</dt>
+            <dd className="schedule-days-off">
+              {view.daysOff.length > 0 ? view.daysOff.map((day) => <Badge key={day}>{day}</Badge>) : 'None'}
+            </dd>
+          </div>
+        </dl>
+        {notice && <p className="notice">{notice}</p>}
+      </section>
+
+      <section className="panel" aria-labelledby={`${headingId}-calendar`}>
+        <div className="panel-header">
+          <div>
+            <h2 id={`${headingId}-calendar`}>Weekly calendar</h2>
+            <p className="muted">Saturday to Thursday. Select a class to see its course details.</p>
+          </div>
+          <div className="schedule-legend" aria-hidden="true">
+            <span className="legend-lecture">Lecture</span>
+            <span className="legend-tutorial">Tutorial</span>
+            <span className="legend-lab">Lab</span>
+          </div>
+        </div>
+        <WeeklyGrid boxes={boxes} caption={`Weekly schedule of ${view.student.fullName}`} />
+      </section>
+
+      <div className="schedule-columns">
+        <section className="panel" aria-labelledby={`${headingId}-courses`}>
+          <div className="panel-header">
+            <h2 id={`${headingId}-courses`}>Registered courses</h2>
+          </div>
+          <DataTable
+            columns={columns}
+            rows={view.courses}
+            rowKey="code"
+            caption="Registered courses and their credit hours"
+            emptyTitle="No registered courses"
+            emptyDescription="No courses have been added to this schedule yet."
+          />
+          <p className="schedule-total">Total registered credit hours <strong>{view.totalCreditHours}</strong></p>
+        </section>
+
+        <section className="panel schedule-details schedule-no-print" ref={details} aria-labelledby={`${headingId}-details`} aria-live="polite">
+          {selected ? (
+            <CourseDetails course={selected} headingId={`${headingId}-details`} onClose={() => onSelect(null)} />
+          ) : (
+            <>
+              <h2 id={`${headingId}-details`}>Course details</h2>
+              <p className="muted">Select a course in the table or a class in the calendar to see its lecture, tutorial and lab groups.</p>
+            </>
+          )}
+        </section>
+      </div>
+    </>
+  );
+}
+
+// Req 33: a registered course's lecture, tutorial and lab groups, instructors, days, times and rooms
+function CourseDetails({ course, headingId, onClose }) {
+  return (
+    <>
+      <div className="panel-header">
+        <div>
+          <p className="eyebrow">Course details</p>
+          <h2 id={headingId}><span className="course-code">{course.code}</span> {course.name}</h2>
+          <p className="muted">{course.creditHours} credit hours</p>
+        </div>
+        <button type="button" className="button button-quiet" onClick={onClose}>Close</button>
+      </div>
+      <ul className="schedule-groups">
+        {course.groups.map((group) => (
+          <li key={`${group.type}-${group.groupNumber}`}>
+            <div className="schedule-group-title">
+              <Badge tone={TYPE_TONES[group.type]}>{group.type}</Badge>
+              <strong>Group {group.groupNumber}</strong>
+              {group.lectureGroup && <span className="muted">Belongs to lecture group {group.lectureGroup}</span>}
+            </div>
+            <p className="muted">Instructors: {group.instructors.length > 0 ? group.instructors.join(', ') : 'Not assigned yet'}</p>
+            <ul className="schedule-sessions">
+              {group.sessions.map((session) => (
+                <li key={`${session.day}-${session.startTime}`}>
+                  {session.day}, {session.startTime}–{session.endTime}, room {session.room}
+                </li>
+              ))}
+            </ul>
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
+// The sidebar login is still the demo workspace, so the page signs in to the database when the API asks for it
+function DatabaseSignIn({ onSignedIn, wrongAccount }) {
+  const id = useId();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [pending, setPending] = useState(false);
+  const [error, setError] = useState('');
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (pending) return;
+    setPending(true);
+    setError('');
+    try {
+      await signInToDatabase(email.trim(), password);
+      onSignedIn();
+    } catch (failure) {
+      setError(failure.message);
+      setPending(false);
+    }
+  }
+
+  return (
+    <form className="panel schedule-sign-in" onSubmit={handleSubmit}>
+      <div>
+        <h2>{wrongAccount ? 'Sign in with a different account' : 'Sign in to load the schedule'}</h2>
+        <p className="muted">
+          {wrongAccount
+            ? "The database account you are signed in with can't open this schedule. "
+            : 'Schedules come from the university database. '}
+          Sign in with your GUC email and password to load it. This step goes away once the main login is connected to the database.
+        </p>
+      </div>
+      <div className="schedule-sign-in-fields">
+        <div>
+          <label htmlFor={`${id}-email`}>GUC email</label>
+          <input id={`${id}-email`} type="email" autoComplete="username" placeholder="your.name@student.guc.edu.eg" required value={email} disabled={pending} onChange={(event) => setEmail(event.target.value)} />
+        </div>
+        <div>
+          <label htmlFor={`${id}-password`}>Password</label>
+          <input id={`${id}-password`} type="password" autoComplete="current-password" required value={password} disabled={pending} onChange={(event) => setPassword(event.target.value)} />
+        </div>
+        <button className="button button-primary" type="submit" disabled={pending}>
+          <LogIn size={16} aria-hidden="true" />{pending ? 'Signing in...' : 'Sign in'}
+        </button>
+      </div>
+      {error && <p className="form-error" role="alert">{error}</p>}
+    </form>
+  );
+}
