@@ -3,6 +3,7 @@ import dotenv from 'dotenv';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import connectDB from './config/db.js';
+import courseOfferingRoutes from './routes/course-offering-routes.js';
 import authRoutes from './routes/auth-routes.js';
 
 // Load env vars
@@ -28,6 +29,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.use('/api/course-offerings', courseOfferingRoutes);
 app.use('/api/auth', authRoutes);
 
 const PORT = process.env.PORT || 5001;

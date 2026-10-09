@@ -7,7 +7,7 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { getAdvisingStudents } from '../services/demo-service.js';
+import { getAdvisingStudents } from '../services/academic-service.js';
 
 export default function StudentDirectoryPage() {
   const { user } = useAuth();
