@@ -135,6 +135,10 @@ td time { display: block; min-width: 100px; font-size: 10px; }
 .resource-state svg, .empty-state svg { color: var(--teal); }
 .resource-state p, .empty-state p { color: var(--muted); font-size: 12px; max-width: 550px; }
 .resource-state .button-row { margin-top: 10px; }
+.notification-list { list-style: none; margin: 0; padding: 0; }
+.notification-item { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 12px; border-top: 1px solid var(--border); }
+.notification-item.is-unread { background: var(--teal-light); }
+.notification-item .detail-label { display: flex; align-items: center; gap: 8px; }
 .status-page { margin-top: 20px; }
 .status-page h1 { max-width: 680px; }
 .spinner { animation: spin 1s linear infinite; }

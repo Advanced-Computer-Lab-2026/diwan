@@ -8,7 +8,7 @@ import '../models/academic-term.js';
 import '../models/academic-record.js';
 import '../models/course-offering.js';
 import '../models/instructor.js';
-import '../models/notification.js';
+import Notification from '../models/notification.js';
 import '../models/schedule-template.js';
 import '../models/scheduling-preference.js';
 import '../models/slot.js';
@@ -19,6 +19,8 @@ import Advisor from '../models/advisor.js';
 import Coordinator from '../models/coordinator.js';
 import Course from '../models/course.js';
 import Student from '../models/student.js';
+import User from '../models/user.js';
+import { notifications } from './data/notifications.js';
 
 import { admin, coordinator, advisors, advisingStudents, normalStudents } from './data/users.js';
 import { courses } from './data/courses.js';
@@ -77,6 +79,17 @@ const seed = async () => {
   await Student.insertMany(
     normalStudents.map((student) => ({ ...student, studentType: 'Normal', passwordHash }))
   );
+
+  // 4b. Notifications (req 5). userEmail in the data becomes the user's real _id
+  const notificationDocs = [];
+  for (const { userEmail, message, isRead, date } of notifications) {
+    const user = await User.findOne({ email: userEmail });
+    if (!user) throw new Error(`Notification: no user with email ${userEmail}`);
+    notificationDocs.push({ userId: user._id, message, isRead, createdAt: new Date(date), updatedAt: new Date(date) });
+  }
+  // timestamps: false keeps the sample dates instead of stamping everything with "now"
+  await Notification.insertMany(notificationDocs, { timestamps: false });
+  console.log(`Seeded ${notificationDocs.length} notifications`);
 
   // 5. Courses. Give every course its _id up front, so prerequisites (codes) can become ids
   const courseIdByCode = new Map(courses.map((course) => [course.code, new mongoose.Types.ObjectId()]));
