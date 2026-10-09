@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, UsersRound } from 'lucide-react';
+import { Bell, BookOpen, CalendarDays, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, UsersRound } from 'lucide-react';
 import { canManageCourseOfferings } from '../services/access.js';
 
 const studentRoles = ['normal-student', 'advising-student'];
@@ -20,6 +20,7 @@ export function getNavigation(user) {
   const navigation = [
     { to: '/', title: 'Overview', icon: LayoutDashboard, section: 'Workspace' },
     { to: '/profile', title: 'My profile', icon: CircleUserRound, section: 'Workspace' },
+    { to: '/notifications', title: 'Notifications', icon: Bell, section: 'Workspace' },
   ];
   if (user.role === 'advising-student') navigation.push({ to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' });
   if (academicStaff.includes(user.role)) navigation.push({ to: '/students', title: 'Advising students', icon: UsersRound, section: 'Academic' });
