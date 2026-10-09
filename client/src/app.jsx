@@ -6,6 +6,7 @@ import AppShell from './components/app-shell.jsx';
 import LoginPage from './pages/login-page.jsx';
 import OverviewPage from './pages/overview-page.jsx';
 import ProfilePage from './pages/profile-page.jsx';
+import NotificationsPage from './pages/notifications-page.jsx';
 import StudentDirectoryPage from './pages/student-directory-page.jsx';
 import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
@@ -38,6 +39,7 @@ export default function App() {
           <Route element={<AppShell />}>
             <Route index element={<OverviewPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="students" element={<DirectoryGuard />} />
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />

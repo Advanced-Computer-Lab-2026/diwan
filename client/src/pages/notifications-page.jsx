@@ -46,8 +46,8 @@ export default function NotificationsPage() {
     }
   }
 
-  if (loading) return <ResourceState state="loading" />;
-  if (error) return <ResourceState state="error" message={error} />;
+  if (loading) return <ResourceState status="loading" />;
+  if (error) return <ResourceState status="error" message={error} />;
 
   return (
     <div className="notifications-container">
