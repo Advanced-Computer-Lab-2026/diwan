@@ -51,10 +51,10 @@ function AddAdvisorForm({ onAdded }) {
     setSubmitting(true);
     setSubmitError('');
     try {
-      const { advisor: added } = await addAdvisor(trimmedEmail);
+      const { advisor: added, emailSent } = await addAdvisor(trimmedEmail);
       setEmail('');
       setLookup({ status: 'idle' });
-      onAdded(added);
+      onAdded(added, emailSent);
     } catch (error) {
       setSubmitError(error.message);
     } finally {
@@ -103,8 +103,12 @@ function AddAdvisorForm({ onAdded }) {
   );
 }
 
-function removalMessage(advisor, flaggedStudentCount) {
-  const base = `${advisor.fullName} was removed from the advising system.`;
+// Req 13: say whether the advisor was emailed about the change.
+const emailNote = (emailSent) =>
+  emailSent ? ' They were notified by email.' : ' The notification email could not be sent.';
+
+function removalMessage(advisor, flaggedStudentCount, emailSent) {
+  const base = `${advisor.fullName} was removed from the advising system.${emailNote(emailSent)}`;
   if (!flaggedStudentCount) return base;
   const students = flaggedStudentCount === 1 ? '1 advising student was' : `${flaggedStudentCount} advising students were`;
   return `${base} ${students} flagged on the Advisor assignments page for reassignment.`;
@@ -130,16 +134,16 @@ export default function AdvisorsPage() {
     loadAdvisors();
   }, [loadAdvisors]);
 
-  function handleAdded(advisor) {
-    setMessage({ tone: 'success', text: `${advisor.fullName} was added to the advising system.` });
+  function handleAdded(advisor, emailSent) {
+    setMessage({ tone: 'success', text: `${advisor.fullName} was added to the advising system.${emailNote(emailSent)}` });
     loadAdvisors();
   }
 
   async function confirmRemoval() {
     setRemoving(true);
     try {
-      const { advisor, flaggedStudentCount } = await removeAdvisor(pendingRemoval.email);
-      setMessage({ tone: 'success', text: removalMessage(advisor, flaggedStudentCount) });
+      const { advisor, flaggedStudentCount, emailSent } = await removeAdvisor(pendingRemoval.email);
+      setMessage({ tone: 'success', text: removalMessage(advisor, flaggedStudentCount, emailSent) });
       loadAdvisors();
     } catch (error) {
       setMessage({ tone: 'error', text: error.message });

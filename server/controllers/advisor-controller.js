@@ -1,5 +1,6 @@
 import Advisor from '../models/advisor.js';
 import Student from '../models/student.js';
+import { notifyAdvisor } from '../utils/advisor-emails.js';
 
 const STAFF_EMAIL = /^[^\s@]+@guc\.edu\.eg$/;
 
@@ -80,7 +81,13 @@ export const addAdvisor = async (req, res) => {
     advisor.addedAt = new Date();
     await advisor.save();
 
-    res.status(200).json({ message: `${advisor.fullName} was added to the advising system`, advisor: toAdvisorSummary(advisor, 0) });
+    const emailSent = await notifyAdvisor(advisor, 'added', req.user);
+
+    res.status(200).json({
+      message: `${advisor.fullName} was added to the advising system`,
+      advisor: toAdvisorSummary(advisor, 0),
+      emailSent,
+    });
   } catch (error) {
     res.status(500).json({ message: error.message });
   }
@@ -115,11 +122,13 @@ export const removeAdvisor = async (req, res) => {
       },
       { arrayFilters: [{ 'current.advisorId': advisor._id, 'current.endedAt': null }] }
     );
+    const emailSent = await notifyAdvisor(advisor, 'removed', req.user);
 
     res.status(200).json({
       message: `${advisor.fullName} was removed from the advising system`,
       advisor: toAdvisorSummary(advisor, 0),
       flaggedStudentCount,
+      emailSent,
     });
   } catch (error) {
     res.status(500).json({ message: error.message });
