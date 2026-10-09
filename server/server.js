@@ -4,6 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import connectDB from './config/db.js';
 import authRoutes from './routes/auth-routes.js';
+import studentRoutes from './routes/student-routes.js';
 
 // Load env vars
 dotenv.config();
@@ -29,6 +30,7 @@ app.get('/api/health', (req, res) => {
 });
 
 app.use('/api/auth', authRoutes);
+app.use('/api/students', studentRoutes);
 
 const PORT = process.env.PORT || 5001;
 
