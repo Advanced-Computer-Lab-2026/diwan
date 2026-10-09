@@ -1,20 +1,22 @@
 import { useEffect, useRef, useState } from 'react';
-import { ChevronLeft, ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen } from 'lucide-react';
+import { ChevronLeft, ChevronRight, LogOut, PanelLeftClose, PanelLeftOpen, SlidersHorizontal } from 'lucide-react';
 import { Link, NavLink, Outlet, useLocation, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/auth-context.jsx';
+import { useDemo } from '../context/demo-context.jsx';
 import { getNavigation } from '../config/navigation.js';
 import { ROLE_LABELS } from '../services/access.js';
 import { Brand } from './brand.jsx';
 
 export default function AppShell() {
   const { user, logout } = useAuth();
+  const { scenario, setScenario } = useDemo();
   const [collapsed, setCollapsed] = useState(false);
   const location = useLocation();
   const navigate = useNavigate();
   const main = useRef(null);
   const navigation = getNavigation(user);
   const activeItem = navigation.find((item) => item.to === location.pathname);
-  const pageTitle = activeItem?.title || (location.pathname.endsWith('/transcript') ? 'Transcript' : location.pathname.startsWith('/academic-history/') ? 'Academic history' : location.pathname.startsWith('/course-offerings/') ? 'Course offerings' : 'Workspace');
+  const pageTitle = activeItem?.title || (location.pathname.endsWith('/transcript') ? 'Transcript' : location.pathname.startsWith('/academic-history/') ? 'Academic history' : 'Workspace');
 
   useEffect(() => {
     document.title = `${pageTitle} | Diwan`;
@@ -63,6 +65,10 @@ export default function AppShell() {
             <button className="icon-button" type="button" aria-label="Log out" title="Log out" onClick={() => { logout(); navigate('/login', { replace: true, state: null }); }}><LogOut size={18} aria-hidden="true" /></button>
           </div>
         </header>
+        <div className="demo-toolbar">
+          <div className="demo-toolbar-label"><SlidersHorizontal size={16} aria-hidden="true" /><strong>Workspace tools</strong></div>
+          <div className="demo-scenario"><label htmlFor="demo-scenario">Data scenario</label><select id="demo-scenario" value={scenario} onChange={(event) => setScenario(event.target.value)}><option value="normal">Normal data</option><option value="loading">Loading</option><option value="empty">Empty data</option><option value="error">Request error</option></select></div>
+        </div>
         <main id="main-content" className="main-content" ref={main} tabIndex={-1}><Outlet /></main>
         <footer className="workspace-footer"><span>Diwan / Academic workspace</span><span>Winter 2026</span></footer>
       </div>

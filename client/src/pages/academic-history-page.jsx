@@ -7,7 +7,7 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { getAcademicHistory } from '../services/academic-service.js';
+import { getAcademicHistory } from '../services/demo-service.js';
 
 const courseTabs = [
   { key: 'completedCourses', label: 'Completed' },

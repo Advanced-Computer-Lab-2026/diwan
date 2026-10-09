@@ -5,7 +5,7 @@ import { getGradeDetails } from '../config/grading.js';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { getAcademicHistory, getTranscript } from '../services/academic-service.js';
+import { getAcademicHistory, getTranscript } from '../services/demo-service.js';
 import { downloadTranscript } from '../services/transcript-pdf.js';
 
 export default function TranscriptPage() {
