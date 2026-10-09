@@ -15,3 +15,24 @@ export function addAdvisor(email) {
 export function removeAdvisor(email) {
   return apiRequest(`/advisors/${encodeURIComponent(email)}`, { method: 'DELETE' });
 }
+
+export function listAssignments({ search = '', status = 'all' } = {}) {
+  const params = new URLSearchParams({ status });
+  if (search.trim()) params.set('search', search.trim());
+  return apiRequest(`/advisors/assignments?${params}`);
+}
+
+export function assignAdvisor(studentId, advisorEmail) {
+  return apiRequest(`/advisors/assignments/${encodeURIComponent(studentId)}`, {
+    method: 'PUT',
+    body: JSON.stringify({ advisorEmail }),
+  });
+}
+
+export function getAssignmentHistory(studentId) {
+  return apiRequest(`/advisors/assignments/${encodeURIComponent(studentId)}/history`);
+}
+
+export function getMyAdvisor() {
+  return apiRequest('/advisors/my-advisor');
+}

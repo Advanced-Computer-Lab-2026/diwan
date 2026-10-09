@@ -12,6 +12,8 @@ import TranscriptPage from './pages/transcript-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
 import AdvisorsPage from './pages/advisors-page.jsx';
+import AdvisorAssignmentsPage from './pages/advisor-assignments-page.jsx';
+import MyAdvisorPage from './pages/my-advisor-page.jsx';
 
 function SessionGuard() {
   const { user } = useAuth();
@@ -49,6 +51,10 @@ export default function App() {
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
             <Route element={<RoleGuard roles={['coordinator']} />}>
               <Route path="advisors" element={<AdvisorsPage />} />
+              <Route path="advisor-assignments" element={<AdvisorAssignmentsPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advising-student']} />}>
+              <Route path="my-advisor" element={<MyAdvisorPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
