@@ -4,6 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import connectDB from './config/db.js';
 import './models/index.js';
+import scheduleRoutes from './routes/schedule-routes.js';
 import authRoutes from './routes/auth-routes.js';
 import scheduleTemplateRoutes from './routes/schedule-template-routes.js';
 
@@ -30,6 +31,7 @@ app.get('/api/health', (req, res) => {
   });
 });
 
+app.use('/api/schedules', scheduleRoutes);
 app.use('/api/auth', authRoutes);
 app.use('/api/schedule-templates', scheduleTemplateRoutes);
 
