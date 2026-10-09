@@ -1,0 +1,24 @@
+export class ApiError extends Error {
+  constructor(message, status) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+  }
+}
+
+export async function request(path, { body, expireSession = true, ...options } = {}) {
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    credentials: 'include',
+    headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
+  const data = await response.json().catch(() => null);
+  if (options.signal?.aborted) throw new DOMException('Request aborted', 'AbortError');
+  if (!response.ok) {
+    if (response.status === 401 && expireSession) window.dispatchEvent(new Event('diwan:session-expired'));
+    throw new ApiError(data?.message || `Request failed (${response.status}).`, response.status);
+  }
+  if (data === null) throw new ApiError('The server returned an invalid response.', 502);
+  return data;
+}
