@@ -22,6 +22,7 @@ import Student from '../models/student.js';
 
 import { admin, coordinator, advisors, advisingStudents, normalStudents } from './data/users.js';
 import { courses } from './data/courses.js';
+import { seedSchedules } from './schedules-seed.js';
 
 dotenv.config();
 
@@ -98,6 +99,9 @@ const seed = async () => {
     `Seeded: 1 admin, 1 coordinator, ${advisorDocs.length} advisors, ` +
       `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses`
   );
+
+  // 6. Schedule views (reqs 31-33): a running term, CS semester 5 offerings, a template and student schedules
+  console.log(await seedSchedules({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
 };
 
 seed()
