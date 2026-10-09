@@ -88,6 +88,22 @@ const withDetails = async (filter) => {
 
 const findOneWithDetails = async (id) => (await withDetails({ _id: id }))[0];
 
+// GET /api/course-offerings/options
+// The terms, courses and instructors an admin can pick from when creating or editing an offering.
+export const getOfferingOptions = async (req, res) => {
+  try {
+    const [terms, courses, instructors] = await Promise.all([
+      AcademicTerm.find().select('season academicYear termStart').sort({ termStart: -1 }).lean(),
+      Course.find().select('code name creditHours offeringSeasons').sort({ code: 1 }).lean(),
+      Instructor.find().select('fullName email').sort({ fullName: 1 }).lean(),
+    ]);
+    return res.status(200).json({ terms, courses, instructors });
+  } catch (error) {
+    console.error(error);
+    return res.status(500).json({ message: 'Failed to load course offering options' });
+  }
+};
+
 // POST /api/course-offerings (Req 22)
 // Body: { courseId, termId, instructorIds, eligibleGroups, slots: [{ type, groupNumber, ... }] }
 export const createCourseOffering = async (req, res) => {

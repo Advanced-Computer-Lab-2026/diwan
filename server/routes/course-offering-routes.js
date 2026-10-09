@@ -6,6 +6,7 @@ import {
   deleteSlot,
   getCourseOfferingById,
   getCourseOfferings,
+  getOfferingOptions,
   setPublication,
   updateCourseOffering,
   updateSlot,
@@ -18,7 +19,8 @@ const router = express.Router();
 router.use(protect, authorize('admin'));
 
 router.route('/').post(createCourseOffering).get(getCourseOfferings);
-// Must stay above '/:id' so "publish" isn't read as an offering id.
+// Must stay above '/:id' so "options" and "publish" aren't read as offering ids.
+router.get('/options', getOfferingOptions);
 router.patch('/publish', setPublication);
 router.route('/:id').get(getCourseOfferingById).patch(updateCourseOffering).delete(deleteCourseOffering);
 router.post('/:id/slots', addSlot);
