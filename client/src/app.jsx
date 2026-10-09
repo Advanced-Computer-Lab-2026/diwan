@@ -14,6 +14,7 @@ import StatusPage from './pages/status-page.jsx';
 import AdvisorsPage from './pages/advisors-page.jsx';
 import AdvisorAssignmentsPage from './pages/advisor-assignments-page.jsx';
 import MyAdvisorPage from './pages/my-advisor-page.jsx';
+import UserAccountsPage from './pages/user-accounts-page.jsx';
 
 function SessionGuard() {
   const { user } = useAuth();
@@ -55,6 +56,9 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['administrator']} />}>
+              <Route path="user-accounts" element={<UserAccountsPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
