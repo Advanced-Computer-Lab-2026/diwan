@@ -1,36 +1,8 @@
-import express from 'express';
-import dotenv from 'dotenv';
-import cors from 'cors';
-import cookieParser from 'cookie-parser';
+import app from './app.js';
 import connectDB from './config/db.js';
-import authRoutes from './routes/auth-routes.js';
-import studentRoutes from './routes/student-routes.js';
-
-// Load env vars
-dotenv.config();
 
 // Connect to Database
 connectDB();
-
-const app = express();
-
-// Middleware
-// credentials: true lets the React app send the login cookie
-app.use(cors({ origin: process.env.CLIENT_URL || 'http://127.0.0.1:5173', credentials: true }));
-app.use(express.json());
-app.use(cookieParser());
-
-// Health Check Route
-app.get('/api/health', (req, res) => {
-  res.status(200).json({
-    status: 'OK',
-    message: 'Server is running',
-    timestamp: new Date().toISOString()
-  });
-});
-
-app.use('/api/auth', authRoutes);
-app.use('/api/students', studentRoutes);
 
 const PORT = process.env.PORT || 5001;
 
