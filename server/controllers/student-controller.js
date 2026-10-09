@@ -2,8 +2,9 @@ import mongoose from 'mongoose';
 import AcademicTerm from '../models/academic-term.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
+import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import '../models/advisor.js';
-import { getWorkflowStatus } from '../services/student-workflow.js';
+import { getWorkflowContext, getWorkflowLastUpdated, getWorkflowStatus } from '../services/student-workflow.js';
 
 const STUDENT_TYPES = ['Normal', 'Advising'];
 const MAJORS = ['CS', 'DMET'];
@@ -39,21 +40,35 @@ async function getCurrentTerm() {
   }).sort({ termStart: -1 }).select('_id').lean();
 }
 
-async function getCurrentTermSchedules(students) {
+async function getCurrentTermWorkflowRecords(students) {
   const term = await getCurrentTerm();
-  if (!term || students.length === 0) return new Map();
+  if (!term || students.length === 0) {
+    return { schedules: new Map(), events: new Map() };
+  }
 
-  const schedules = await StudentSchedule.find({
+  const query = {
     termId: term._id,
     studentId: { $in: students.map((student) => student._id) },
-  }).lean();
+  };
+  const [scheduleRecords, eventRecords] = await Promise.all([
+    StudentSchedule.find(query).lean(),
+    StudentWorkflowEvent.find(query).sort({ createdAt: -1 }).lean(),
+  ]);
 
-  return new Map(schedules.map((schedule) => [String(schedule.studentId), schedule]));
+  const schedules = new Map(scheduleRecords.map((schedule) => [String(schedule.studentId), schedule]));
+  const events = new Map();
+  eventRecords.forEach((event) => {
+    const studentKey = String(event.studentId);
+    if (!events.has(studentKey)) events.set(studentKey, []);
+    events.get(studentKey).push(event);
+  });
+
+  return { schedules, events };
 }
 
-function serializeStudent(student, schedule) {
+function serializeStudent(student, schedule, events = []) {
   const record = student.toObject();
-  const workflow = getWorkflowStatus(record, schedule);
+  const workflow = getWorkflowStatus(record, schedule, getWorkflowContext(events, schedule));
   const academicStanding = record.gpa == null
     ? null
     : record.gpa >= 3.7 ? 'Probation' : 'Good Standing';
@@ -78,7 +93,7 @@ function serializeStudent(student, schedule) {
     accountStatus: record.isActive ? 'Active' : 'Inactive',
     workflowStatus: workflow.workflowStatus,
     blockingStep: workflow.blockingStep,
-    lastUpdated: schedule?.updatedAt ?? null,
+    lastUpdated: getWorkflowLastUpdated(schedule, events),
   };
 }
 
@@ -151,9 +166,16 @@ export async function listStudents(req, res) {
       .select('fullName email isActive studentId studentType major currentSemester gpa advisorId updatedAt')
       .populate('advisorId', 'fullName email')
       .sort({ fullName: 1 });
-    const schedules = await getCurrentTermSchedules(records);
+    const currentTermData = await getCurrentTermWorkflowRecords(records);
     const students = records
-      .map((student) => serializeStudent(student, schedules.get(String(student._id))))
+      .map((student) => {
+        const studentId = String(student._id);
+        return serializeStudent(
+          student,
+          currentTermData.schedules.get(studentId),
+          currentTermData.events.get(studentId) ?? [],
+        );
+      })
       .filter((student) => matchesWorkflowFilters(student, workflow, blockingStep));
 
     return res.status(200).json({ students });
@@ -170,9 +192,14 @@ export async function getStudent(req, res) {
 
     if (!student) return res.status(404).json({ message: 'Student not found.' });
 
-    const schedules = await getCurrentTermSchedules([student]);
+    const currentTermData = await getCurrentTermWorkflowRecords([student]);
+    const key = String(student._id);
     return res.status(200).json({
-      student: serializeStudent(student, schedules.get(String(student._id))),
+      student: serializeStudent(
+        student,
+        currentTermData.schedules.get(key),
+        currentTermData.events.get(key) ?? [],
+      ),
     });
   } catch (error) {
     return res.status(500).json({ message: error.message });

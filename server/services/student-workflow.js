@@ -42,6 +42,61 @@ const advisingWorkflowStatuses = {
   },
 };
 
+function newestFirst(events) {
+  return [...events].sort((first, second) => new Date(second.createdAt) - new Date(first.createdAt));
+}
+
+function latestStatePerReference(events) {
+  const latest = new Map();
+  newestFirst(events).forEach((event) => {
+    const referenceId = event.referenceId ?? 'schedule';
+    if (!latest.has(referenceId)) latest.set(referenceId, event);
+  });
+  return [...latest.values()];
+}
+
+function latestOpenState(events, activeStates) {
+  return newestFirst(latestStatePerReference(events))
+    .find((event) => activeStates.includes(event.state));
+}
+
+// Convert stored action records into inputs for the status resolver. The final
+// workflow status itself is never stored.
+export function getWorkflowContext(events, schedule) {
+  const byScope = (scope) => events.filter((event) => event.scope === scope);
+  const latestSwap = newestFirst(latestStatePerReference(byScope('swap')))[0];
+  const pendingChange = latestOpenState(byScope('changeRequest'), ['Pending']);
+  const pendingApproval = latestOpenState(byScope('approval'), ['Pending']);
+  const paymentDecision = latestOpenState(byScope('paymentChoice'), [
+    'Awaiting Payment Choice',
+    'Deferred to Next Installment',
+  ]);
+  const latestReview = newestFirst(byScope('studentReview'))[0];
+  const latestLifecycle = newestFirst(byScope('scheduleLifecycle'))[0];
+  const latestValidation = newestFirst(byScope('validation'))[0];
+
+  return {
+    swapRequest: latestSwap ? { status: latestSwap.state } : null,
+    changeRequestStatus: pendingChange?.state ?? null,
+    approvalStatus: pendingApproval?.state ?? null,
+    paymentChoice: paymentDecision?.state ?? null,
+    studentReviewed: latestReview?.state === 'Reviewed',
+    wasReopened: Boolean(
+      latestLifecycle?.state === 'Reopened'
+      && schedule?.status === 'Draft'
+      && new Date(latestLifecycle.createdAt) >= new Date(schedule.updatedAt),
+    ),
+    isValid: latestValidation?.state === 'Valid',
+  };
+}
+
+export function getWorkflowLastUpdated(schedule, events) {
+  const timestamps = [schedule?.updatedAt, ...events.map((event) => event.createdAt)]
+    .filter(Boolean)
+    .map((value) => new Date(value).getTime());
+  return timestamps.length ? new Date(Math.max(...timestamps)) : null;
+}
+
 // Workflow is derived from the current term's schedule and its related action records.
 export function getWorkflowStatus(student, schedule, workflow = {}) {
   if (student.studentType === 'Normal') {
