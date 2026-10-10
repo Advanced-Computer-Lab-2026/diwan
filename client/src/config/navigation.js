@@ -1,4 +1,4 @@
-import { Bell, BookOpen, BriefcaseBusiness, CalendarDays, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
+import { Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const studentRoles = ['normal-student', 'advising-student'];
 const academicStaff = ['advisor', 'coordinator'];
@@ -28,6 +28,7 @@ export function getNavigation(user) {
       { to: '/advisor-assignments', title: 'Advisor assignments', icon: UserRoundCheck, section: 'Advising system' },
     );
   }
+  if (user.role === 'coordinator') navigation.push({ to: '/schedule-templates', title: 'Schedule templates', icon: CalendarRange, section: 'Scheduling' });
   if (user.role === 'advising-student') navigation.push({ to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' });
   if (user.role === 'advising-student') navigation.push({ to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' });
   if ([...academicStaff, 'administrator'].includes(user.role)) navigation.push({ to: '/students', title: user.role === 'advisor' ? 'Advising students' : 'Students', icon: UsersRound, section: 'Workspace' });
