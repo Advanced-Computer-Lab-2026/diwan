@@ -4,6 +4,7 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import authRoutes from './routes/auth-routes.js';
 import studentRoutes from './routes/student-routes.js';
+import notificationRoutes from './routes/notification-routes.js';
 import walletRoutes from './routes/wallet-routes.js';
 
 const app = express();
@@ -22,6 +23,7 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
+app.use('/api/notifications', notificationRoutes);
 app.use('/api/wallet', walletRoutes);
 
 export default app;
