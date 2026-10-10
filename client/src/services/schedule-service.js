@@ -12,8 +12,3 @@ export function getMySchedule(user, { signal } = {}) {
 export function getStudentSchedule(user, studentId, { signal } = {}) {
   return request(`/schedules/students/${encodeURIComponent(studentId)}`, { signal });
 }
-
-// The sidebar login is still the demo workspace, so the schedule page signs in to the database itself
-export function signInToDatabase(email, password) {
-  return request('/auth/login', { method: 'POST', body: { email, password }, expireSession: false });
-}

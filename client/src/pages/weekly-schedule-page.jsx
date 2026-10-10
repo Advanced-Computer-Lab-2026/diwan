@@ -1,5 +1,5 @@
 import { useId, useRef, useState } from 'react';
-import { Download, LogIn, Printer, Search } from 'lucide-react';
+import { Download, Printer, Search } from 'lucide-react';
 import { useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
@@ -9,7 +9,7 @@ import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { downloadSchedule } from '../services/schedule-pdf.js';
-import { getMySchedule, getStudentSchedule, signInToDatabase } from '../services/schedule-service.js';
+import { getMySchedule, getStudentSchedule } from '../services/schedule-service.js';
 import '../styles/schedule.css';
 
 const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
@@ -106,11 +106,8 @@ function ScheduleView({ studentId }) {
   }
 
   let body;
-  if (status === 'error' && [401, 403].includes(error.status)) {
-    // 403: the database session belongs to another account, e.g. after switching roles in the demo shell
-    body = <DatabaseSignIn onSignedIn={retry} wrongAccount={error.status === 403} />;
-  } else if (status === 'error' && error.status === 404) {
-    body = <ResourceState status="success" empty emptyTitle="Schedule not available yet" emptyDescription={error.message} />;
+  if (status === 'error' && error.status === 404) {
+    body = <ResourceState status="success" empty emptyTitle="Schedule not available" emptyDescription={error.message} />;
   } else {
     body = (
       <ResourceState status={status} error={error} onRetry={retry}>
@@ -301,56 +298,5 @@ function CourseDetails({ course, headingId, onClose }) {
         ))}
       </ul>
     </>
-  );
-}
-
-// The sidebar login is still the demo workspace, so the page signs in to the database when the API asks for it
-function DatabaseSignIn({ onSignedIn, wrongAccount }) {
-  const id = useId();
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
-  const [pending, setPending] = useState(false);
-  const [error, setError] = useState('');
-
-  async function handleSubmit(event) {
-    event.preventDefault();
-    if (pending) return;
-    setPending(true);
-    setError('');
-    try {
-      await signInToDatabase(email.trim(), password);
-      onSignedIn();
-    } catch (failure) {
-      setError(failure.message);
-      setPending(false);
-    }
-  }
-
-  return (
-    <form className="panel schedule-sign-in" onSubmit={handleSubmit}>
-      <div>
-        <h2>{wrongAccount ? 'Sign in with a different account' : 'Sign in to load the schedule'}</h2>
-        <p className="muted">
-          {wrongAccount
-            ? "The database account you are signed in with can't open this schedule. "
-            : 'Schedules come from the university database. '}
-          Sign in with your GUC email and password to load it. This step goes away once the main login is connected to the database.
-        </p>
-      </div>
-      <div className="schedule-sign-in-fields">
-        <div>
-          <label htmlFor={`${id}-email`}>GUC email</label>
-          <input id={`${id}-email`} type="email" autoComplete="username" placeholder="your.name@student.guc.edu.eg" required value={email} disabled={pending} onChange={(event) => setEmail(event.target.value)} />
-        </div>
-        <div>
-          <label htmlFor={`${id}-password`}>Password</label>
-          <input id={`${id}-password`} type="password" autoComplete="current-password" required value={password} disabled={pending} onChange={(event) => setPassword(event.target.value)} />
-        </div>
-        <button className="button button-primary" type="submit" disabled={pending}>
-          <LogIn size={16} aria-hidden="true" />{pending ? 'Signing in...' : 'Sign in'}
-        </button>
-      </div>
-      {error && <p className="form-error" role="alert">{error}</p>}
-    </form>
   );
 }

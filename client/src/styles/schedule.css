@@ -23,14 +23,11 @@
 .schedule-lookup { display: flex; flex-wrap: wrap; align-items: flex-end; gap: 12px; }
 .schedule-lookup > div { flex: 0 1 280px; }
 .schedule-lookup .form-error { flex-basis: 100%; margin: 0; }
-.schedule-sign-in { display: flex; flex-direction: column; gap: 18px; max-width: 820px; }
-.schedule-sign-in-fields { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 12px; align-items: end; }
 
 @media (max-width: 1150px) {
   .schedule-columns { grid-template-columns: minmax(0, 1fr); }
 }
 @media (max-width: 850px) {
-  .schedule-sign-in-fields { grid-template-columns: minmax(0, 1fr); }
   .schedule-legend { display: none; }
 }
 
