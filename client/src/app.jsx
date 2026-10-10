@@ -14,6 +14,10 @@ import TranscriptPage from './pages/transcript-page.jsx';
 import WalletPage from './pages/wallet-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
+import AdvisorsPage from './pages/advisors-page.jsx';
+import AdvisorAssignmentsPage from './pages/advisor-assignments-page.jsx';
+import MyAdvisorPage from './pages/my-advisor-page.jsx';
+import UserAccountsPage from './pages/user-accounts-page.jsx';
 import SchedulingPreferencesPage from './pages/scheduling-preferences-page.jsx';
 import StudentSchedulingPreferencesPage from './pages/student-scheduling-preferences-page.jsx';
 
@@ -31,6 +35,11 @@ function AcademicGuard({ children }) {
 function DirectoryGuard() {
   const { user } = useAuth();
   return canViewStudentDirectory(user) ? <StudentDirectoryPage /> : <StatusPage denied />;
+}
+
+function RoleGuard({ roles }) {
+  const { user } = useAuth();
+  return roles.includes(user.role) ? <Outlet /> : <StatusPage denied />;
 }
 
 function WalletGuard() {
@@ -68,6 +77,16 @@ export default function App() {
             <Route path="students/:studentId" element={<DetailsGuard />} />
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
+            <Route element={<RoleGuard roles={['coordinator']} />}>
+              <Route path="advisors" element={<AdvisorsPage />} />
+              <Route path="advisor-assignments" element={<AdvisorAssignmentsPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advising-student']} />}>
+              <Route path="my-advisor" element={<MyAdvisorPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['administrator']} />}>
+              <Route path="user-accounts" element={<UserAccountsPage />} />
+            </Route>
             <Route path="wallet" element={<WalletGuard />} />
             <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />
             <Route path="scheduling-preferences/:studentId" element={<StudentSchedulingPreferencesGuard />} />
