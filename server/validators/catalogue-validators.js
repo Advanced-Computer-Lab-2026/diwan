@@ -221,23 +221,26 @@ export function readTermBody(body, { partial = false } = {}) {
   return fields;
 }
 
+export const UNIVERSITY_TIMEZONE = 'Africa/Cairo';
+
+// Term dates are calendar days in Cairo, like isAdvisingOpen in utils/scheduling-preferences.js.
+// The seed stores Cairo midnight and the form stores UTC midnight; both map to the same day here.
+const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: UNIVERSITY_TIMEZONE });
+
 export function assertTermRules(term) {
   const details = [];
   const year = Number(term.academicYear.slice(0, 4));
-  const startYear = term.termStart.getUTCFullYear();
+  const startYear = Number(cairoDay.format(term.termStart).slice(0, 4));
   const expected = term.season === 'Winter' ? year : year + 1;
   if (startYear !== expected) {
     push(details, 'termStart', `${term.season} ${term.academicYear} must start in ${expected}.`);
   }
-  if (term.advisingDeadline > term.termEnd) push(details, 'advisingDeadline', 'The advising deadline must be on or before the term end.');
-  if (term.swapDeadline > term.termEnd) push(details, 'swapDeadline', 'The swap deadline must be on or before the term end.');
+  const termEnd = cairoDay.format(term.termEnd);
+  if (cairoDay.format(term.advisingDeadline) > termEnd) push(details, 'advisingDeadline', 'The advising deadline must be on or before the term end.');
+  if (cairoDay.format(term.swapDeadline) > termEnd) push(details, 'swapDeadline', 'The swap deadline must be on or before the term end.');
   if (details.length > 0) throw invalid(details);
 }
 
-export const UNIVERSITY_TIMEZONE = 'Africa/Cairo';
-
 export function isDeadlineOpen(date) {
-  const today = new Intl.DateTimeFormat('en-CA', { timeZone: UNIVERSITY_TIMEZONE }).format(new Date());
-  const deadline = new Intl.DateTimeFormat('en-CA', { timeZone: 'UTC' }).format(date);
-  return today <= deadline;
+  return cairoDay.format(new Date()) <= cairoDay.format(date);
 }

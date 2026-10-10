@@ -33,23 +33,8 @@ async function findTerm(termId) {
   return term;
 }
 
-async function assertNoOverlap(term) {
-  const overlap = await AcademicTerm.findOne({
-    _id: { $ne: term._id },
-    termStart: { $lte: term.termEnd },
-    termEnd: { $gte: term.termStart },
-  });
-  if (overlap) {
-    throw new AppError(409, `These dates overlap ${overlap.season} ${overlap.academicYear}.`, {
-      code: 'TERM_OVERLAP',
-      details: [{ path: 'termStart', message: `These dates overlap ${overlap.season} ${overlap.academicYear}.` }],
-    });
-  }
-}
-
 async function saveTerm(term) {
   assertTermRules(term);
-  await assertNoOverlap(term);
   try {
     await term.save();
   } catch (error) {
