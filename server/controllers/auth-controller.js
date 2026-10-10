@@ -3,7 +3,7 @@ import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import User from '../models/user.js';
 import '../models/admin.js';
-import '../models/advisor.js';
+import Advisor from '../models/advisor.js';
 import '../models/coordinator.js';
 import '../models/student.js';
 import sendEmail from '../utils/send-email.js';
@@ -25,6 +25,38 @@ const normalizeEmail = (email) => (typeof email === 'string' ? email.trim().toLo
 const toSafeUser = (user) => {
   const { passwordHash, resetOtp, resetOtpExpiry, ...safe } = user.toJSON();
   return safe;
+};
+
+// An allowlist keeps role-specific private fields out of the session response.
+export const getMe = async (req, res) => {
+  const user = req.user;
+  const advisorId = user.role === 'student' && user.advisorId ? String(user.advisorId) : null;
+  let advisor = null;
+  try {
+    if (advisorId) advisor = await Advisor.findById(advisorId).select('_id fullName email').lean();
+  } catch {
+    return res.status(500).json({ message: 'Could not load profile' });
+  }
+  res.status(200).json({
+    user: {
+      id: user.id,
+      _id: user.id,
+      fullName: user.fullName,
+      email: user.email,
+      role: user.role,
+      isActive: user.isActive,
+      ...(user.role === 'student' ? {
+        studentId: user.studentId,
+        studentType: user.studentType,
+        major: user.major ?? null,
+        currentSemester: user.currentSemester,
+        gpa: user.gpa ?? null,
+        advisorId,
+        advisor: advisor ? { id: String(advisor._id), fullName: advisor.fullName, email: advisor.email } : null,
+        academicStanding: user.gpa == null ? 'Not available' : user.gpa >= 3.7 ? 'Probation' : 'Good',
+      } : {}),
+    },
+  });
 };
 
 // POST /api/auth/login (Req 1)
