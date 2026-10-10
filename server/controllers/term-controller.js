@@ -46,6 +46,7 @@ async function assertNoOverlap(term) {
 
 async function saveTerm(term) {
   assertTermRules(term);
+  await term.validate();
   await assertNoOverlap(term);
   try {
     await term.save();

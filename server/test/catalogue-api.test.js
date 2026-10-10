@@ -89,6 +89,10 @@ test('catalogue and term API', async (t) => {
     assert.equal(created.status, 201, JSON.stringify(created.body));
     assert.equal(created.body.data.name, 'Spring 2026/2027');
 
+    const backwards = await send('POST', '/api/terms', { ...spring, season: 'Summer', termStart: '2027-07-01', termEnd: '2027-03-01' });
+    assert.equal(backwards.status, 400, JSON.stringify(backwards.body));
+    assert.ok(backwards.body.details.some((detail) => detail.path === 'termEnd'));
+
     const moved = await send('PATCH', `/api/terms/${created.body.data.id}`, { termStart: '2027-01-15' });
     assert.equal(moved.status, 409);
     assert.equal(moved.body.code, 'TERM_OVERLAP');
