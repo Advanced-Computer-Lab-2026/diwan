@@ -20,11 +20,14 @@ import Coordinator from '../models/coordinator.js';
 import Course from '../models/course.js';
 import Student from '../models/student.js';
 import User from '../models/user.js';
+import AcademicTerm from '../models/academic-term.js';
+import SchedulingPreference from '../models/scheduling-preference.js';
 import { notifications } from './data/notifications.js';
 
 import { admin, coordinator, advisors, advisingStudents, normalStudents } from './data/users.js';
 import { courses } from './data/courses.js';
 import { walletTransactions } from './data/wallet.js';
+import { schedulingPreferences } from './data/scheduling-preferences.js';
 
 dotenv.config();
 
@@ -49,6 +52,30 @@ const seed = async () => {
   // 3. Staff
   const adminDoc = await Admin.create({ ...admin, passwordHash });
   const coordinatorDoc = await Coordinator.create({ ...coordinator, passwordHash });
+
+  if (!(await AcademicTerm.countDocuments())) {
+    const now = new Date();
+    const springDeadline = new Date(now);
+    springDeadline.setMonth(springDeadline.getMonth() + 3);
+    const winterStart = new Date(now.getFullYear(), 10, 1);
+    const winterEnd = new Date(now.getFullYear() + 1, 1, 28);
+    const springStart = new Date(now.getFullYear() + 1, 1, 1);
+    const springEnd = new Date(now.getFullYear() + 1, 6, 30);
+    await AcademicTerm.create([
+      {
+        season: 'Winter', academicYear: `${now.getFullYear()}/${now.getFullYear() + 1}`,
+        termStart: winterStart, termEnd: winterEnd, teachingStart: winterStart,
+        teachingEnd: winterEnd, advisingDeadline: new Date(now.getTime() - 86400000),
+        swapDeadline: winterStart, createdBy: adminDoc._id,
+      },
+      {
+        season: 'Spring', academicYear: `${now.getFullYear()}/${now.getFullYear() + 1}`,
+        termStart: springStart, termEnd: springEnd, teachingStart: springStart,
+        teachingEnd: springEnd, advisingDeadline: springDeadline,
+        swapDeadline: springStart, createdBy: adminDoc._id,
+      },
+    ]);
+  }
 
   const advisorDocs = await Advisor.insertMany(
     advisors.map((advisor) => ({
@@ -79,6 +106,15 @@ const seed = async () => {
   );
   await Student.insertMany(
     normalStudents.map((student) => ({ ...student, studentType: 'Normal', passwordHash }))
+  );
+
+  const springTerm = await AcademicTerm.findOne({ season: 'Spring' }).lean();
+  const advisingStudentDocs = await Student.find({ studentType: 'Advising' }).select('_id studentId').lean();
+  const studentById = new Map(advisingStudentDocs.map((student) => [student.studentId, student._id]));
+  await SchedulingPreference.insertMany(
+    schedulingPreferences.map(({ studentId, ...preference }) => ({
+      ...preference, studentId: studentById.get(studentId), termId: springTerm._id,
+    }))
   );
 
   // 4b. Notifications (req 5). userEmail in the data becomes the user's real _id
