@@ -1,0 +1,35 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import authRoutes from './routes/auth-routes.js';
+import studentRoutes from './routes/student-routes.js';
+import notificationRoutes from './routes/notification-routes.js';
+import walletRoutes from './routes/wallet-routes.js';
+import schedulingPreferenceRoutes from './routes/scheduling-preference-routes.js';
+import courseRoutes from './routes/course-routes.js';
+import termRoutes from './routes/term-routes.js';
+
+const app = express();
+
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://127.0.0.1:5173', credentials: true }));
+app.use(express.json());
+app.use(cookieParser());
+
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    status: 'OK',
+    message: 'Server is running',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/students', studentRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/wallet', walletRoutes);
+app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
+app.use('/api/courses', courseRoutes);
+app.use('/api/terms', termRoutes);
+
+export default app;

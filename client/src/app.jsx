@@ -1,16 +1,21 @@
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useAuth } from './context/auth-context.jsx';
-import { DemoProvider } from './context/demo-context.jsx';
-import { canViewAcademicHistory, canViewStudentDirectory } from './services/access.js';
+import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory, canViewWallet } from './services/access.js';
+import { ResourceState } from './components/resource-state.jsx';
 import AppShell from './components/app-shell.jsx';
 import LoginPage from './pages/login-page.jsx';
 import OverviewPage from './pages/overview-page.jsx';
 import ProfilePage from './pages/profile-page.jsx';
+import NotificationsPage from './pages/notifications-page.jsx';
 import StudentDirectoryPage from './pages/student-directory-page.jsx';
+import StudentDetailsPage from './pages/student-details-page.jsx';
 import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
+import WalletPage from './pages/wallet-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
+import SchedulingPreferencesPage from './pages/scheduling-preferences-page.jsx';
+import StudentSchedulingPreferencesPage from './pages/student-scheduling-preferences-page.jsx';
 import CoursesPage from './pages/courses-page.jsx';
 import CourseDetailPage from './pages/course-detail-page.jsx';
 import CourseFormPage from './pages/course-form-page.jsx';
@@ -34,24 +39,49 @@ function DirectoryGuard() {
   return canViewStudentDirectory(user) ? <StudentDirectoryPage /> : <StatusPage denied />;
 }
 
+function WalletGuard() {
+  const { user } = useAuth();
+  return canViewWallet(user) ? <WalletPage /> : <StatusPage denied />;
+}
+
+function DetailsGuard() {
+  const { user } = useAuth();
+  return canViewStudentDetails(user) ? <StudentDetailsPage /> : <StatusPage denied />;
+}
+
+function SchedulingPreferencesGuard() {
+  const { user } = useAuth();
+  return user.role === 'advising-student' ? <SchedulingPreferencesPage /> : <StatusPage denied />;
+}
+
+function StudentSchedulingPreferencesGuard() {
+  const { user } = useAuth();
+  return ['advisor', 'coordinator'].includes(user.role) ? <StudentSchedulingPreferencesPage /> : <StatusPage denied />;
+}
+
 function AdminGuard() {
   const { user } = useAuth();
   return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
 }
 
 export default function App() {
-  const { user } = useAuth();
+  const { status, error, retry } = useAuth();
+  if (status !== 'success') return <main className="main-content"><ResourceState status={status} error={error} onRetry={retry} /></main>;
   return (
-    <DemoProvider key={user?.id ?? 'guest'}>
       <Routes>
         <Route path="/login" element={<LoginPage />} />
         <Route element={<SessionGuard />}>
           <Route element={<AppShell />}>
             <Route index element={<OverviewPage />} />
             <Route path="profile" element={<ProfilePage />} />
+            <Route path="notifications" element={<NotificationsPage />} />
             <Route path="students" element={<DirectoryGuard />} />
+            <Route path="students/:studentId" element={<DetailsGuard />} />
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
+            <Route path="wallet" element={<WalletGuard />} />
+            <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />
+            <Route path="scheduling-preferences/:studentId" element={<StudentSchedulingPreferencesGuard />} />
             <Route element={<AdminGuard />}>
               <Route path="catalogue" element={<CoursesPage />} />
               <Route path="catalogue/new" element={<CourseFormPage />} />
@@ -68,6 +98,5 @@ export default function App() {
           </Route>
         </Route>
       </Routes>
-    </DemoProvider>
   );
 }
