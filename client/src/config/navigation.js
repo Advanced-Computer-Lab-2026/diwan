@@ -1,4 +1,4 @@
-import { BookOpen, CalendarDays, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, UsersRound, Bell, Wallet, SlidersHorizontal } from 'lucide-react';
+import { Bell, BookOpen, BriefcaseBusiness, CalendarDays, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const studentRoles = ['normal-student', 'advising-student'];
 const academicStaff = ['advisor', 'coordinator'];
@@ -11,7 +11,6 @@ export const plannedModules = [
   { id: 'graduation', title: 'Graduation plans', icon: GraduationCap, roles: ['advising-student', ...academicStaff], description: 'Private draft plans, coordinator decisions and accepted student plans will be added by the graduation-planning team.' },
   { id: 'workflow', title: 'Pending work', icon: LayoutDashboard, roles: ['coordinator'], description: 'The coordinator workflow dashboard will show system-derived blocking steps and requests awaiting action.' },
   { id: 'offerings', title: 'Course offerings', icon: Files, roles: ['administrator'], description: 'Term offerings, lecture/tutorial/lab slots, and publication controls will be connected here.' },
-  { id: 'accounts', title: 'User accounts', icon: UsersRound, roles: ['administrator'], description: 'Account administration and account status management.' },
 ];
 
 export function getNavigation(user) {
@@ -21,6 +20,14 @@ export function getNavigation(user) {
     { to: '/notifications', title: 'Notifications', icon: Bell, section: 'Workspace' },
   ];
   if (user.role === 'advising-student') navigation.push({ to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' });
+  if (user.role === 'advising-student') navigation.push({ to: '/my-advisor', title: 'My advisor', icon: UserRoundCheck, section: 'Academic' });
+  if (user.role === 'administrator') navigation.push({ to: '/user-accounts', title: 'User accounts', icon: UsersRound, section: 'Administration' });
+  if (user.role === 'coordinator') {
+    navigation.push(
+      { to: '/advisors', title: 'Advisors', icon: BriefcaseBusiness, section: 'Advising system' },
+      { to: '/advisor-assignments', title: 'Advisor assignments', icon: UserRoundCheck, section: 'Advising system' },
+    );
+  }
   if (user.role === 'advising-student') navigation.push({ to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' });
   if (user.role === 'advising-student') navigation.push({ to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' });
   if ([...academicStaff, 'administrator'].includes(user.role)) navigation.push({ to: '/students', title: user.role === 'advisor' ? 'Advising students' : 'Students', icon: UsersRound, section: 'Workspace' });

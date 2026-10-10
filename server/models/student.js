@@ -31,6 +31,9 @@ const studentSchema = new mongoose.Schema({
   ],
   advisorId: { type: ObjectId, ref: 'Advisor', default: null },
   assignedBy: { type: ObjectId, ref: 'Coordinator', default: null },
+  // Req 12: set when the student's advisor is removed from the advising system,
+  // so the Coordinator sees them flagged on the assignments page (req 14). Cleared on reassignment.
+  advisorRemovedAt: { type: Date, default: null },
     // Req 14: every assignment is kept, the newest is also in advisorId
   advisorHistory: [
     {
@@ -38,6 +41,9 @@ const studentSchema = new mongoose.Schema({
       advisorId: { type: ObjectId, ref: 'Advisor', required: true },
       assignedBy: { type: ObjectId, ref: 'Coordinator', required: true },
       assignedAt: { type: Date, default: Date.now },
+      // null while this is the current advisor
+      endedAt: { type: Date, default: null },
+      endReason: { type: String, enum: ['reassigned', 'advisorRemoved'], default: null },
     },
   ],
   // Only change this with $inc so concurrent payments can't corrupt it
