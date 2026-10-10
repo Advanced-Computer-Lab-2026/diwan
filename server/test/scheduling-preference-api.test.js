@@ -86,7 +86,7 @@ test('scheduling preference API', async (t) => {
     assert.equal(own.status, 200);
     assert.equal(own.body.canEdit, true);
     assert.deepEqual(own.body.preferences, {
-      id: null, preferredDays: [], avoidedDays: [], preferredTimes: [], avoidedTimes: [],
+      id: null, updatedAt: null, preferredDays: [], avoidedDays: [], preferredTimes: [], avoidedTimes: [],
       preferredGroups: [], daysOff: [], priorityOrder: [], note: '',
     });
     assert.equal((await request('/api/scheduling-preferences/students/64-10003', admin)).status, 403);
@@ -102,10 +102,15 @@ test('scheduling preference API', async (t) => {
     assert.equal(saved.status, 200);
     assert.equal(saved.body.preferences.note, 'Keep mornings free.');
     assert.deepEqual(saved.body.preferences.priorityOrder, body.priorityOrder);
+    assert.match(saved.body.preferences.updatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    const firstUpdatedAt = saved.body.preferences.updatedAt;
     assert.deepEqual((await request('/api/scheduling-preferences/me', first)).body.preferences.preferredGroups, [2, 4]);
     assert.equal((await request('/api/scheduling-preferences/me', second)).body.preferences.id, null);
+    await new Promise((resolve) => setTimeout(resolve, 2));
     const updated = await put(first, { preferredDays: ['Monday'], priorityOrder: ['preferredDays'], note: 'updated' });
     assert.equal(updated.status, 200);
+    assert.match(updated.body.preferences.updatedAt, /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/);
+    assert.ok(new Date(updated.body.preferences.updatedAt) > new Date(firstUpdatedAt));
     assert.deepEqual(updated.body.preferences.avoidedDays, []);
     const cleared = await put(first, {});
     assert.equal(cleared.status, 200);

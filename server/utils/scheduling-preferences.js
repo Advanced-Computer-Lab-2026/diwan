@@ -105,6 +105,7 @@ export const parsePreferenceBody = (body) => {
 
 export const preferenceDto = (doc) => ({
   id: doc?._id ? String(doc._id) : null,
+  updatedAt: doc?.updatedAt ? new Date(doc.updatedAt).toISOString() : null,
   ...DEFAULTS,
   ...(doc ? {
     preferredDays: [...(doc.preferredDays ?? [])],
