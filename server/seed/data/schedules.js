@@ -1,4 +1,4 @@
-// Seed data for the schedule views (reqs 31-33, 49): one running term, the CS semester 5 offerings,
+// Seed data for the schedule views (reqs 31-33, 49): the CS semester 5 offerings in the Winter term,
 // a published template for study group 1 and a few student schedules in every status.
 
 // GUC periods, as on the weekly grid
@@ -10,6 +10,7 @@ const lecture = (sessions) => ({ type: 'Lecture', groupNumber: 1, maxCapacity: 1
 const tutorial = (groupNumber, sessions) => ({ type: 'Tutorial', groupNumber, lectureGroup: 1, maxCapacity: 25, sessions });
 const lab = (groupNumber, sessions) => ({ type: 'Lab', groupNumber, lectureGroup: 1, maxCapacity: 20, sessions });
 
+// Only used when seed.js has not already created a Winter term
 export const term = {
   season: 'Winter',
   academicYear: '2026/2027',

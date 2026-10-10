@@ -8,20 +8,26 @@ import '../models/academic-term.js';
 import '../models/academic-record.js';
 import '../models/course-offering.js';
 import '../models/instructor.js';
-import '../models/notification.js';
+import Notification from '../models/notification.js';
 import '../models/schedule-template.js';
 import '../models/scheduling-preference.js';
 import '../models/slot.js';
 import '../models/student-schedule.js';
-import '../models/wallet-transaction.js';
+import WalletTransaction from '../models/wallet-transaction.js';
 import Admin from '../models/admin.js';
 import Advisor from '../models/advisor.js';
 import Coordinator from '../models/coordinator.js';
 import Course from '../models/course.js';
 import Student from '../models/student.js';
+import User from '../models/user.js';
+import AcademicTerm from '../models/academic-term.js';
+import SchedulingPreference from '../models/scheduling-preference.js';
+import { notifications } from './data/notifications.js';
 
 import { admin, coordinator, advisors, advisingStudents, normalStudents } from './data/users.js';
 import { courses } from './data/courses.js';
+import { walletTransactions } from './data/wallet.js';
+import { schedulingPreferences } from './data/scheduling-preferences.js';
 import { seedSchedules } from './schedules-seed.js';
 
 dotenv.config();
@@ -47,6 +53,30 @@ const seed = async () => {
   // 3. Staff
   const adminDoc = await Admin.create({ ...admin, passwordHash });
   const coordinatorDoc = await Coordinator.create({ ...coordinator, passwordHash });
+
+  if (!(await AcademicTerm.countDocuments())) {
+    const now = new Date();
+    const springDeadline = new Date(now);
+    springDeadline.setMonth(springDeadline.getMonth() + 3);
+    const winterStart = new Date(now.getFullYear(), 10, 1);
+    const winterEnd = new Date(now.getFullYear() + 1, 1, 28);
+    const springStart = new Date(now.getFullYear() + 1, 1, 1);
+    const springEnd = new Date(now.getFullYear() + 1, 6, 30);
+    await AcademicTerm.create([
+      {
+        season: 'Winter', academicYear: `${now.getFullYear()}/${now.getFullYear() + 1}`,
+        termStart: winterStart, termEnd: winterEnd, teachingStart: winterStart,
+        teachingEnd: winterEnd, advisingDeadline: new Date(now.getTime() - 86400000),
+        swapDeadline: winterStart, createdBy: adminDoc._id,
+      },
+      {
+        season: 'Spring', academicYear: `${now.getFullYear()}/${now.getFullYear() + 1}`,
+        termStart: springStart, termEnd: springEnd, teachingStart: springStart,
+        teachingEnd: springEnd, advisingDeadline: springDeadline,
+        swapDeadline: springStart, createdBy: adminDoc._id,
+      },
+    ]);
+  }
 
   const advisorDocs = await Advisor.insertMany(
     advisors.map((advisor) => ({
@@ -79,6 +109,26 @@ const seed = async () => {
     normalStudents.map((student) => ({ ...student, studentType: 'Normal', passwordHash }))
   );
 
+  const springTerm = await AcademicTerm.findOne({ season: 'Spring' }).lean();
+  const advisingStudentDocs = await Student.find({ studentType: 'Advising' }).select('_id studentId').lean();
+  const studentById = new Map(advisingStudentDocs.map((student) => [student.studentId, student._id]));
+  await SchedulingPreference.insertMany(
+    schedulingPreferences.map(({ studentId, ...preference }) => ({
+      ...preference, studentId: studentById.get(studentId), termId: springTerm._id,
+    }))
+  );
+
+  // 4b. Notifications (req 5). userEmail in the data becomes the user's real _id
+  const notificationDocs = [];
+  for (const { userEmail, message, isRead, date } of notifications) {
+    const user = await User.findOne({ email: userEmail });
+    if (!user) throw new Error(`Notification: no user with email ${userEmail}`);
+    notificationDocs.push({ userId: user._id, message, isRead, createdAt: new Date(date), updatedAt: new Date(date) });
+  }
+  // timestamps: false keeps the sample dates instead of stamping everything with "now"
+  await Notification.insertMany(notificationDocs, { timestamps: false });
+  console.log(`Seeded ${notificationDocs.length} notifications`);
+
   // 5. Courses. Give every course its _id up front, so prerequisites (codes) can become ids
   const courseIdByCode = new Map(courses.map((course) => [course.code, new mongoose.Types.ObjectId()]));
 
@@ -95,12 +145,30 @@ const seed = async () => {
     }))
   );
 
+  // 6. Wallet history (req 89). Keep a running balance, so balanceAfter and walletBalance always match
+  const balances = new Map();
+  const walletDocs = [];
+  for (const { studentEmail, type, amount, reference, date } of walletTransactions) {
+    const student = await Student.findOne({ email: studentEmail, studentType: 'Advising' });
+    if (!student) throw new Error(`Wallet: no advising student with email ${studentEmail}`);
+    const balanceAfter = (balances.get(studentEmail) ?? 0) + (type === 'credit' ? amount : -amount);
+    if (balanceAfter < 0) throw new Error(`Wallet: ${studentEmail} would go below zero`);
+    balances.set(studentEmail, balanceAfter);
+    walletDocs.push({ studentId: student._id, type, amount, reference, balanceAfter, createdAt: new Date(date) });
+  }
+  // timestamps: false keeps the sample dates instead of stamping everything with "now"
+  await WalletTransaction.insertMany(walletDocs, { timestamps: false });
+  for (const [email, walletBalance] of balances) {
+    await Student.updateOne({ email }, { walletBalance });
+  }
+
   console.log(
     `Seeded: 1 admin, 1 coordinator, ${advisorDocs.length} advisors, ` +
-      `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses`
+      `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses, ` +
+      `${walletDocs.length} wallet transactions`
   );
 
-  // 6. Schedule views (reqs 31-33): a running term, CS semester 5 offerings, a template and student schedules
+  // 7. Schedule views (reqs 31-33): CS semester 5 offerings in the Winter term from step 3, a template and student schedules
   console.log(await seedSchedules({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
 };
 

@@ -23,10 +23,12 @@ const createSchedule = async (schedule) => {
   await StudentSchedule.create(schedule);
 };
 
-// Reqs 31-33: a running term, published offerings with their groups, a template and student schedules.
+// Reqs 31-33: published offerings with their groups, a template and student schedules in the Winter term.
 // Returns a one-line summary for the seed log.
 export const seedSchedules = async ({ adminId, coordinatorId }) => {
-  const termDoc = await AcademicTerm.create({ ...term, createdBy: adminId });
+  // seed.js already creates this year's terms; only one Winter per year is allowed, so reuse it
+  const termDoc = (await AcademicTerm.findOne({ season: term.season }).sort({ termStart: -1 }))
+    ?? (await AcademicTerm.create({ ...term, createdBy: adminId }));
 
   const instructorDocs = await Instructor.insertMany(instructors);
   const instructorIdByEmail = new Map(instructorDocs.map((instructor) => [instructor.email, instructor._id]));
@@ -102,7 +104,7 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
   const slotCount = created.reduce((total, { slotDocs }) => total + slotDocs.length, 0);
   const normalCount = templates.reduce((total, template) => total + template.students.length, 0);
   return (
-    `Seeded schedules: ${term.season} ${term.academicYear}, ${created.length} offerings, ${slotCount} groups, ` +
+    `Seeded schedules: ${termDoc.season} ${termDoc.academicYear}, ${created.length} offerings, ${slotCount} groups, ` +
     `${templates.length} template, ${normalCount} normal + ${advisingSchedules.length} advising schedules`
   );
 };
