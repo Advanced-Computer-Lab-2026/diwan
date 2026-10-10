@@ -1,6 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
 import { useAuth } from './context/auth-context.jsx';
-import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory } from './services/access.js';
+import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory, canViewWallet } from './services/access.js';
 import { ResourceState } from './components/resource-state.jsx';
 import AppShell from './components/app-shell.jsx';
 import LoginPage from './pages/login-page.jsx';
@@ -11,6 +11,7 @@ import StudentDirectoryPage from './pages/student-directory-page.jsx';
 import StudentDetailsPage from './pages/student-details-page.jsx';
 import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
+import WalletPage from './pages/wallet-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
 
@@ -28,6 +29,11 @@ function AcademicGuard({ children }) {
 function DirectoryGuard() {
   const { user } = useAuth();
   return canViewStudentDirectory(user) ? <StudentDirectoryPage /> : <StatusPage denied />;
+}
+
+function WalletGuard() {
+  const { user } = useAuth();
+  return canViewWallet(user) ? <WalletPage /> : <StatusPage denied />;
 }
 
 function DetailsGuard() {
@@ -50,6 +56,7 @@ export default function App() {
             <Route path="students/:studentId" element={<DetailsGuard />} />
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
+            <Route path="wallet" element={<WalletGuard />} />
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
             <Route path="*" element={<StatusPage />} />

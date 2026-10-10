@@ -13,7 +13,7 @@ import '../models/schedule-template.js';
 import '../models/scheduling-preference.js';
 import '../models/slot.js';
 import '../models/student-schedule.js';
-import '../models/wallet-transaction.js';
+import WalletTransaction from '../models/wallet-transaction.js';
 import Admin from '../models/admin.js';
 import Advisor from '../models/advisor.js';
 import Coordinator from '../models/coordinator.js';
@@ -22,6 +22,7 @@ import Student from '../models/student.js';
 
 import { admin, coordinator, advisors, advisingStudents, normalStudents } from './data/users.js';
 import { courses } from './data/courses.js';
+import { walletTransactions } from './data/wallet.js';
 
 dotenv.config();
 
@@ -94,9 +95,27 @@ const seed = async () => {
     }))
   );
 
+  // 6. Wallet history (req 89). Keep a running balance, so balanceAfter and walletBalance always match
+  const balances = new Map();
+  const walletDocs = [];
+  for (const { studentEmail, type, amount, reference, date } of walletTransactions) {
+    const student = await Student.findOne({ email: studentEmail, studentType: 'Advising' });
+    if (!student) throw new Error(`Wallet: no advising student with email ${studentEmail}`);
+    const balanceAfter = (balances.get(studentEmail) ?? 0) + (type === 'credit' ? amount : -amount);
+    if (balanceAfter < 0) throw new Error(`Wallet: ${studentEmail} would go below zero`);
+    balances.set(studentEmail, balanceAfter);
+    walletDocs.push({ studentId: student._id, type, amount, reference, balanceAfter, createdAt: new Date(date) });
+  }
+  // timestamps: false keeps the sample dates instead of stamping everything with "now"
+  await WalletTransaction.insertMany(walletDocs, { timestamps: false });
+  for (const [email, walletBalance] of balances) {
+    await Student.updateOne({ email }, { walletBalance });
+  }
+
   console.log(
     `Seeded: 1 admin, 1 coordinator, ${advisorDocs.length} advisors, ` +
-      `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses`
+      `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses, ` +
+      `${walletDocs.length} wallet transactions`
   );
 };
 
