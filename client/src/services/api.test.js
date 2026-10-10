@@ -3,6 +3,7 @@ import { ApiError, request } from './api.js';
 import { normalizeUser, login } from './auth-service.js';
 import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory } from './access.js';
 import { advisorLabel, cairoTimestamp, getStudents, safeResultsUrl, studentQuery } from './student-service.js';
+import { getSchedulingPreferences, getStudentSchedulingPreferences, saveSchedulingPreferences } from './scheduling-preference-service.js';
 
 afterEach(() => vi.unstubAllGlobals());
 
@@ -34,6 +35,20 @@ describe('server account normalization and permissions', () => {
 });
 
 describe('cookie API requests', () => {
+  it('uses the scheduling preference endpoints for self and staff views', async () => {
+    const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ preferences: { id: null } }) });
+    vi.stubGlobal('fetch', fetch);
+    await getSchedulingPreferences(null);
+    await saveSchedulingPreferences(null, { note: '' });
+    await getStudentSchedulingPreferences(null, '64-10001');
+    expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+      '/api/scheduling-preferences/me',
+      '/api/scheduling-preferences/me',
+      '/api/scheduling-preferences/students/64-10001',
+    ]);
+    expect(fetch.mock.calls[1][1]).toMatchObject({ method: 'PUT', body: JSON.stringify({ note: '' }) });
+  });
+
   it('posts real credentials without storing a fixture session', async () => {
     const fetch = vi.fn().mockResolvedValue({ ok: true, json: async () => ({ user: { _id: '1', role: 'admin', fullName: 'Test Admin', email: 'admin@example.com' } }) });
     vi.stubGlobal('fetch', fetch);

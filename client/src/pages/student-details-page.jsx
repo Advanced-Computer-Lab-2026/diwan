@@ -4,6 +4,7 @@ import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { advisorLabel, cairoTimestamp, getStudent, safeResultsUrl, withResultsUrl } from '../services/student-service.js';
+import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
 
 export default function StudentDetailsPage() {
   const { user } = useAuth();
@@ -24,7 +25,9 @@ export default function StudentDetailsPage() {
   return <section className="page-stack" aria-label="Student details">
     <PageHeading eyebrow="Student record" title="Student details" description="General student information. Read-only." backTo={returnTo} backLabel="Back to student results" actions={user.role === 'coordinator' && student?.studentType === 'Advising' ? <Link className="button button-primary" to={withResultsUrl(`/academic-history/${encodeURIComponent(student.studentId)}`, returnTo)}>Academic history</Link> : null} />
     <ResourceState status={status} error={error} onRetry={retry}>
-      {student && <section className="panel"><h2>{student.fullName}</h2><dl className="detail-grid student-details">{Object.entries(details).map(([label, value]) => <div className="detail-item" key={label}><dt className="detail-label">{label}</dt><dd className="detail-value">{value}</dd></div>)}</dl></section>}
+      {student && <><section className="panel"><h2>{student.fullName}</h2><dl className="detail-grid student-details">{Object.entries(details).map(([label, value]) => <div className="detail-item" key={label}><dt className="detail-label">{label}</dt><dd className="detail-value">{value}</dd></div>)}</dl></section>
+        {['advisor', 'coordinator'].includes(user.role) && student.studentType === 'Advising' && <SchedulingPreferencesPanel studentId={student.studentId} />}
+      </>}
     </ResourceState>
   </section>;
 }

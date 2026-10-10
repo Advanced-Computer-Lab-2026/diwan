@@ -18,7 +18,7 @@ export default function AcademicHistoryPage({ transcript = false }) {
       description="Academic records will appear here when an academic data service is connected."
       backTo={transcript ? withResultsUrl(base, returnTo) : staff ? returnTo : '/'}
       backLabel={transcript ? 'Back to academic history' : staff ? 'Back to student results' : 'Back to overview'}
-      actions={!transcript && data ? <Link className="button button-primary" to={withResultsUrl(`${base}/transcript`, returnTo)}>View transcript</Link> : null} />
+      actions={!transcript && data ? <><Link className="button button-primary" to={withResultsUrl(`${base}/transcript`, returnTo)}>View transcript</Link>{staff && <Link className="button button-secondary" to={withResultsUrl(`/scheduling-preferences/${encodeURIComponent(studentId)}`, returnTo)}>Scheduling preferences</Link>}</> : null} />
     <ResourceState status={status} error={error} onRetry={retry}>
       {data && <>
         <section className="panel"><p className="eyebrow">Student {data.student.studentId}</p><h2>{data.student.fullName}</h2><p className="muted">{data.student.email}</p></section>

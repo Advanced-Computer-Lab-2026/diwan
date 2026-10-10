@@ -14,6 +14,8 @@ import TranscriptPage from './pages/transcript-page.jsx';
 import WalletPage from './pages/wallet-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
+import SchedulingPreferencesPage from './pages/scheduling-preferences-page.jsx';
+import StudentSchedulingPreferencesPage from './pages/student-scheduling-preferences-page.jsx';
 
 function SessionGuard() {
   const { user } = useAuth();
@@ -41,6 +43,16 @@ function DetailsGuard() {
   return canViewStudentDetails(user) ? <StudentDetailsPage /> : <StatusPage denied />;
 }
 
+function SchedulingPreferencesGuard() {
+  const { user } = useAuth();
+  return user.role === 'advising-student' ? <SchedulingPreferencesPage /> : <StatusPage denied />;
+}
+
+function StudentSchedulingPreferencesGuard() {
+  const { user } = useAuth();
+  return ['advisor', 'coordinator'].includes(user.role) ? <StudentSchedulingPreferencesPage /> : <StatusPage denied />;
+}
+
 export default function App() {
   const { status, error, retry } = useAuth();
   if (status !== 'success') return <main className="main-content"><ResourceState status={status} error={error} onRetry={retry} /></main>;
@@ -57,6 +69,8 @@ export default function App() {
             <Route path="academic-history/:studentId" element={<AcademicGuard><AcademicHistoryPage /></AcademicGuard>} />
             <Route path="academic-history/:studentId/transcript" element={<AcademicGuard><TranscriptPage /></AcademicGuard>} />
             <Route path="wallet" element={<WalletGuard />} />
+            <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />
+            <Route path="scheduling-preferences/:studentId" element={<StudentSchedulingPreferencesGuard />} />
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
             <Route path="*" element={<StatusPage />} />
