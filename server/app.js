@@ -7,6 +7,10 @@ import studentRoutes from './routes/student-routes.js';
 import notificationRoutes from './routes/notification-routes.js';
 import walletRoutes from './routes/wallet-routes.js';
 import schedulingPreferenceRoutes from './routes/scheduling-preference-routes.js';
+import './models/index.js';
+import scheduleTemplateRoutes from './routes/schedule-template-routes.js';
+import advisorRoutes from './routes/advisor-routes.js';
+import userRoutes from './routes/user-routes.js';
 
 const app = express();
 
@@ -27,5 +31,7 @@ app.use('/api/students', studentRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/wallet', walletRoutes);
 app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
-
+app.use('/api/schedule-templates', scheduleTemplateRoutes);
+app.use('/api/advisors', advisorRoutes);
+app.use('/api/users', userRoutes);
 export default app;
