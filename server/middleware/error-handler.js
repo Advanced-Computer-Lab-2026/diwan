@@ -21,10 +21,6 @@ function normalizeError(err) {
     });
   }
 
-  if (err?.type === 'entity.parse.failed') {
-    return new AppError(400, 'The request body is not valid JSON.', { code: 'INVALID_JSON' });
-  }
-
   if (err?.type === 'entity.too.large') {
     return new AppError(413, 'The file is larger than 1 MB.', { code: 'FILE_TOO_LARGE' });
   }
@@ -32,16 +28,18 @@ function normalizeError(err) {
   return null;
 }
 
+// Mounted at the end of the catalogue and term routers. Replies with the team's `{ message }`
+// shape and adds `code` and `details` for field and CSV row errors.
 // eslint-disable-next-line no-unused-vars
 export default function errorHandler(err, req, res, next) {
   const appError = normalizeError(err);
   if (!appError) {
     console.error(err);
-    return res.status(500).json({
-      error: { message: 'Something went wrong. Please try again.', code: 'INTERNAL_ERROR' },
-    });
+    return res.status(500).json({ message: 'Something went wrong. Please try again.', code: 'INTERNAL_ERROR' });
   }
   return res.status(appError.statusCode).json({
-    error: { message: appError.message, code: appError.code, details: appError.details },
+    message: appError.message,
+    code: appError.code,
+    details: appError.details,
   });
 }
