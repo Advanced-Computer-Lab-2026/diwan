@@ -1,6 +1,6 @@
 import AcademicTerm from '../models/academic-term.js';
 import AppError from '../utils/app-error.js';
-import { assertTermRules, isDeadlineOpen, readObjectId, readTermBody } from '../validators/catalogue-validators.js';
+import { assertTermRules, isDeadlineOpen, readObjectId, readTermBody, termsOverlap } from '../validators/catalogue-validators.js';
 
 const termExists = (season, academicYear) =>
   new AppError(409, `${season} ${academicYear} already exists.`, {
@@ -33,8 +33,20 @@ async function findTerm(termId) {
   return term;
 }
 
+async function assertNoOverlap(term) {
+  const others = await AcademicTerm.find({ _id: { $ne: term._id } });
+  const overlap = others.find((other) => termsOverlap(term, other));
+  if (overlap) {
+    throw new AppError(409, `These dates overlap ${overlap.season} ${overlap.academicYear}.`, {
+      code: 'TERM_OVERLAP',
+      details: [{ path: 'termStart', message: `These dates overlap ${overlap.season} ${overlap.academicYear}.` }],
+    });
+  }
+}
+
 async function saveTerm(term) {
   assertTermRules(term);
+  await assertNoOverlap(term);
   try {
     await term.save();
   } catch (error) {

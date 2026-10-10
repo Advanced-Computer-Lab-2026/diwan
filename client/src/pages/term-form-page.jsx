@@ -101,7 +101,7 @@ export default function TermFormPage() {
 
   return (
     <div className="page-stack">
-      <PageHeading backTo="/terms" backLabel="Academic terms" eyebrow="Administration" title={isEditing ? `Edit ${termName || 'term'}` : 'New academic term'} description="Winter starts in the first year of the academic year. Spring and Summer start in the second." />
+      <PageHeading backTo="/terms" backLabel="Academic terms" eyebrow="Administration" title={isEditing ? `Edit ${termName || 'term'}` : 'New academic term'} description="Winter starts in the first year of the academic year. Spring and Summer start in the second. Terms cannot overlap." />
       <ResourceState status={load.status} error={load.error} onRetry={loadTerm}>
         <form className="panel course-form" onSubmit={handleSubmit} noValidate>
           {formError && <div className="form-error" role="alert">{formError}</div>}

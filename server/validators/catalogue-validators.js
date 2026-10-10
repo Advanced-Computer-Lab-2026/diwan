@@ -241,6 +241,11 @@ export function assertTermRules(term) {
   if (details.length > 0) throw invalid(details);
 }
 
+export function termsOverlap(a, b) {
+  return cairoDay.format(a.termStart) <= cairoDay.format(b.termEnd)
+    && cairoDay.format(b.termStart) <= cairoDay.format(a.termEnd);
+}
+
 export function isDeadlineOpen(date) {
   return cairoDay.format(new Date()) <= cairoDay.format(date);
 }

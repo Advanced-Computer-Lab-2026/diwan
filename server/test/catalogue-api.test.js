@@ -62,34 +62,42 @@ test('catalogue and term API', async (t) => {
     assert.ok(csv.body.message);
   });
 
-  await t.test('terms use Cairo calendar days and may overlap like the seed', async () => {
-    const winter = {
-      season: 'Winter', academicYear: '2026/2027',
-      termStart: '2026-11-01', termEnd: '2027-02-28',
-      teachingStart: '2026-11-01', teachingEnd: '2027-02-28',
-      advisingDeadline: '2026-11-15', swapDeadline: '2026-11-20',
-    };
-    const created = await send('POST', '/api/terms', winter);
-    assert.equal(created.status, 201, JSON.stringify(created.body));
-    assert.equal(created.body.data.name, 'Winter 2026/2027');
-
-    // Stored at Cairo midnight like the seed: 1 January 2027 in Cairo is still 31 December 2026 in UTC.
+  await t.test('terms use Cairo calendar days and cannot overlap', async () => {
+    // Stored at Cairo midnight like the seed: 31 January 2027 in Cairo is still 30 January in UTC.
     const cairoMidnight = (day) => new Date(`${day}T00:00:00+02:00`);
-    const spring = await AcademicTerm.create({
-      season: 'Spring', academicYear: '2026/2027',
-      termStart: cairoMidnight('2027-01-01'), termEnd: cairoMidnight('2027-07-30'),
-      teachingStart: cairoMidnight('2027-02-01'), teachingEnd: cairoMidnight('2027-07-30'),
-      advisingDeadline: cairoMidnight('2027-07-30'), swapDeadline: cairoMidnight('2027-02-10'),
+    const winter = await AcademicTerm.create({
+      season: 'Winter', academicYear: '2026/2027',
+      termStart: cairoMidnight('2026-11-01'), termEnd: cairoMidnight('2027-01-31'),
+      teachingStart: cairoMidnight('2026-11-01'), teachingEnd: cairoMidnight('2027-01-31'),
+      advisingDeadline: cairoMidnight('2026-11-15'), swapDeadline: cairoMidnight('2026-11-01'),
       createdBy: admin._id,
     });
-    const edited = await send('PATCH', `/api/terms/${spring._id}`, { swapDeadline: '2027-02-12' });
+    const edited = await send('PATCH', `/api/terms/${winter._id}`, { swapDeadline: '2026-11-20' });
     assert.equal(edited.status, 200, JSON.stringify(edited.body));
 
-    const duplicate = await send('POST', '/api/terms', winter);
+    const spring = {
+      season: 'Spring', academicYear: '2026/2027',
+      termStart: '2027-01-31', termEnd: '2027-07-30',
+      teachingStart: '2027-02-01', teachingEnd: '2027-07-30',
+      advisingDeadline: '2027-02-10', swapDeadline: '2027-02-10',
+    };
+    const sameDay = await send('POST', '/api/terms', spring);
+    assert.equal(sameDay.status, 409);
+    assert.equal(sameDay.body.code, 'TERM_OVERLAP');
+
+    const created = await send('POST', '/api/terms', { ...spring, termStart: '2027-02-01' });
+    assert.equal(created.status, 201, JSON.stringify(created.body));
+    assert.equal(created.body.data.name, 'Spring 2026/2027');
+
+    const moved = await send('PATCH', `/api/terms/${created.body.data.id}`, { termStart: '2027-01-15' });
+    assert.equal(moved.status, 409);
+    assert.equal(moved.body.code, 'TERM_OVERLAP');
+
+    const duplicate = await send('POST', '/api/terms', { ...spring, termStart: '2027-02-01' });
     assert.equal(duplicate.status, 409);
     assert.equal(duplicate.body.code, 'TERM_EXISTS');
 
-    const late = await send('PATCH', `/api/terms/${created.body.data.id}`, { advisingDeadline: '2027-03-01' });
+    const late = await send('PATCH', `/api/terms/${winter._id}`, { advisingDeadline: '2027-02-15' });
     assert.equal(late.status, 400);
     assert.equal(late.body.details[0].path, 'advisingDeadline');
 
