@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Plus, Save, Search, X } from 'lucide-react';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
-import { ApiSession } from '../components/api-session.jsx';
 import { createCourse, getCourse, listCourses, updateCourse } from '../services/course-service.js';
 import { COURSE_TYPE_LABELS, MAJORS, SEASONS, SEMESTERS } from '../utils/course-format.js';
 import '../styles/catalogue.css';
@@ -148,7 +147,7 @@ function PrerequisitePicker({ selected, excludeId, onAdd, onRemove, error }) {
   );
 }
 
-function CourseForm() {
+export default function CourseFormPage() {
   const { courseId } = useParams();
   const isEditing = Boolean(courseId);
   const navigate = useNavigate();
@@ -288,8 +287,4 @@ function CourseForm() {
       </ResourceState>
     </div>
   );
-}
-
-export default function CourseFormPage() {
-  return <ApiSession>{(user) => (user.role === 'admin' ? <CourseForm /> : <p className="form-error">Only an administrator can change the catalogue.</p>)}</ApiSession>;
 }

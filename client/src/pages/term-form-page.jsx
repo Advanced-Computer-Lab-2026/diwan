@@ -3,7 +3,6 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { Save } from 'lucide-react';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
-import { ApiSession } from '../components/api-session.jsx';
 import { createTerm, getTerm, updateTerm } from '../services/term-service.js';
 import '../styles/catalogue.css';
 
@@ -27,9 +26,12 @@ const EMPTY_TERM = {
   swapDeadline: '',
 };
 
+// Term dates are Cairo calendar days, matching the server and the seeded terms.
+const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
+
 function toFormValues(term) {
   const values = { academicYear: term.academicYear, season: term.season };
-  for (const { name } of DATE_FIELDS) values[name] = term[name].slice(0, 10);
+  for (const { name } of DATE_FIELDS) values[name] = cairoDay.format(new Date(term[name]));
   return values;
 }
 
@@ -41,7 +43,7 @@ function Field({ name, label, error, children }) {
   return <div className="term-field"><label htmlFor={name}>{label}</label>{children}{error && <p className="field-error" id={`${name}-error`}>{error}</p>}</div>;
 }
 
-function TermForm() {
+export default function TermFormPage() {
   const { termId } = useParams();
   const isEditing = Boolean(termId);
   const navigate = useNavigate();
@@ -99,7 +101,7 @@ function TermForm() {
 
   return (
     <div className="page-stack">
-      <PageHeading backTo="/terms" backLabel="Academic terms" eyebrow="Administration" title={isEditing ? `Edit ${termName || 'term'}` : 'New academic term'} description="Winter starts in the first year of the academic year. Spring and Summer start in the second. Terms cannot overlap." />
+      <PageHeading backTo="/terms" backLabel="Academic terms" eyebrow="Administration" title={isEditing ? `Edit ${termName || 'term'}` : 'New academic term'} description="Winter starts in the first year of the academic year. Spring and Summer start in the second." />
       <ResourceState status={load.status} error={load.error} onRetry={loadTerm}>
         <form className="panel course-form" onSubmit={handleSubmit} noValidate>
           {formError && <div className="form-error" role="alert">{formError}</div>}
@@ -118,8 +120,4 @@ function TermForm() {
       </ResourceState>
     </div>
   );
-}
-
-export default function TermFormPage() {
-  return <ApiSession>{(user) => (user.role === 'admin' ? <TermForm /> : <p className="form-error">Only an administrator can manage terms.</p>)}</ApiSession>;
 }

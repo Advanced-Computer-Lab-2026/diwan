@@ -1,4 +1,5 @@
-import { request } from './api-client.js';
+import { request } from './api.js';
+import { requestWithDetails } from './request-with-details.js';
 
 export function listCourses({ search = '', page = 1, limit = 20, ...filters } = {}) {
   const params = new URLSearchParams({ page: String(page), limit: String(limit) });
@@ -14,20 +15,20 @@ export function getCourse(courseId) {
 }
 
 export function createCourse(course) {
-  return request('/courses', { method: 'POST', body: JSON.stringify(course) });
+  return requestWithDetails('/courses', { method: 'POST', body: course });
 }
 
 export function updateCourse(courseId, changes) {
-  return request(`/courses/${encodeURIComponent(courseId)}`, { method: 'PATCH', body: JSON.stringify(changes) });
+  return requestWithDetails(`/courses/${encodeURIComponent(courseId)}`, { method: 'PATCH', body: changes });
 }
 
 export function deleteCourse(courseId) {
-  return request(`/courses/${encodeURIComponent(courseId)}`, { method: 'DELETE' });
+  return requestWithDetails(`/courses/${encodeURIComponent(courseId)}`, { method: 'DELETE' });
 }
 
 export function importCourses(csvText, { dryRun = false } = {}) {
   const query = dryRun ? '?dryRun=true' : '';
-  return request(`/courses/import${query}`, {
+  return requestWithDetails(`/courses/import${query}`, {
     method: 'POST',
     headers: { 'Content-Type': 'text/csv' },
     body: csvText,

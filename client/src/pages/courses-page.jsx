@@ -6,7 +6,6 @@ import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
-import { ApiSession } from '../components/api-session.jsx';
 import { listCourses } from '../services/course-service.js';
 import { COURSE_TYPE_LABELS, COURSE_TYPE_TONES, MAJORS, SEASONS, SEMESTERS, formatStudyPlan } from '../utils/course-format.js';
 import '../styles/catalogue.css';
@@ -22,37 +21,32 @@ const FILTER_OPTIONS = {
   season: [{ value: 'all', label: 'All seasons' }, ...SEASONS.map((season) => ({ value: season, label: season }))],
 };
 
-function columnsFor(canEdit) {
-  const columns = [
-    { key: 'code', label: 'Code', render: (course) => <Link className="course-code inline-link" to={`/catalogue/${course.id}`}>{course.code}</Link> },
-    { key: 'name', label: 'Name', render: (course) => <span className="course-name">{course.name}</span> },
-    { key: 'creditHours', label: 'Credit hours' },
-    { key: 'type', label: 'Type', render: (course) => <Badge tone={COURSE_TYPE_TONES[course.type]}>{COURSE_TYPE_LABELS[course.type]}</Badge> },
-    { key: 'studyPlan', label: 'Major and semester', render: (course) => formatStudyPlan(course.studyPlan) },
-    { key: 'offeringSeasons', label: 'Offered in', render: (course) => course.offeringSeasons.join(', ') },
-    {
-      key: 'prerequisites',
-      label: 'Prerequisites',
-      render: (course) => (course.prerequisites.length > 0
-        ? <span className="course-code-list">{course.prerequisites.map((item) => item.code).join(', ')}</span>
-        : <span className="muted">None</span>),
-    },
-  ];
-  if (canEdit) {
-    columns.push({
-      key: 'actions',
-      label: <span className="sr-only">Actions</span>,
-      render: (course) => (
-        <Link className="button button-quiet" to={`/catalogue/${course.id}/edit`} aria-label={`Edit ${course.code}`}>
-          <Pencil size={15} aria-hidden="true" />Edit
-        </Link>
-      ),
-    });
-  }
-  return columns;
-}
+const columns = [
+  { key: 'code', label: 'Code', render: (course) => <Link className="course-code inline-link" to={`/catalogue/${course.id}`}>{course.code}</Link> },
+  { key: 'name', label: 'Name', render: (course) => <span className="course-name">{course.name}</span> },
+  { key: 'creditHours', label: 'Credit hours' },
+  { key: 'type', label: 'Type', render: (course) => <Badge tone={COURSE_TYPE_TONES[course.type]}>{COURSE_TYPE_LABELS[course.type]}</Badge> },
+  { key: 'studyPlan', label: 'Major and semester', render: (course) => formatStudyPlan(course.studyPlan) },
+  { key: 'offeringSeasons', label: 'Offered in', render: (course) => course.offeringSeasons.join(', ') },
+  {
+    key: 'prerequisites',
+    label: 'Prerequisites',
+    render: (course) => (course.prerequisites.length > 0
+      ? <span className="course-code-list">{course.prerequisites.map((item) => item.code).join(', ')}</span>
+      : <span className="muted">None</span>),
+  },
+  {
+    key: 'actions',
+    label: <span className="sr-only">Actions</span>,
+    render: (course) => (
+      <Link className="button button-quiet" to={`/catalogue/${course.id}/edit`} aria-label={`Edit ${course.code}`}>
+        <Pencil size={15} aria-hidden="true" />Edit
+      </Link>
+    ),
+  },
+];
 
-function Catalogue({ canEdit }) {
+export default function CoursesPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [filters, setFilters] = useState(EMPTY_FILTERS);
@@ -92,7 +86,7 @@ function Catalogue({ canEdit }) {
         eyebrow="Administration"
         title="Course catalogue"
         description="Courses already in the database, using the catalogue's CS and DMET majors. A course is offered in Winter or Spring, and may also be offered in Summer."
-        actions={canEdit && (
+        actions={(
           <>
             <Link className="button button-secondary" to="/catalogue/import"><Import size={16} aria-hidden="true" />Import CSV</Link>
             <Link className="button button-primary" to="/catalogue/new"><Plus size={16} aria-hidden="true" />New course</Link>
@@ -111,7 +105,7 @@ function Catalogue({ canEdit }) {
           onClear={() => changeFilters(EMPTY_FILTERS)}
         />
         <ResourceState status={state.status} error={state.error} onRetry={loadCourses}>
-          <DataTable columns={columnsFor(canEdit)} rows={state.courses} caption="Course catalogue" emptyTitle="No matching courses" emptyDescription="Try another search or clear the filters." />
+          <DataTable columns={columns} rows={state.courses} caption="Course catalogue" emptyTitle="No matching courses" emptyDescription="Try another search or clear the filters." />
           {state.total > 0 && (
             <nav className="course-pagination" aria-label="Catalogue pages">
               <p className="muted">Showing {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, state.total)} of {state.total}</p>
@@ -126,8 +120,4 @@ function Catalogue({ canEdit }) {
       </section>
     </div>
   );
-}
-
-export default function CoursesPage() {
-  return <ApiSession>{(user) => <Catalogue canEdit={user.role === 'admin'} />}</ApiSession>;
 }

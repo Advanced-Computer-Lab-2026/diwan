@@ -5,11 +5,10 @@ import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
-import { ApiSession } from '../components/api-session.jsx';
 import { listTerms } from '../services/term-service.js';
 import '../styles/catalogue.css';
 
-const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' });
+const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' });
 const formatDate = (value) => dateFormat.format(new Date(value));
 
 function DateRange({ from, to }) {
@@ -25,7 +24,7 @@ const columns = [
   { key: 'actions', label: <span className="sr-only">Actions</span>, render: (term) => <Link className="button button-quiet" to={`/terms/${term.id}/edit`} aria-label={`Edit ${term.name}`}><Pencil size={15} aria-hidden="true" />Edit</Link> },
 ];
 
-function TermList() {
+export default function TermsPage() {
   const location = useLocation();
   const navigate = useNavigate();
   const [state, setState] = useState({ status: 'loading', terms: [], error: null });
@@ -53,13 +52,9 @@ function TermList() {
       {message && <div className="notice" role="status">{message}</div>}
       <section className="panel">
         <ResourceState status={state.status} error={state.error} onRetry={loadTerms}>
-          <DataTable columns={columns} rows={state.terms} caption="Academic terms" emptyTitle="No academic terms yet" emptyDescription="The seed does not create terms. Add the first one here." />
+          <DataTable columns={columns} rows={state.terms} caption="Academic terms" emptyTitle="No academic terms yet" emptyDescription="Add the first academic term here." />
         </ResourceState>
       </section>
     </div>
   );
-}
-
-export default function TermsPage() {
-  return <ApiSession>{(user) => (user.role === 'admin' ? <TermList /> : <p className="form-error">Only an administrator can manage terms.</p>)}</ApiSession>;
 }

@@ -1,4 +1,5 @@
-import { request } from './api-client.js';
+import { request } from './api.js';
+import { requestWithDetails } from './request-with-details.js';
 
 export function listTerms() {
   return request('/terms');
@@ -9,9 +10,9 @@ export function getTerm(termId) {
 }
 
 export function createTerm(term) {
-  return request('/terms', { method: 'POST', body: JSON.stringify(term) });
+  return requestWithDetails('/terms', { method: 'POST', body: term });
 }
 
 export function updateTerm(termId, changes) {
-  return request(`/terms/${encodeURIComponent(termId)}`, { method: 'PATCH', body: JSON.stringify(changes) });
+  return requestWithDetails(`/terms/${encodeURIComponent(termId)}`, { method: 'PATCH', body: changes });
 }

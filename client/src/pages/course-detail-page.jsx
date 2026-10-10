@@ -4,7 +4,6 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
-import { ApiSession } from '../components/api-session.jsx';
 import { deleteCourse, getCourse } from '../services/course-service.js';
 import { COURSE_TYPE_LABELS, COURSE_TYPE_TONES, formatStudyPlan } from '../utils/course-format.js';
 import '../styles/catalogue.css';
@@ -24,7 +23,7 @@ function Detail({ label, children }) {
   return <div className="detail-item"><dt className="detail-label">{label}</dt><dd className="detail-value">{children}</dd></div>;
 }
 
-function CourseDetails({ canEdit }) {
+export default function CourseDetailPage() {
   const { courseId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
@@ -73,7 +72,7 @@ function CourseDetails({ canEdit }) {
         backLabel="Course catalogue"
         eyebrow="Course catalogue"
         title={course ? `${course.code} ${course.name}` : 'Course details'}
-        actions={course && canEdit && (
+        actions={course && (
           <>
             <Link className="button button-secondary" to={`/catalogue/${course.id}/edit`}><Pencil size={16} aria-hidden="true" />Edit</Link>
             <button className="button button-danger" type="button" onClick={() => { setDeleteError(null); setConfirming(true); }} disabled={confirming || deleting}><Trash2 size={16} aria-hidden="true" />Delete</button>
@@ -131,8 +130,4 @@ function CourseDetails({ canEdit }) {
       </ResourceState>
     </div>
   );
-}
-
-export default function CourseDetailPage() {
-  return <ApiSession>{(user) => <CourseDetails canEdit={user.role === 'admin'} />}</ApiSession>;
 }

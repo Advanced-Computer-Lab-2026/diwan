@@ -3,7 +3,6 @@ import { Link, useNavigate } from 'react-router-dom';
 import { FileDown, FileSpreadsheet } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
-import { ApiSession } from '../components/api-session.jsx';
 import { importCourses } from '../services/course-service.js';
 import '../styles/catalogue.css';
 
@@ -22,7 +21,7 @@ function downloadTemplate() {
   URL.revokeObjectURL(url);
 }
 
-function ImportForm() {
+export default function CourseImportPage() {
   const navigate = useNavigate();
   const [fileName, setFileName] = useState('');
   const [csvText, setCsvText] = useState('');
@@ -147,13 +146,5 @@ function ImportForm() {
         </section>
       )}
     </div>
-  );
-}
-
-export default function CourseImportPage() {
-  return (
-    <ApiSession>
-      {(user) => (user.role === 'admin' ? <ImportForm /> : <p className="form-error">Only an administrator can import courses.</p>)}
-    </ApiSession>
   );
 }
