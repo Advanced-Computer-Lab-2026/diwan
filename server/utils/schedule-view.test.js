@@ -93,12 +93,19 @@ describe('pickCurrentTerm', () => {
     assert.equal(pickCurrentTerm(terms, new Date('2026-10-08')), winter);
   });
 
-  it('falls back to the most recently started term between terms', () => {
-    assert.equal(pickCurrentTerm(terms, new Date('2026-07-01')), spring);
+  it('picks the next term to start between terms, since its schedules are made before teaching', () => {
+    assert.equal(pickCurrentTerm(terms, new Date('2026-07-01')), winter);
   });
 
-  it('returns null when no term has started yet', () => {
-    assert.equal(pickCurrentTerm(terms, new Date('2025-01-01')), null);
+  it('picks the first term when none has started yet', () => {
+    assert.equal(pickCurrentTerm(terms, new Date('2025-01-01')), spring);
+  });
+
+  it('falls back to the most recently started term when none is running or upcoming', () => {
+    assert.equal(pickCurrentTerm(terms, new Date('2027-08-01')), nextSpring);
+  });
+
+  it('returns null when there are no terms', () => {
     assert.equal(pickCurrentTerm([], new Date()), null);
   });
 });

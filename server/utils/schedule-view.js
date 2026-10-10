@@ -4,12 +4,14 @@ import { canDownloadSchedule } from './schedule-visibility.js';
 export const WEEK_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 const SLOT_TYPE_ORDER = ['Lecture', 'Tutorial', 'Lab'];
 
-// The term running at `now`, otherwise the most recently started one, otherwise null.
+// The term running at `now`; otherwise the next one to start, because schedules are made and
+// reviewed before teaching starts; otherwise the most recently started one; otherwise null.
 export function pickCurrentTerm(terms, now = new Date()) {
-  const started = terms
-    .filter((term) => new Date(term.termStart) <= now)
-    .sort((a, b) => new Date(b.termStart) - new Date(a.termStart));
-  return started.find((term) => now <= new Date(term.termEnd)) ?? started[0] ?? null;
+  const byStart = [...terms].sort((a, b) => new Date(a.termStart) - new Date(b.termStart));
+  const started = byStart.filter((term) => new Date(term.termStart) <= now);
+  const running = started.filter((term) => now <= new Date(term.termEnd)).at(-1);
+  const upcoming = byStart.find((term) => new Date(term.termStart) > now);
+  return running ?? upcoming ?? started.at(-1) ?? null;
 }
 
 const byDayThenTime = (a, b) =>
