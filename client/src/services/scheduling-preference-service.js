@@ -5,7 +5,18 @@ export async function getSchedulingPreferences(_user, options) {
 }
 
 export async function saveSchedulingPreferences(_user, preferences, options) {
-  return request('/scheduling-preferences/me', { ...options, method: 'PUT', body: preferences });
+  const {
+    preferredDays, avoidedDays, daysOff, preferredTimes, avoidedTimes,
+    preferredGroups, priorityOrder, note,
+  } = preferences;
+  return request('/scheduling-preferences/me', {
+    ...options,
+    method: 'PUT',
+    body: {
+      preferredDays, avoidedDays, daysOff, preferredTimes, avoidedTimes,
+      preferredGroups, priorityOrder, note,
+    },
+  });
 }
 
 export async function getStudentSchedulingPreferences(_user, studentId, options) {

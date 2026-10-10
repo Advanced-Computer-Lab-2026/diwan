@@ -189,6 +189,29 @@ describe('student directory and general details', () => {
   });
 
   describe('scheduling preference form', () => {
+    it('sends only the server-accepted preference fields when saving', async () => {
+      const fetch = mockApi({ _id: 'student-id', role: 'student', studentType: 'Advising', studentId: 'PUBLIC-A', fullName: 'Test Advising', email: 'advising@example.com' }, {
+        '/api/scheduling-preferences/me': async () => response({
+          preferences: {
+            id: 'preference-id', updatedAt: '2026-10-10T17:00:00.000Z', preferredDays: [], avoidedDays: [], daysOff: [],
+            preferredTimes: [], avoidedTimes: [], preferredGroups: [], priorityOrder: [], note: '',
+          },
+          term: null, canEdit: true,
+        }),
+      });
+      mount('/scheduling-preferences');
+      await screen.findByRole('heading', { name: 'Scheduling preferences' });
+      await screen.findByText('Add preferences to create a priority order.');
+      fireEvent.click(within(screen.getByRole('group', { name: 'Preferred days' })).getByLabelText('Sunday'));
+      fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+      await waitFor(() => expect(fetch.mock.calls.some(([path, options]) => path === '/api/scheduling-preferences/me' && options.method === 'PUT')).toBe(true));
+      const putCall = fetch.mock.calls.find(([path, options]) => path === '/api/scheduling-preferences/me' && options.method === 'PUT');
+      expect(Object.keys(JSON.parse(putCall[1].body)).sort()).toEqual([
+        'avoidedDays', 'avoidedTimes', 'daysOff', 'note', 'preferredDays',
+        'preferredGroups', 'preferredTimes', 'priorityOrder',
+      ]);
+    });
+
     it('keeps priority categories in sync as values are added and removed', async () => {
       mockApi({ _id: 'student-id', role: 'student', studentType: 'Advising', studentId: 'PUBLIC-A', fullName: 'Test Advising', email: 'advising@example.com' }, {
         '/api/scheduling-preferences/me': async () => response({
