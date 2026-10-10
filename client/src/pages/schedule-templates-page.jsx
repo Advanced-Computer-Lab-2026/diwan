@@ -261,7 +261,7 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
             {saveError && (
               <div className="notice notice-warning" role="alert">
                 <p>{saveError.message}</p>
-                {saveError.errors.length > 0 && <ul>{saveError.errors.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
+                {saveError.errors?.length > 0 && <ul>{saveError.errors.map((problem) => <li key={problem}>{problem}</li>)}</ul>}
               </div>
             )}
 
