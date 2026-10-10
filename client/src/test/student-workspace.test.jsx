@@ -164,6 +164,16 @@ describe('student directory and general details', () => {
     expect(fetch).toHaveBeenCalledWith('/api/scheduling-preferences/students/PUBLIC-A', expect.objectContaining({ credentials: 'include' }));
   });
 
+  it('lets an advisor open student scheduling preferences from academic history', async () => {
+    mockApi({ ...account, role: 'advisor' });
+    mount('/academic-history/PUBLIC-A');
+    await screen.findByRole('heading', { name: 'Academic data is not available' });
+    fireEvent.click(screen.getByRole('link', { name: 'Scheduling preferences' }));
+    await screen.findByRole('heading', { name: 'Scheduling preferences' });
+    expect(screen.getByRole('heading', { name: 'Test Advising' })).toBeInTheDocument();
+    expect(await screen.findByText('This student has not submitted preferences. A schedule can still be created.')).toBeInTheDocument();
+  });
+
   it('shows the empty message when a saved preference record has been cleared', async () => {
     mockApi(account, {
       '/api/scheduling-preferences/students/PUBLIC-A': async () => response({
@@ -320,6 +330,13 @@ describe('academic authorization and unavailable data', () => {
     mount('/students/PUBLIC-A');
     await screen.findByRole('heading', { name: 'This page is not available to your role.' });
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/students'))).toBe(false);
+  });
+
+  it('denies student access to staff scheduling preferences', async () => {
+    mockApi({ ...advising, _id: advising.id, role: 'student' });
+    mount('/scheduling-preferences/PUBLIC-A');
+    await screen.findByRole('heading', { name: 'This page is not available to your role.' });
+    expect(screen.queryByRole('heading', { name: 'Scheduling preferences' })).not.toBeInTheDocument();
   });
 
   it('denies normal-student academic metadata returned to staff', async () => {
