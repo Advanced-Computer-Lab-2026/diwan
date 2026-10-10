@@ -25,6 +25,12 @@ function mockApi(user = account, overrides = {}) {
     }
     if (path === '/api/students/PUBLIC-A') return response({ student: advising, term: null });
     if (path === '/api/students/PUBLIC-N') return response({ student: normal, term: null });
+    if (path === '/api/scheduling-preferences/students/PUBLIC-A') {
+      return response({ student: { id: advising.id, studentId: advising.studentId, fullName: advising.fullName }, preferences: {
+        id: null, updatedAt: null, preferredDays: [], avoidedDays: [], daysOff: [], preferredTimes: [], avoidedTimes: [],
+        preferredGroups: [], priorityOrder: [], note: '',
+      }, term: null });
+    }
     return response({ message: 'Student not found' }, 404);
   });
   vi.stubGlobal('fetch', fetch);
@@ -150,11 +156,70 @@ describe('student directory and general details', () => {
     expect(screen.getByText('Source term: Not available')).toBeInTheDocument();
   });
 
+  it('loads an empty scheduling preference panel independently for advising students', async () => {
+    const fetch = mockApi();
+    mount('/students/PUBLIC-A');
+    await screen.findByRole('heading', { name: 'Test Advising' });
+    expect(await screen.findByText('This student has not submitted preferences. A schedule can still be created.')).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith('/api/scheduling-preferences/students/PUBLIC-A', expect.objectContaining({ credentials: 'include' }));
+  });
+
+  it('shows the empty message when a saved preference record has been cleared', async () => {
+    mockApi(account, {
+      '/api/scheduling-preferences/students/PUBLIC-A': async () => response({
+        student: { id: advising.id, studentId: advising.studentId, fullName: advising.fullName },
+        preferences: {
+          id: 'cleared-preferences', updatedAt: '2026-10-10T17:00:00.000Z', preferredDays: [], avoidedDays: [], daysOff: [],
+          preferredTimes: [], avoidedTimes: [], preferredGroups: [], priorityOrder: [], note: '',
+        },
+        term: null,
+      }),
+    });
+    mount('/students/PUBLIC-A');
+    await screen.findByRole('heading', { name: 'Test Advising' });
+    expect(await screen.findByText('This student has not submitted preferences. A schedule can still be created.')).toBeInTheDocument();
+    expect(screen.queryByText('Last updated:')).not.toBeInTheDocument();
+  });
+
   it('keeps admin directory/detail access separate from academic permissions', async () => {
     mockApi({ ...account, role: 'admin' });
     mount('/students/PUBLIC-A');
     await screen.findByRole('heading', { name: 'Test Advising' });
     expect(screen.queryByRole('link', { name: 'Academic history' })).not.toBeInTheDocument();
+  });
+
+  describe('scheduling preference form', () => {
+    it('keeps priority categories in sync as values are added and removed', async () => {
+      mockApi({ _id: 'student-id', role: 'student', studentType: 'Advising', studentId: 'PUBLIC-A', fullName: 'Test Advising', email: 'advising@example.com' }, {
+        '/api/scheduling-preferences/me': async () => response({
+          preferences: { id: null, updatedAt: null, preferredDays: [], avoidedDays: [], daysOff: [], preferredTimes: [], avoidedTimes: [], preferredGroups: [], priorityOrder: [], note: '' },
+          term: { season: 'Spring', academicYear: '2026/2027' }, canEdit: true,
+        }),
+      });
+      mount('/scheduling-preferences');
+      await screen.findByRole('heading', { name: 'Scheduling preferences' });
+      await screen.findByText('Add preferences to create a priority order.');
+      fireEvent.click(within(screen.getByRole('group', { name: 'Preferred days' })).getByLabelText('Sunday'));
+      expect(screen.getByText('1. Preferred days')).toBeInTheDocument();
+      fireEvent.click(within(screen.getByRole('group', { name: 'Preferred days' })).getByLabelText('Sunday'));
+      expect(screen.getByText('Add preferences to create a priority order.')).toBeInTheDocument();
+    });
+
+    it('blocks conflicting day preferences with a visible form error', async () => {
+      mockApi({ _id: 'student-id', role: 'student', studentType: 'Advising', studentId: 'PUBLIC-A', fullName: 'Test Advising', email: 'advising@example.com' }, {
+        '/api/scheduling-preferences/me': async () => response({
+          preferences: { id: null, updatedAt: null, preferredDays: [], avoidedDays: [], daysOff: [], preferredTimes: [], avoidedTimes: [], preferredGroups: [], priorityOrder: [], note: '' },
+          term: null, canEdit: true,
+        }),
+      });
+      mount('/scheduling-preferences');
+      await screen.findByRole('heading', { name: 'Scheduling preferences' });
+      await screen.findByText('Add preferences to create a priority order.');
+      fireEvent.click(within(screen.getByRole('group', { name: 'Preferred days' })).getByLabelText('Sunday'));
+      fireEvent.click(within(screen.getByRole('group', { name: 'Avoided days' })).getByLabelText('Sunday'));
+      fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+      expect(await screen.findByText('A day cannot be both preferred and avoided.')).toBeInTheDocument();
+    });
   });
 
   it('shows empty results with usable controls and pagination', async () => {
