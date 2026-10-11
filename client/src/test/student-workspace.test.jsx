@@ -6,9 +6,9 @@ import { AuthProvider } from '../context/auth-context.jsx';
 import { STUDENT_FILTERS } from '../services/student-service.js';
 
 const account = { _id: 'account-id', role: 'coordinator', fullName: 'Test Staff', email: 'staff@example.com' };
-const advising = { id: 'mongo-advising', studentId: 'PUBLIC-A', fullName: 'Test Advising', email: 'advising@example.com', studentType: 'Advising', major: null, currentSemester: 3, advisor: null, academicStanding: 'Not available', accountStatus: 'Inactive', workflowStatus: null, blockingStep: null, lastUpdated: null };
+const advising = { id: 'mongo-advising', studentId: 'PUBLIC-A', fullName: 'Test Advising', email: 'advising@example.com', studentType: 'Advising', major: null, currentSemester: 3, advisor: null, advisingReasons: ['failedCourses', 'undeclaredMajor'], academicStanding: 'Not available', accountStatus: 'Inactive', workflowStatus: null, blockingStep: null, lastUpdated: null };
 const normal = { ...advising, id: 'mongo-normal', studentId: 'PUBLIC-N', fullName: 'Test Normal', studentType: 'Normal', accountStatus: 'Active' };
-const selectedOptions = { studentType: ['Advising', 'Advising'], advisor: ['unassigned', 'Unassigned'], major: ['undeclared', 'Undeclared'], currentSemester: ['3', '3'], academicStanding: ['not-available', 'Not available'], workflowStatus: ['not-available', 'Not available'], blockingStep: ['not-available', 'Not available'], accountStatus: ['inactive', 'Inactive'] };
+const selectedOptions = { studentType: ['Advising', 'Advising'], advisor: ['unassigned', 'Unassigned'], major: ['undeclared', 'Undeclared'], currentSemester: ['3', '3'], academicStanding: ['not-available', 'Not available'], workflowStatus: ['not-available', 'Not available'], blockingStep: ['not-available', 'Not available'], accountStatus: ['inactive', 'Inactive'], advisingReason: ['failedCourses', 'Failed courses'], pendingRequestType: ['none', 'No pending request'] };
 const filterOptions = Object.fromEntries(Object.entries(STUDENT_FILTERS).map(([key, label]) => [key, [{ value: '', label: `All ${label.toLowerCase()}` }, { value: selectedOptions[key][0], label: selectedOptions[key][1] }]]));
 
 function response(data, status = 200) { return { ok: status < 400, status, json: async () => data }; }
@@ -21,7 +21,8 @@ function mockApi(user = account, overrides = {}) {
     if (path === '/api/auth/login') return response({ user: account });
     if (path.startsWith('/api/students?')) {
       const params = new URL(path, 'http://localhost').searchParams;
-      return response({ students: user.role === 'advisor' ? [advising] : [advising, normal], total: 52, page: Number(params.get('page')), pageSize: 25, filterOptions, term: null });
+      const advisorOptions = [{ value: '', label: 'All assigned advisors' }, { value: 'me', label: 'My assigned students' }, { value: 'unassigned', label: 'Unassigned' }];
+      return response({ students: user.role === 'advisor' ? [advising] : [advising, normal], total: 52, page: Number(params.get('page')), pageSize: 25, filterOptions: user.role === 'advisor' ? { ...filterOptions, advisor: advisorOptions } : filterOptions, term: null });
     }
     if (path === '/api/students/PUBLIC-A') return response({ student: advising, term: null });
     if (path === '/api/students/PUBLIC-N') return response({ student: normal, term: null });
@@ -102,7 +103,7 @@ describe('student directory and general details', () => {
     const fetch = mockApi();
     mount('/students?page=2');
     await screen.findByRole('link', { name: 'Test Advising' });
-    expect(screen.getAllByRole('combobox')).toHaveLength(8);
+    expect(screen.getAllByRole('combobox')).toHaveLength(10);
     for (const [key, label] of Object.entries(STUDENT_FILTERS)) {
       fireEvent.change(screen.getByLabelText(label), { target: { value: selectedOptions[key][0] } });
       await screen.findByRole('link', { name: 'Test Advising' });
@@ -298,7 +299,7 @@ describe('student directory and general details', () => {
     mockApi(account, { '/api/students?q=missing&page=1': async () => response({ students: [], total: 0, page: 1, pageSize: 25, filterOptions, term: null }) });
     mount('/students?q=missing');
     await screen.findByRole('heading', { name: 'No matching students' });
-    expect(screen.getAllByRole('combobox')).toHaveLength(8);
+    expect(screen.getAllByRole('combobox')).toHaveLength(10);
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeEnabled();
     expect(screen.getByRole('note', { name: 'Workflow coverage' })).toHaveTextContent('Swap, request, approval, payment and reopening status data is not yet connected.');
@@ -354,21 +355,43 @@ describe('academic authorization and unavailable data', () => {
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/students'))).toBe(false);
   });
 
-  it('links advisor students to academic history, not general details', async () => {
+  it('lets an advisor open advising details with academic actions', async () => {
     mockApi({ ...account, role: 'advisor' });
     mount();
     const link = await screen.findByRole('link', { name: 'Test Advising' });
-    expect(link).toHaveAttribute('href', expect.stringContaining('/academic-history/PUBLIC-A?'));
+    expect(link).toHaveAttribute('href', expect.stringContaining('/students/PUBLIC-A?'));
     fireEvent.click(link);
-    await screen.findByRole('heading', { name: 'Academic data is not available' });
-    expect(screen.queryByRole('table')).not.toBeInTheDocument();
+    await screen.findByRole('heading', { name: 'Advising details' });
+    expect(screen.getByText('Failed courses, Undeclared major')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Academic history' })).toHaveAttribute('href', expect.stringContaining('/academic-history/PUBLIC-A?'));
+    expect(screen.getAllByRole('link', { name: 'Weekly schedule' }).find((item) => item.getAttribute('href').includes('/students/PUBLIC-A/schedule?'))).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Mandatory courses' })).toHaveAttribute('href', expect.stringContaining('/mandatory-courses/PUBLIC-A?'));
   });
 
-  it('denies advisor general details without fetching the student', async () => {
+  it('Req 50-53: advising member access, my students and advising reason options', async () => {
     const fetch = mockApi({ ...account, role: 'advisor' });
-    mount('/students/PUBLIC-A');
-    await screen.findByRole('heading', { name: 'This page is not available to your role.' });
-    expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/students'))).toBe(false);
+    mount('/students');
+    await screen.findByRole('link', { name: 'Test Advising' });
+    expect(screen.getByLabelText('Schedule status')).toBeInTheDocument();
+    expect(screen.getByLabelText('Advising reason')).toBeInTheDocument();
+    expect(screen.getByLabelText('Pending request type')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Advising reason'), { target: { value: 'failedCourses' } });
+    await screen.findByRole('link', { name: 'Test Advising' });
+    fireEvent.change(screen.getByLabelText('Pending request type'), { target: { value: 'none' } });
+    await screen.findByRole('link', { name: 'Test Advising' });
+    fireEvent.change(screen.getByLabelText('Assigned advisor'), { target: { value: 'me' } });
+    await screen.findByRole('link', { name: 'Test Advising' });
+    const url = new URL(fetch.mock.calls.filter(([path]) => path.startsWith('/api/students?')).at(-1)[0], 'http://localhost');
+    expect(url.searchParams.get('advisingReason')).toBe('failedCourses');
+    expect(url.searchParams.get('pendingRequestType')).toBe('none');
+    expect(url.searchParams.get('advisor')).toBe('me');
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    await screen.findByRole('link', { name: 'Test Advising' });
+    const cleared = new URL(fetch.mock.calls.filter(([path]) => path.startsWith('/api/students?')).at(-1)[0], 'http://localhost');
+    expect(cleared.searchParams.get('advisingReason')).toBeNull();
+    expect(cleared.searchParams.get('pendingRequestType')).toBeNull();
+    expect(cleared.searchParams.get('advisor')).toBeNull();
+    expect(screen.getByTestId('location')).toHaveTextContent('/students?page=1');
   });
 
   it('denies student access to staff scheduling preferences', async () => {

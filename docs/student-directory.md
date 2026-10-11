@@ -6,7 +6,7 @@
 - Advisor: all Advising Students, including students assigned to other Advisors.
 - Student: no directory or general student-detail API access.
 - Inactive actors cannot authenticate or use protected routes.
-- `/students` is the shared directory. Administrator/Coordinator selection opens `/students/:studentId`.
+- `/students` is the shared directory. Administrator/Coordinator/Advisor selection opens `/students/:studentId`.
 - Advisors retain academic-history links. Coordinator academic links are limited to Advising Students.
 - Administrator academic-history/transcript access remains denied.
 - Academic pages have no real academic API yet and explicitly show unavailable data.
@@ -73,8 +73,10 @@ do not expose passwords, reset codes, wallet balances, or assignment history.
 | --- | --- |
 | `q` | Literal substring, trimmed, at most 200 characters |
 | `studentType` | `Normal`, `Advising` |
-| `advisor` | Advisor ObjectId or `unassigned` |
+| `advisor` | Advisor ObjectId, `me` (advisors only), or `unassigned` |
 | `major` | `CS`, `DMET`, `undeclared` |
+| `advisingReason` | `probation`, `failedCourses`, `unattendedCourses`, `undeclaredMajor`, `transfer` |
+| `pendingRequestType` | `none` |
 | `currentSemester` | Positive integer |
 | `academicStanding` | `Good`, `Probation`, `not-available` |
 | `workflowStatus` | Canonical requirement-6 label or `not-available` |
@@ -94,7 +96,8 @@ Empty filter values mean no restriction. The response is:
   filterOptions: {
     studentType: [{ value: '', label: 'All student types' } /* ... */],
     advisor: [], major: [], currentSemester: [], academicStanding: [],
-    workflowStatus: [], blockingStep: [], accountStatus: []
+    workflowStatus: [], blockingStep: [], accountStatus: [],
+    advisingReason: [], pendingRequestType: []
   },
   term: null // or { id, season, academicYear }
 }
@@ -106,6 +109,7 @@ Every filter option array begins with an empty-value All option. Student fields 
 {
   id, studentId, fullName, email, studentType, major, currentSemester,
   advisor, // null or { id, fullName, email }
+  advisingReasons, // array of advising reason values
   academicStanding, accountStatus,
   workflowStatus, blockingStep, // null when unavailable
   lastUpdated // UTC ISO string, or null
@@ -115,7 +119,8 @@ Every filter option array begins with an empty-value All option. Student fields 
 `GET /api/students/:studentId` uses the public student ID, such as `64-12345`, not
 the MongoDB ObjectId, and returns `{ student, term }`. Invalid IDs/query parameters
 return 400; nonexistent or out-of-scope students return 404. Unauthenticated access
-returns 401, and disallowed roles return 403. Read-only routes do not modify records.
+returns 401, and disallowed roles return 403. Advisors outside the advising system are
+denied list and detail access. Read-only routes do not modify records.
 
 ## Verification
 

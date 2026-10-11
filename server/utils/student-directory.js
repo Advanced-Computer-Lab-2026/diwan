@@ -15,8 +15,9 @@ export const blockingSteps = [
 ];
 const filterKeys = [
   'studentType', 'advisor', 'major', 'currentSemester', 'academicStanding',
-  'workflowStatus', 'blockingStep', 'accountStatus',
+  'workflowStatus', 'blockingStep', 'accountStatus', 'advisingReason', 'pendingRequestType',
 ];
+const advisingReasonValues = Student.schema.path('advisingReasons').embeddedSchemaType.enumValues;
 
 export const parseStudentQuery = (query) => {
   for (const [key, value] of Object.entries(query)) {
@@ -44,8 +45,15 @@ export const parseStudentQuery = (query) => {
   for (const [key, values] of Object.entries(enums)) {
     if (parsed[key] && !values.includes(parsed[key])) throw new Error(`Invalid ${key}`);
   }
-  if (parsed.advisor && parsed.advisor !== 'unassigned' && !/^[a-f\d]{24}$/i.test(parsed.advisor)) {
-    throw new Error('Advisor must be an ObjectId or unassigned');
+  if (parsed.advisor && parsed.advisor !== 'unassigned' && parsed.advisor !== 'me' &&
+      !/^[a-f\d]{24}$/i.test(parsed.advisor)) {
+    throw new Error('Advisor must be an ObjectId, me, or unassigned');
+  }
+  if (parsed.advisingReason && !advisingReasonValues.includes(parsed.advisingReason)) {
+    throw new Error('Invalid advisingReason');
+  }
+  if (parsed.pendingRequestType && parsed.pendingRequestType !== 'none') {
+    throw new Error('Invalid pendingRequestType');
   }
   if (parsed.currentSemester && (!/^[1-9]\d*$/.test(parsed.currentSemester) ||
       !Number.isSafeInteger(Number(parsed.currentSemester)))) {
@@ -74,6 +82,7 @@ export const directoryPipeline = (scope, term) => [
   // Explicit projection also prevents aggregation (which ignores select:false) leaking secrets.
   { $project: {
     studentId: 1, fullName: 1, email: 1, studentType: 1, major: 1, currentSemester: 1,
+    advisingReasons: 1,
     advisorId: 1, gpa: 1, isActive: 1, updatedAt: 1, createdAt: 1,
   } },
   ...(term ? [{ $lookup: {
@@ -164,6 +173,7 @@ export const studentMatch = (query) => {
     } else match.advisorId = new mongoose.Types.ObjectId(query.advisor);
   }
   if (query.major) match.major = query.major === 'undeclared' ? null : query.major;
+  if (query.advisingReason) match.advisingReasons = { $in: [query.advisingReason] };
   if (query.currentSemester) match.currentSemester = Number(query.currentSemester);
   if (query.accountStatus) match.isActive = query.accountStatus === 'active';
   if (query.academicStanding === 'not-available') match.gpa = null;
@@ -186,6 +196,7 @@ export const studentDto = (student) => ({
   studentType: student.studentType,
   major: student.major ?? null,
   currentSemester: student.currentSemester,
+  advisingReasons: student.advisingReasons ?? [],
   advisor: student.advisor ?? null,
   academicStanding: student.academicStanding,
   accountStatus: student.isActive ? 'Active' : 'Inactive',
@@ -194,13 +205,14 @@ export const studentDto = (student) => ({
   lastUpdated: student.lastUpdated ? new Date(student.lastUpdated).toISOString() : null,
 });
 
-export const filterOptions = async (scope, term) => {
+export const filterOptions = async (scope, term, user = null) => {
   const [metadata = {}] = await Student.aggregate([
     ...directoryPipeline(scope, term),
     { $group: {
       _id: null,
       studentType: { $addToSet: '$studentType' },
       advisor: { $addToSet: '$advisor' },
+      advisingReason: { $addToSet: '$advisingReasons' },
       unassigned: { $max: { $cond: [{ $and: [
         { $eq: ['$studentType', 'Advising'] }, { $eq: [{ $ifNull: ['$advisorId', null] }, null] },
       ] }, 1, 0] } },
@@ -215,6 +227,14 @@ export const filterOptions = async (scope, term) => {
     studentType: 'student types', advisor: 'advisors', major: 'majors', currentSemester: 'semesters',
     academicStanding: 'academic standings', workflowStatus: 'workflow statuses',
     blockingStep: 'blocking steps', accountStatus: 'account statuses',
+    advisingReason: 'advising reasons', pendingRequestType: 'pending request types',
+  };
+  const advisingReasonLabels = {
+    probation: 'Probation',
+    failedCourses: 'Failed courses',
+    unattendedCourses: 'Unattended courses',
+    undeclaredMajor: 'Undeclared major',
+    transfer: 'Transfer',
   };
   return Object.fromEntries(filterKeys.map((key) => {
     let options;
@@ -223,6 +243,13 @@ export const filterOptions = async (scope, term) => {
         value: advisor.id, label: advisor.fullName,
       }));
       if (metadata.unassigned) options.push({ value: 'unassigned', label: 'Unassigned' });
+    } else if (key === 'pendingRequestType') {
+      // TODO: Add request types when request features (Sprint 2) provide real records.
+      options = [{ value: 'none', label: 'No pending request' }];
+    } else if (key === 'advisingReason') {
+      options = [...new Set((metadata.advisingReason ?? []).flat().filter(Boolean))].map((value) => ({
+        value, label: advisingReasonLabels[value] ?? value,
+      }));
     } else {
       const values = key === 'workflowStatus' ? [
         ...((metadata.studentType ?? []).includes('Advising') ?
@@ -239,6 +266,9 @@ export const filterOptions = async (scope, term) => {
     }
     options.sort((a, b) => key === 'currentSemester' ? Number(a.value) - Number(b.value) :
       a.label.localeCompare(b.label, 'en', { sensitivity: 'base' }) || a.value.localeCompare(b.value));
+    if (key === 'advisor' && user?.role === 'advisor') {
+      options.unshift({ value: 'me', label: 'My assigned students' });
+    }
     return [key, [{ value: '', label: `All ${labels[key]}` }, ...options]];
   }));
 };
