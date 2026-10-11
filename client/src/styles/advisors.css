@@ -6,7 +6,6 @@
 .advisor-message { margin-bottom: 16px; }
 .advisor-confirm { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .advisor-confirm-actions { display: flex; gap: 10px; }
-.database-sign-in { display: flex; flex-direction: column; gap: 12px; }
 .button-danger { background: var(--danger); color: white; }
 .button-danger:hover:not(:disabled) { background: #8c2b2b; }
 .assignment-panel { border-color: var(--teal); }

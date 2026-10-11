@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { UserCheck, UserX } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
-import { DatabaseSignIn } from '../components/database-sign-in.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -116,15 +115,6 @@ export default function UserAccountsPage() {
         ),
     },
   ];
-
-  if (state.error?.status === 401) {
-    return (
-      <div className="page-stack">
-        <PageHeading eyebrow="Administration" title="User accounts" />
-        <DatabaseSignIn defaultEmail="mona.abdelrahman@guc.edu.eg" roleLabel="Administrator" onSignedIn={loadUsers} />
-      </div>
-    );
-  }
 
   return (
     <div className="page-stack">

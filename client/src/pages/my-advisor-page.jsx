@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Mail } from 'lucide-react';
-import { DatabaseSignIn } from '../components/database-sign-in.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { getMyAdvisor } from '../services/advisor-service.js';
@@ -24,15 +23,6 @@ export default function MyAdvisorPage() {
   }, [loadAdvisor]);
 
   const { advisor } = state;
-
-  if (state.error?.status === 401) {
-    return (
-      <div className="page-stack">
-        <PageHeading eyebrow="Advising" title="My advisor" />
-        <DatabaseSignIn defaultEmail="omar.hassan@student.guc.edu.eg" roleLabel="advising student" onSignedIn={loadAdvisor} />
-      </div>
-    );
-  }
 
   return (
     <div className="page-stack">

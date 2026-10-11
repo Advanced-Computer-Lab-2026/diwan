@@ -1,14 +1,14 @@
-import { apiRequest } from './api-request.js';
+import { request } from './api.js';
 
 export function listUsers({ search = '', role = 'all', status = 'all' } = {}) {
   const params = new URLSearchParams({ role, status });
   if (search.trim()) params.set('search', search.trim());
-  return apiRequest(`/users?${params}`);
+  return request(`/users?${params}`);
 }
 
 export function updateAccountStatus(userId, isActive) {
-  return apiRequest(`/users/${encodeURIComponent(userId)}/status`, {
+  return request(`/users/${encodeURIComponent(userId)}/status`, {
     method: 'PATCH',
-    body: JSON.stringify({ isActive }),
+    body: { isActive },
   });
 }
