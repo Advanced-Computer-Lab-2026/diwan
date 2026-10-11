@@ -11,6 +11,12 @@ export const listStudents = async (req, res) => {
   } catch (error) {
     return res.status(400).json({ message: error.message });
   }
+  if (query.advisor === 'me') {
+    if (req.user.role !== 'advisor') {
+      return res.status(400).json({ message: 'Advisor me is only available to advisors' });
+    }
+    query = { ...query, advisor: String(req.user._id) };
+  }
   try {
     const term = await currentTerm();
     const scope = studentScope(req.user.role);
@@ -28,7 +34,7 @@ export const listStudents = async (req, res) => {
           ],
         } },
       ]),
-      filterOptions(scope, term),
+      filterOptions(scope, term, req.user),
     ]);
     res.status(200).json({
       students: results[0].students.map(studentDto),

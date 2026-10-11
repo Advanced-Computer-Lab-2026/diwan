@@ -27,7 +27,7 @@ describe('server account normalization and permissions', () => {
     expect(canViewStudentDirectory(admin)).toBe(true);
     expect(canViewStudentDetails(admin)).toBe(true);
     expect(canViewAcademicHistory(admin, 'S-1')).toBe(false);
-    expect(canViewStudentDetails({ role: 'advisor' })).toBe(false);
+    expect(canViewStudentDetails({ role: 'advisor' })).toBe(true);
     expect(canViewAcademicHistory({ role: 'normal-student', studentId: 'S-1' }, 'S-1')).toBe(false);
     expect(canViewAcademicHistory({ role: 'advising-student', studentId: 'S-1' }, 'S-2')).toBe(false);
     expect(canViewAcademicHistory({ role: 'advising-student', studentId: 'S-1' }, 'S-1')).toBe(true);
@@ -60,13 +60,13 @@ describe('cookie API requests', () => {
     const fetch = vi.fn().mockResolvedValue({ ok: false, status: 403, json: async () => ({ message: 'Not permitted' }) });
     vi.stubGlobal('fetch', fetch);
     const controller = new AbortController();
-    const query = 'q=Name+%26+Email&studentType=Advising&advisor=unassigned&major=undeclared&currentSemester=3&academicStanding=not-available&workflowStatus=Pending+Approval&blockingStep=not-available&accountStatus=inactive&page=2&ignored=x';
+    const query = 'q=Name+%26+Email&studentType=Advising&advisor=unassigned&major=undeclared&advisingReason=failedCourses&pendingRequestType=none&currentSemester=3&academicStanding=not-available&workflowStatus=Pending+Approval&blockingStep=not-available&accountStatus=inactive&page=2&ignored=x';
     await expect(getStudents(null, query, { signal: controller.signal })).rejects.toMatchObject({ status: 403, message: 'Not permitted' });
     const [url, options] = fetch.mock.calls[0];
     const sent = new URL(url, 'http://localhost').searchParams;
     expect(sent.get('q')).toBe('Name & Email');
     expect(sent.get('ignored')).toBeNull();
-    expect([...sent.keys()]).toHaveLength(10);
+    expect([...sent.keys()]).toHaveLength(12);
     expect(options.credentials).toBe('include');
     expect(options.signal).toBe(controller.signal);
   });

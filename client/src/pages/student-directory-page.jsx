@@ -19,7 +19,8 @@ export default function StudentDirectoryPage() {
   const generalDetails = canViewStudentDetails(user);
   const title = user.role === 'advisor' ? 'Advising students' : 'Students';
   const filters = Object.entries(STUDENT_FILTERS).map(([key, label]) => ({
-    key, label, value: query.get(key) ?? '', options: data?.filterOptions[key] ?? [
+    key, label: key === 'workflowStatus' && user.role === 'advisor' ? 'Schedule status' : label,
+    value: query.get(key) ?? '', options: data?.filterOptions[key] ?? [
       { value: '', label: `All ${label.toLowerCase()}` },
       ...(query.get(key) ? [{ value: query.get(key), label: query.get(key) }] : []),
     ],
