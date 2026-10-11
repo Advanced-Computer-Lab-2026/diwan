@@ -32,6 +32,9 @@ function mockApi(user = account, overrides = {}) {
         preferredGroups: [], priorityOrder: [], note: '',
       }, term: null });
     }
+    if (path === '/api/mandatory-courses/students/PUBLIC-A') {
+      return response({ student: { id: advising.id, studentId: advising.studentId, fullName: advising.fullName }, courses: [], approvedRemovals: [] });
+    }
     return response({ message: 'Student not found' }, 404);
   });
   vi.stubGlobal('fetch', fetch);
@@ -173,6 +176,42 @@ describe('student directory and general details', () => {
     await screen.findByRole('heading', { name: 'Scheduling preferences' });
     expect(screen.getByRole('heading', { name: 'Test Advising' })).toBeInTheDocument();
     expect(await screen.findByText('This student has not submitted preferences. A schedule can still be created.')).toBeInTheDocument();
+  });
+
+  it('lists failed and unattended mandatory courses with their details', async () => {
+    mockApi(account, {
+      '/api/mandatory-courses/students/PUBLIC-A': async () => response({
+        student: { id: advising.id, studentId: advising.studentId, fullName: advising.fullName },
+        courses: [
+          { course: { id: 'course-1', code: 'CSEN 301', name: 'Data Structures', creditHours: 6 }, reason: 'failed', grade: '5.0', academicYear: '2024/2025', season: 'Winter', plannedSemester: 3 },
+          { course: { id: 'course-2', code: 'CSEN 302', name: 'Networks', creditHours: 3 }, reason: 'unattended', grade: null, academicYear: '2025/2026', season: 'Spring', plannedSemester: null },
+        ],
+        approvedRemovals: [],
+      }),
+    });
+    mount('/mandatory-courses/PUBLIC-A');
+    await screen.findByRole('heading', { name: 'Mandatory courses' });
+    expect(await screen.findByText('Failed')).toBeInTheDocument();
+    expect(await screen.findByText('Unattended')).toBeInTheDocument();
+    expect(await screen.findByText('Winter 2024/2025')).toBeInTheDocument();
+    expect(await screen.findByText('Spring 2025/2026')).toBeInTheDocument();
+    expect(screen.getByText('Total credit hours')).toBeInTheDocument();
+    expect(screen.getByText('9')).toBeInTheDocument();
+  });
+
+  it('shows the empty mandatory-course message', async () => {
+    mockApi();
+    mount('/mandatory-courses/PUBLIC-A');
+    await screen.findByText('This student has no failed or unattended courses.');
+  });
+
+  it('shows mandatory-course server errors through ResourceState', async () => {
+    mockApi(account, {
+      '/api/mandatory-courses/students/PUBLIC-A': async () => response({ message: 'Mandatory courses unavailable' }, 503),
+    });
+    mount('/mandatory-courses/PUBLIC-A');
+    await screen.findByText('Mandatory courses unavailable');
+    expect(screen.getByRole('alert')).toBeInTheDocument();
   });
 
   it('shows the empty message when a saved preference record has been cleared', async () => {
@@ -359,6 +398,13 @@ describe('academic authorization and unavailable data', () => {
     mount('/scheduling-preferences/PUBLIC-A');
     await screen.findByRole('heading', { name: 'This page is not available to your role.' });
     expect(screen.queryByRole('heading', { name: 'Scheduling preferences' })).not.toBeInTheDocument();
+  });
+
+  it('denies student access to mandatory courses', async () => {
+    mockApi({ ...advising, _id: advising.id, role: 'student' });
+    mount('/mandatory-courses/PUBLIC-A');
+    await screen.findByRole('heading', { name: 'This page is not available to your role.' });
+    expect(screen.queryByRole('heading', { name: 'Mandatory courses' })).not.toBeInTheDocument();
   });
 
   it('denies normal-student academic metadata returned to staff', async () => {
