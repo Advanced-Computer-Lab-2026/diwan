@@ -106,7 +106,7 @@ export default function ProfilePage() {
                     </dd>
                   </div>
                   <div className="detail-item">
-                    <dt className="detail-label">Workflow status</dt>
+                    <dt className="detail-label">Schedule status</dt>
                     <dd className="detail-value">{profile.workflowStatus ?? 'Not available'}</dd>
                   </div>
                 </dl>
