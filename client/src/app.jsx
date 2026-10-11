@@ -24,6 +24,7 @@ import MyAdvisorPage from './pages/my-advisor-page.jsx';
 import UserAccountsPage from './pages/user-accounts-page.jsx';
 import SchedulingPreferencesPage from './pages/scheduling-preferences-page.jsx';
 import StudentSchedulingPreferencesPage from './pages/student-scheduling-preferences-page.jsx';
+import StudentMandatoryCoursesPage from './pages/student-mandatory-courses-page.jsx';
 import CoursesPage from './pages/courses-page.jsx';
 import CourseDetailPage from './pages/course-detail-page.jsx';
 import CourseFormPage from './pages/course-form-page.jsx';
@@ -72,6 +73,11 @@ function StudentSchedulingPreferencesGuard() {
   return ['advisor', 'coordinator'].includes(user.role) ? <StudentSchedulingPreferencesPage /> : <StatusPage denied />;
 }
 
+function StudentMandatoryCoursesGuard() {
+  const { user } = useAuth();
+  return ['advisor', 'coordinator'].includes(user.role) ? <StudentMandatoryCoursesPage /> : <StatusPage denied />;
+}
+
 function AdminGuard() {
   const { user } = useAuth();
   return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
@@ -110,6 +116,7 @@ export default function App() {
             <Route path="wallet" element={<WalletGuard />} />
             <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />
             <Route path="scheduling-preferences/:studentId" element={<StudentSchedulingPreferencesGuard />} />
+            <Route path="mandatory-courses/:studentId" element={<StudentMandatoryCoursesGuard />} />
             <Route path="modules/offerings" element={<Navigate to="/course-offerings" replace />} />
             <Route element={<AdminGuard />}>
               <Route path="catalogue" element={<CoursesPage />} />
