@@ -1,0 +1,8 @@
+.confirmation-dialog { width: min(520px, calc(100% - 32px)); max-height: calc(100dvh - 48px); overflow-y: auto; padding: 26px; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); color: var(--text); box-shadow: 0 24px 80px #182b4333; }
+.confirmation-dialog::backdrop { background: #182b4380; }
+.confirmation-dialog-body { margin: 16px 0 22px; overflow-wrap: anywhere; }
+.confirmation-dialog-body p + p { margin-top: 10px; }
+.confirmation-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
+.button-danger { background: var(--danger); color: white; }
+.button-danger:hover:not(:disabled) { background: #8c2b2b; }
+@media (max-width: 600px) { .confirmation-dialog { padding: 20px; } }

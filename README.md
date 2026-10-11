@@ -1,1 +1,66 @@
 # diwan
+
+University scheduling and advising system with an Express/MongoDB API and React frontend.
+
+## Local Development
+
+Use Node.js 22.12 or newer and a running MongoDB instance. Configure `server/.env`
+using the settings documented in `server/.env.example`. Keep credentials out of Git.
+The API defaults to port 5001; the Vite development proxy forwards `/api` there.
+
+In `server/`:
+
+```sh
+npm ci
+npm run dev
+```
+
+In a second terminal, from `client/`:
+
+```sh
+npm ci
+npm run dev
+```
+
+Open the frontend URL printed by Vite, normally `http://127.0.0.1:5173`.
+Login uses accounts in MongoDB, not browser fixtures. For disposable development
+databases, `npm run seed` in `server/` creates accounts using `SEED_PASSWORD`.
+**Seeding clears existing application collections. Do not run it on real data.**
+Seed staff identities are defined in `server/seed/data/users.js`.
+
+## Student Directory
+
+Requirements 6-9 now use authenticated student list/detail APIs, search, all eight
+filters, 25-row pagination, and role-scoped routes. Administrators and Coordinators
+see both student types; Advisors retain their advising-only directory.
+
+Workflow is calculated only from available current-term schedule records. Swap,
+request, approval, payment, and reopening sources are not implemented here, so
+full requirement-6 workflow coverage remains incomplete. Academic history and
+transcripts show an explicit unavailable state rather than fictional records.
+
+See [directory behavior and API contract](docs/student-directory.md).
+
+## Sprint 1 Admin Updates
+
+The login page now links to a public forgot-password flow. Development OTP emails
+are printed in the backend terminal when SMTP is not configured. Codes expire
+after ten minutes, have five incorrect attempts, and a 60-second resend cooldown.
+A successful reset invalidates prior sessions and returns the user to login.
+
+Account activation/deactivation and catalogue deletion use confirmation dialogs.
+Term forms display all applicable reasons beneath the corresponding fields.
+Offerings use dedicated draft/group forms, tabbed details, explicit publication
+targets, and course-aware readiness checks.
+
+See [scope, checks, and remaining limitations](docs/sprint-one-admin-updates.md).
+
+## Checks
+
+From `server/`, run `npm test`. API tests use a disposable in-memory MongoDB
+instance and do not seed or modify the development database. The first test run
+may download a MongoDB test binary.
+
+From `client/`, run `npm test`, `npm run lint`, and `npm run build`.
+Production hosting must route `/api` to the backend and serve `index.html` for
+frontend deep links; the Vite development proxy is not a production proxy.

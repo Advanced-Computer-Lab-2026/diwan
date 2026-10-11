@@ -1,0 +1,3 @@
+code,name,creditHours,type,studyPlan,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+CSEN 988,This Row Is Fine,4,elective,CS:9,Winter,,2,2,0
+CSEN 989,This Row Is Not,4,core,CS:9,Winter,NOPE 999,2,2,0

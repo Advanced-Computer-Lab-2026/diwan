@@ -3,7 +3,7 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { ROLE_LABELS } from '../services/access.js';
-import { getMyProfile } from '../services/demo-service.js';
+import { getMyProfile } from '../services/auth-service.js';
 
 export default function ProfilePage() {
   const { data: profile, status, error, retry } = useResource(getMyProfile);
@@ -76,11 +76,11 @@ export default function ProfilePage() {
                   </div>
                   <div className="detail-item">
                     <dt className="detail-label">Major</dt>
-                    <dd className="detail-value">{profile.major}</dd>
+                    <dd className="detail-value">{profile.major ?? 'Undeclared'}</dd>
                   </div>
                   <div className="detail-item">
                     <dt className="detail-label">Current semester</dt>
-                    <dd className="detail-value">{profile.currentSemester}</dd>
+                    <dd className="detail-value">{profile.currentSemester ?? 'Not available'}</dd>
                   </div>
                   <div className="detail-item">
                     <dt className="detail-label">Academic standing</dt>
@@ -88,16 +88,12 @@ export default function ProfilePage() {
                   </div>
                   <div className="detail-item">
                     <dt className="detail-label">GPA</dt>
-                    <dd className="detail-value">{profile.gpa.toFixed(2)}</dd>
-                  </div>
-                  <div className="detail-item">
-                    <dt className="detail-label">Academic status</dt>
-                    <dd className="detail-value"><Badge tone={profile.academicStatus === 'Probation' ? 'warning' : 'success'}>{profile.academicStatus}</Badge></dd>
+                    <dd className="detail-value">{profile.gpa?.toFixed(2) ?? 'Not available'}</dd>
                   </div>
                   <div className="detail-item">
                     <dt className="detail-label">Assigned advisor</dt>
                     <dd className="detail-value">
-                      {profile.advisor ? (
+                      {profile.studentType === 'Normal' ? 'Not applicable' : profile.advisor ? (
                         <>
                           <span>{profile.advisor.fullName}</span>
                           <div>
@@ -106,12 +102,12 @@ export default function ProfilePage() {
                             </a>
                           </div>
                         </>
-                      ) : 'Not assigned'}
+                      ) : profile.advisorId === null ? 'Unassigned' : 'Not available'}
                     </dd>
                   </div>
                   <div className="detail-item">
                     <dt className="detail-label">Schedule status</dt>
-                    <dd className="detail-value"><Badge tone="info">{profile.scheduleStatus}</Badge></dd>
+                    <dd className="detail-value">{profile.workflowStatus ?? 'Not available'}</dd>
                   </div>
                 </dl>
               </section>

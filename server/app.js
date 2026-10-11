@@ -1,0 +1,52 @@
+import 'dotenv/config';
+import express from 'express';
+import cors from 'cors';
+import cookieParser from 'cookie-parser';
+import scheduleRoutes from './routes/schedule-routes.js';
+import authRoutes from './routes/auth-routes.js';
+import studentRoutes from './routes/student-routes.js';
+import notificationRoutes from './routes/notification-routes.js';
+import walletRoutes from './routes/wallet-routes.js';
+import schedulingPreferenceRoutes from './routes/scheduling-preference-routes.js';
+import './models/index.js';
+import scheduleTemplateRoutes from './routes/schedule-template-routes.js';
+import advisorRoutes from './routes/advisor-routes.js';
+import userRoutes from './routes/user-routes.js';
+import courseOfferingRoutes from './routes/course-offering-routes.js';
+import courseRoutes from './routes/course-routes.js';
+import termRoutes from './routes/term-routes.js';
+import mandatoryCourseRoutes from './routes/mandatory-course-routes.js';
+import academicHistoryRoutes from './routes/academic-history-routes.js';
+import swapRoutes from './routes/swap-routes.js';
+
+const app = express();
+
+app.use(cors({ origin: process.env.CLIENT_URL || 'http://127.0.0.1:5173', credentials: true }));
+app.use(express.json());
+app.use(cookieParser());
+// Schedule views (reqs 31-33), mounted after the cookie parser that protect needs
+app.use('/api/schedules', scheduleRoutes);
+
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    status: 'OK',
+    message: 'Server is running',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.use('/api/auth', authRoutes);
+app.use('/api/students', studentRoutes);
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/wallet', walletRoutes);
+app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
+app.use('/api/schedule-templates', scheduleTemplateRoutes);
+app.use('/api/advisors', advisorRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/course-offerings', courseOfferingRoutes);
+app.use('/api/courses', courseRoutes);
+app.use('/api/terms', termRoutes);
+app.use('/api/mandatory-courses', mandatoryCourseRoutes);
+app.use('/api/academic-history', academicHistoryRoutes);
+app.use('/api/swaps', swapRoutes);
+export default app;

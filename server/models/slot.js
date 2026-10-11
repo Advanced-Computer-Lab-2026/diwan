@@ -1,23 +1,37 @@
 import mongoose from 'mongoose';
 
+const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
+const TIME = [/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm'];
+
+// One weekly meeting of a group (2 hours = 1 session, per the curriculum sheet)
+const sessionSchema = new mongoose.Schema(
+  {
+    day: { type: String, enum: DAYS, required: true },
+    // 24-hour "HH:mm", e.g. "08:15"
+    startTime: { type: String, required: true, match: TIME },
+    endTime: { type: String, required: true, match: TIME },
+    room: { type: String, required: true, trim: true },
+  },
+  { _id: false }
+);
+
+// A slot is one group of an offering, e.g. "Lecture group 1" or "Tutorial group 7"
 const slotSchema = new mongoose.Schema(
   {
     offeringId: { type: mongoose.Schema.Types.ObjectId, ref: 'CourseOffering', required: true },
     type: { type: String, enum: ['Lecture', 'Tutorial', 'Lab'], required: true },
-    groupNumber: { type: Number, required: true, min: 1 },
-    // GUC week: Saturday to Thursday
-    day: {
-      type: String,
-      enum: ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'],
-      required: true,
+    // Lecture: the lecture group number. Tutorial/Lab: the tutorial group number
+    groupNumber: { type: Number, required: true, min: 1, validate: [Number.isSafeInteger, 'Group number must be an integer'] },
+    // Tutorial/Lab only: the lecture group this tutorial group belongs to.
+    // Empty for courses with no lectures (lab-only courses like CHEMp 102)
+    lectureGroup: { type: Number, min: 1, default: null, validate: [(v) => v == null || Number.isSafeInteger(v), 'Lecture group must be an integer'] },
+    sessions: {
+      type: [sessionSchema],
+      validate: [(v) => Array.isArray(v) && v.length > 0 && v.every(Boolean), 'A group needs valid sessions'],
     },
-    // 24-hour "HH:mm", e.g. "08:15"
-    startTime: { type: String, required: true, match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm'] },
-    endTime: { type: String, required: true, match: [/^([01]\d|2[0-3]):[0-5]\d$/, 'Use HH:mm'] },
-    room: { type: String, required: true, trim: true },
-    maxCapacity: { type: Number, required: true, min: 1 },
+    maxCapacity: { type: Number, required: true, min: 1, validate: [Number.isSafeInteger, 'Capacity must be an integer'] },
     // Only change this with $inc (see the capacity rule) — never set it directly
-    assignedCount: { type: Number, default: 0, min: 0 },
+    assignedCount: { type: Number, default: 0, min: 0, validate: [Number.isSafeInteger, 'Assigned count must be an integer'] },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );
@@ -31,9 +45,23 @@ slotSchema.virtual('remainingCapacity').get(function () {
 });
 
 slotSchema.pre('validate', function () {
-  if (this.endTime <= this.startTime) {
-    this.invalidate('endTime', 'End time must be after start time');
+  if (this.type === 'Lecture' && this.lectureGroup != null) {
+    this.invalidate('lectureGroup', 'A lecture group does not belong to another lecture group');
   }
+
+  (this.sessions ?? []).forEach((session, i) => {
+    if (!session) return;
+    if (session.endTime <= session.startTime) {
+      this.invalidate(`sessions.${i}.endTime`, 'End time must be after start time');
+    }
+    // A group can't meet twice at overlapping times on the same day
+    this.sessions.slice(i + 1).forEach((other) => {
+      if (other && other.day === session.day && other.startTime < session.endTime && session.startTime < other.endTime) {
+        this.invalidate('sessions', `Two sessions overlap on ${session.day}`);
+      }
+    });
+  });
+
   // Req 25: capacity can't be reduced below the students already assigned
   if (this.assignedCount > this.maxCapacity) {
     this.invalidate('maxCapacity', 'Capacity cannot be less than the assigned-student count');
