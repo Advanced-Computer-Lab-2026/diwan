@@ -6,7 +6,7 @@
 - Advisor: all Advising Students, including students assigned to other Advisors.
 - Student: no directory or general student-detail API access.
 - Inactive actors cannot authenticate or use protected routes.
-- `/students` is the shared directory. Administrator/Coordinator selection opens `/students/:studentId`.
+- `/students` is the shared directory. Administrator/Coordinator/Advisor selection opens `/students/:studentId`.
 - Advisors retain academic-history links. Coordinator academic links are limited to Advising Students.
 - Administrator academic-history/transcript access remains denied.
 - Academic pages have no real academic API yet and explicitly show unavailable data.
