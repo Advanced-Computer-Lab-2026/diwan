@@ -4,8 +4,9 @@ import { request } from './api.js';
 // to every service function. It isn't used: the backend works out who you are itself.
 
 // For the term dropdown
-export function getAcademicTerms(user, options) {
-  return request('/academic-terms', options);
+export async function getAcademicTerms(user, options) {
+  const { data } = await request('/terms', options);
+  return data.map((term) => ({ ...term, _id: term.id }));
 }
 
 // The study groups of a major + semester, and whether each already has a template (req 28)
