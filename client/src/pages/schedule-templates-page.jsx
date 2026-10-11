@@ -33,7 +33,7 @@ export default function ScheduleTemplatesPage() {
   const [reloads, setReloads] = useState(0);
 
   // Until the coordinator picks a term, use the newest one (the list comes newest first)
-  const termId = choice.termId || terms?.[0]?._id || '';
+  const termId = choice.termId || terms?.[0]?.id || '';
 
   function change(field, value) {
     // A different term, major or semester has different study groups, so the pick starts over
@@ -71,7 +71,7 @@ export default function ScheduleTemplatesPage() {
                   <label htmlFor="template-term">Term</label>
                   <select id="template-term" value={termId} onChange={(event) => change('termId', event.target.value)}>
                     {terms.map((term) => (
-                      <option key={term._id} value={term._id}>{term.season} {term.academicYear}</option>
+                      <option key={term.id} value={term.id}>{term.name}</option>
                     ))}
                   </select>
                 </div>

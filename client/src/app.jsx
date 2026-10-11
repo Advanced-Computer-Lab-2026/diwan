@@ -18,6 +18,7 @@ import CourseOfferingDetailPage from './pages/course-offering-detail-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
 import ScheduleTemplatesPage from './pages/schedule-templates-page.jsx';
+import SwapGroupsPage from './pages/swap-groups-page.jsx';
 import AdvisorsPage from './pages/advisors-page.jsx';
 import AdvisorAssignmentsPage from './pages/advisor-assignments-page.jsx';
 import MyAdvisorPage from './pages/my-advisor-page.jsx';
@@ -98,6 +99,9 @@ export default function App() {
               <Route path="advisors" element={<AdvisorsPage />} />
               <Route path="advisor-assignments" element={<AdvisorAssignmentsPage />} />
               <Route path="schedule-templates" element={<ScheduleTemplatesPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['normal-student']} />}>
+              <Route path="swaps" element={<SwapGroupsPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
