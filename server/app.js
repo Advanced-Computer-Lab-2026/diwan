@@ -4,6 +4,16 @@ import cors from 'cors';
 import cookieParser from 'cookie-parser';
 import authRoutes from './routes/auth-routes.js';
 import studentRoutes from './routes/student-routes.js';
+import notificationRoutes from './routes/notification-routes.js';
+import walletRoutes from './routes/wallet-routes.js';
+import schedulingPreferenceRoutes from './routes/scheduling-preference-routes.js';
+import './models/index.js';
+import scheduleTemplateRoutes from './routes/schedule-template-routes.js';
+import advisorRoutes from './routes/advisor-routes.js';
+import userRoutes from './routes/user-routes.js';
+import courseOfferingRoutes from './routes/course-offering-routes.js';
+import courseRoutes from './routes/course-routes.js';
+import termRoutes from './routes/term-routes.js';
 
 const app = express();
 
@@ -21,5 +31,13 @@ app.get('/api/health', (req, res) => {
 
 app.use('/api/auth', authRoutes);
 app.use('/api/students', studentRoutes);
-
+app.use('/api/notifications', notificationRoutes);
+app.use('/api/wallet', walletRoutes);
+app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
+app.use('/api/schedule-templates', scheduleTemplateRoutes);
+app.use('/api/advisors', advisorRoutes);
+app.use('/api/users', userRoutes);
+app.use('/api/course-offerings', courseOfferingRoutes);
+app.use('/api/courses', courseRoutes);
+app.use('/api/terms', termRoutes);
 export default app;

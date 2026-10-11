@@ -14,6 +14,10 @@ export function canViewStudentDetails(user) {
   return ['administrator', 'coordinator'].includes(user?.role);
 }
 
+export function canViewWallet(user) {
+  return user?.role === 'advising-student';
+}
+
 export function canViewAcademicHistory(user, studentId) {
   return ['advisor', 'coordinator'].includes(user?.role) || (
     user?.role === 'advising-student' &&
@@ -21,4 +25,8 @@ export function canViewAcademicHistory(user, studentId) {
     studentId.length > 0 &&
     user.studentId === studentId
   );
+}
+
+export function canManageCourseOfferings(user) {
+  return user?.role === 'administrator';
 }

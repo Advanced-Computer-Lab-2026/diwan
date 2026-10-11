@@ -1,0 +1,2 @@
+code,name,creditHours,type,studyPlan,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+CSEN 983,"Signals, Systems and Transforms",6,core,CS:5,Winter,MATH 203,4,2,0
