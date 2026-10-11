@@ -9,7 +9,7 @@
 - `/students` is the shared directory. Administrator/Coordinator/Advisor selection opens `/students/:studentId`.
 - Advisors retain academic-history links. Coordinator academic links are limited to Advising Students.
 - Administrator academic-history/transcript access remains denied.
-- Academic pages have no real academic API yet and explicitly show unavailable data.
+- Academic history and transcripts are loaded from academic records.
 - General details are read-only; account activation and other workflow actions are outside this change.
 
 Browser-only sample identities, fixture authentication/data, and simulated data
@@ -38,9 +38,10 @@ GPA is absent. This directory rule does not change the shared model virtual.
 
 ## Workflow and Time
 
-The source term is the single term with `termStart <= now <= termEnd`. Missing or
-overlapping current terms produce unavailable workflow and blocking information;
-historical/future schedules are not silently substituted.
+The source term is the one the weekly schedule uses: the term running today,
+otherwise the next term to start, otherwise the most recently started term. When
+two terms are running, the one that started later is used. A schedule from another
+term is not substituted.
 
 With a current term, Advising Students without a schedule are Not Started. Their
 blocking step is Advisor assignment or Advisor course selection. Existing Draft,

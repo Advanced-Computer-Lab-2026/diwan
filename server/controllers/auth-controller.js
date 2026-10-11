@@ -8,6 +8,7 @@ import '../models/coordinator.js';
 import '../models/student.js';
 import sendEmail from '../utils/send-email.js';
 import { checkResetSource, getResetLimit, MAX_OTP_ATTEMPTS, OTP_TTL_MS, RESEND_COOLDOWN_MS } from '../utils/auth-reset-limits.js';
+import { workflowStatusFor } from '../utils/student-directory.js';
 
 const GUC_EMAIL = /^[^\s@]+@(student\.)?guc\.edu\.eg$/;
 const ONE_DAY_MS = 24 * 60 * 60 * 1000;
@@ -50,8 +51,10 @@ export const getMe = async (req, res) => {
   const user = req.user;
   const advisorId = user.role === 'student' && user.advisorId ? String(user.advisorId) : null;
   let advisor = null;
+  let workflowStatus = null;
   try {
     if (advisorId) advisor = await Advisor.findById(advisorId).select('_id fullName email').lean();
+    if (user.role === 'student') workflowStatus = await workflowStatusFor(user._id);
   } catch {
     return res.status(500).json({ message: 'Could not load profile' });
   }
@@ -72,6 +75,7 @@ export const getMe = async (req, res) => {
         advisorId,
         advisor: advisor ? { id: String(advisor._id), fullName: advisor.fullName, email: advisor.email } : null,
         academicStanding: user.gpa == null ? 'Not available' : user.gpa >= 3.7 ? 'Probation' : 'Good',
+        workflowStatus,
       } : {}),
     },
   });

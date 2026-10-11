@@ -4,6 +4,7 @@ import Advisor from '../models/advisor.js';
 import StudentSchedule from '../models/student-schedule.js';
 import AcademicTerm from '../models/academic-term.js';
 import { getSprintOneWorkflowStages, sprintOneWorkflowStates } from '../services/student-workflow.js';
+import { pickCurrentTerm } from './schedule-view.js';
 
 export const workflowStates = [
   'Not Assigned', 'Schedule Assigned', 'Swap Request Open', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired',
@@ -63,12 +64,22 @@ export const parseStudentQuery = (query) => {
   return parsed;
 };
 
+// The same term the weekly schedule uses: the one running today, otherwise the next
+// one to start, otherwise the most recently started. A term that has not started yet
+// still has schedules, so it is the source of the workflow status.
 export const currentTerm = async () => {
-  const now = new Date();
-  const terms = await AcademicTerm.find({ termStart: { $lte: now }, termEnd: { $gte: now } })
-    .select('_id season academicYear').limit(2).lean();
-  return terms.length === 1 ? terms[0] : null;
+  const terms = await AcademicTerm.find().select('_id season academicYear termStart termEnd').lean();
+  return pickCurrentTerm(terms);
 };
+
+// Sprint 1 stores no pending requests. Sprint 2 fills this with the students who have one,
+// and "No pending request" then excludes them.
+export const studentsWithPendingRequests = async () => [];
+
+export async function workflowStatusFor(studentId) {
+  const [student] = await Student.aggregate(directoryPipeline({ _id: studentId }, await currentTerm()));
+  return student?.workflowStatus ?? null;
+}
 
 export const termDto = (term) => term ? {
   id: String(term._id), season: term.season, academicYear: term.academicYear,

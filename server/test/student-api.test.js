@@ -178,7 +178,7 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
       id: students[1].id, _id: students[1].id, fullName: students[1].fullName,
       email: students[1].email, role: 'student', isActive: true,
       studentId: students[1].studentId, studentType: 'Advising', major: 'DMET',
-      currentSemester: 2, gpa: 3.7, academicStanding: 'Probation', advisorId: advisor.id,
+      currentSemester: 2, gpa: 3.7, academicStanding: 'Probation', workflowStatus: null, advisorId: advisor.id,
       advisor: { id: advisor.id, fullName: advisor.fullName, email: advisor.email },
     } });
     const unassigned = await request('/api/auth/me', students[2]);
@@ -275,6 +275,7 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     assert.deepEqual((await list('', advisor)).body.filterOptions.advisor.slice(0, 2).map((o) => o.value), ['', 'me']);
     assert.equal((await list('', coordinator)).body.filterOptions.advisor.some((o) => o.value === 'me'), false);
     assert.equal((await list('?advisingReason=failedCourses&advisingReason=transfer')).status, 400);
+    assert.equal((await list('?pendingRequestType=none')).body.total, (await list()).body.total);
   });
 
   await t.test('Req 50-53: advising member access, my students and advising reason options', async () => {
@@ -313,17 +314,18 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     assert.equal((await request(`/api/students/${students[0].studentId}?role=admin`)).status, 400);
   });
 
-  await t.test('no current term ignores historical/future schedules and timestamps', async () => {
+  await t.test('the next term to start supplies workflow before teaching begins', async () => {
     const historicalTerm = await AcademicTerm.create(termData('2024/2025', -365 * 86400000));
     const futureTerm = await AcademicTerm.create(termData('2027/2028', 365 * 86400000));
     await StudentSchedule.create([
-      { studentId: students[0]._id, termId: historicalTerm._id, status: 'Processed' },
+      { studentId: students[0]._id, termId: historicalTerm._id, status: 'Draft' },
       { studentId: students[0]._id, termId: futureTerm._id, status: 'Processed' },
     ]);
     await StudentSchedule.collection.updateMany({}, { $set: { updatedAt: new Date('2099-01-01') } });
-    const dto = (await detail(students[0])).body.student;
-    assert.equal(dto.workflowStatus, null);
-    assert.equal(dto.lastUpdated, students[0].updatedAt.toISOString());
+    const response = (await detail(students[0])).body;
+    assert.equal(response.term.academicYear, '2027/2028');
+    assert.equal(response.student.workflowStatus, 'Processed');
+    assert.equal(response.student.lastUpdated, '2099-01-01T00:00:00.000Z');
   });
 
   await t.test('unique current term derives only supported real workflow and blockers', async () => {
@@ -407,15 +409,14 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     assert.deepEqual((await list('?q=64-10000')).body.students[0], (await detail(students[0])).body.student);
   });
 
-  await t.test('overlapping current terms yield null workflow and no schedule timestamp fallback', async () => {
-    await AcademicTerm.create(termData('2028/2029'));
+  await t.test('two terms running today use the one that started later', async () => {
+    const later = await AcademicTerm.create(termData('2028/2029'));
     const response = (await detail(students[0])).body;
-    assert.equal(response.term, null);
-    assert.equal(response.student.workflowStatus, null);
-    assert.equal(response.student.blockingStep, null);
+    assert.equal(response.term.id, later.id);
+    assert.equal(response.student.workflowStatus, 'Not Started');
+    assert.equal(response.student.blockingStep, 'Advisor course selection');
     assert.equal(response.student.lastUpdated, '2031-01-01T00:00:00.000Z');
-    assert.equal((await list('?workflowStatus=not-available')).body.total, 32);
-    assert.equal((await list('?blockingStep=not-available')).body.total, 32);
+    assert.equal((await list('?workflowStatus=not-available')).body.total, 0);
   });
 });
 
