@@ -6,7 +6,7 @@ import Instructor from '../models/instructor.js';
 import ScheduleTemplate from '../models/schedule-template.js';
 import Slot from '../models/slot.js';
 import StudentSchedule from '../models/student-schedule.js';
-import { findRoomClashes } from '../utils/slot-clash.js';
+import { findMissingLectureGroups, findRoomClashes } from '../utils/slot-clash.js';
 
 const { isValidObjectId } = mongoose;
 
@@ -14,7 +14,9 @@ const { isValidObjectId } = mongoose;
 // createdBy comes from the logged-in admin, and assignedCount starts at 0.
 const OFFERING_FIELDS = ['courseId', 'termId', 'instructorIds', 'eligibleGroups'];
 const UPDATABLE_OFFERING_FIELDS = ['instructorIds', 'eligibleGroups'];
-const SLOT_FIELDS = ['type', 'groupNumber', 'day', 'startTime', 'endTime', 'room', 'maxCapacity'];
+// A slot is one group; it meets once per session (2 hours = 1 session). Tutorials and labs say
+// which lecture group they belong to, so study group N's schedule can be built (reqs 28-30).
+const SLOT_FIELDS = ['type', 'groupNumber', 'lectureGroup', 'sessions', 'maxCapacity'];
 
 const pick = (source, fields) =>
   Object.fromEntries(fields.filter((field) => source[field] !== undefined).map((field) => [field, source[field]]));
@@ -104,8 +106,8 @@ export const getOfferingOptions = async (req, res) => {
   }
 };
 
-// POST /api/course-offerings (Req 22)
-// Body: { courseId, termId, instructorIds, eligibleGroups, slots: [{ type, groupNumber, ... }] }
+// Body: { courseId, termId, instructorIds, eligibleGroups,
+//   slots: [{ type, groupNumber, lectureGroup, maxCapacity, sessions: [{ day, startTime, endTime, room }] }] }
 export const createCourseOffering = async (req, res) => {
   try {
     const body = req.body ?? {};
@@ -141,6 +143,11 @@ export const createCourseOffering = async (req, res) => {
     const groupKeys = slots.map((slot) => `${slot.type}-${slot.groupNumber}`);
     if (new Set(groupKeys).size !== groupKeys.length) {
       return res.status(400).json({ message: 'Each slot type can only use a group number once per offering' });
+    }
+
+    const missingLectures = findMissingLectureGroups(slots);
+    if (missingLectures.length > 0) {
+      return res.status(400).json({ message: 'Invalid course offering data', errors: missingLectures });
     }
 
     const clashes = await findRoomClashes(offering.termId, slots);
@@ -251,6 +258,11 @@ export const addSlot = async (req, res) => {
     const slot = new Slot({ ...pick(req.body ?? {}, SLOT_FIELDS), offeringId: offering._id });
     if (!(await validateOrRespond(res, slot))) return;
 
+    const missingLectures = findMissingLectureGroups([slot], await Slot.find({ offeringId: offering._id }).lean());
+    if (missingLectures.length > 0) {
+      return res.status(400).json({ message: 'Invalid course offering data', errors: missingLectures });
+    }
+
     const clashes = await findRoomClashes(offering.termId, [slot]);
     if (clashes.length > 0) {
       return res.status(409).json({ message: 'Room clash detected', errors: clashes });
@@ -292,8 +304,20 @@ export const updateSlot = async (req, res) => {
       });
     }
 
+    const oldGroupNumber = slot.groupNumber;
     slot.set(updates);
     if (!(await validateOrRespond(res, slot))) return;
+
+    const others = await Slot.find({ offeringId: id, _id: { $ne: slot._id } }).lean();
+    const missingLectures = findMissingLectureGroups([slot], others);
+    // Renumbering a lecture group would leave its tutorials and labs pointing at nothing
+    if (slot.type === 'Lecture' && slot.groupNumber !== oldGroupNumber
+      && others.some((other) => other.type !== 'Lecture' && other.lectureGroup === oldGroupNumber)) {
+      missingLectures.push(`Tutorials or labs still belong to Lecture group ${oldGroupNumber}, so it can't be renumbered`);
+    }
+    if (missingLectures.length > 0) {
+      return res.status(400).json({ message: 'Invalid course offering data', errors: missingLectures });
+    }
 
     const clashes = await findRoomClashes(offering.termId, [slot], [slot._id]);
     if (clashes.length > 0) {
@@ -358,8 +382,17 @@ export const deleteSlot = async (req, res) => {
     const { id, slotId } = req.params;
     if (!validIds(res, id, slotId)) return;
 
-    if (!(await Slot.exists({ _id: slotId, offeringId: id }))) {
+    const slot = await Slot.findOne({ _id: slotId, offeringId: id });
+    if (!slot) {
       return res.status(404).json({ message: 'Slot not found' });
+    }
+
+    // A lecture group can't be deleted while tutorials or labs still belong to it
+    if (slot.type === 'Lecture' && (await Slot.exists({ offeringId: id, type: { $ne: 'Lecture' }, lectureGroup: slot.groupNumber }))) {
+      return res.status(409).json({
+        message: 'This lecture group still has tutorials or labs, so it cannot be deleted yet',
+        errors: [`Move or delete the tutorials and labs of Lecture group ${slot.groupNumber} first`],
+      });
     }
 
     const reasons = await slotsInUse([slotId]);
