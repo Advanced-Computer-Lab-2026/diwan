@@ -11,7 +11,7 @@ export function canViewStudentDirectory(user) {
 }
 
 export function canViewStudentDetails(user) {
-  return ['administrator', 'coordinator'].includes(user?.role);
+  return ['administrator', 'advisor', 'coordinator'].includes(user?.role);
 }
 
 export function canViewWallet(user) {
