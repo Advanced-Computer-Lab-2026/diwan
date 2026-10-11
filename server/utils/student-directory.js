@@ -3,6 +3,7 @@ import Student from '../models/student.js';
 import Advisor from '../models/advisor.js';
 import StudentSchedule from '../models/student-schedule.js';
 import AcademicTerm from '../models/academic-term.js';
+import { getSprintOneWorkflowStages, sprintOneWorkflowStates } from '../services/student-workflow.js';
 
 export const workflowStates = [
   'Not Assigned', 'Schedule Assigned', 'Swap Request Open', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired',
@@ -109,50 +110,8 @@ export const directoryPipeline = (scope, term) => [
       { $eq: [{ $ifNull: ['$gpa', null] }, null] }, 'Not available',
       { $cond: [{ $gte: ['$gpa', 3.7] }, 'Probation', 'Good'] },
     ] },
-    workflowStatus: term ? { $switch: {
-      branches: [
-        { case: { $and: [
-          { $eq: ['$studentType', 'Normal'] },
-          { $eq: [{ $ifNull: ['$schedule', null] }, null] },
-        ] }, then: 'Not Assigned' },
-        { case: { $and: [
-          { $eq: ['$studentType', 'Advising'] },
-          { $eq: [{ $ifNull: ['$schedule', null] }, null] },
-        ] }, then: 'Not Started' },
-        { case: { $eq: ['$studentType', 'Advising'] }, then: { $switch: {
-          branches: ['Draft', 'Ready for Student Review', 'Processed'].map((status) => ({
-              case: { $eq: ['$schedule.status', status] }, then: status,
-            })),
-          default: null,
-        } } },
-        { case: { $and: [
-          { $eq: ['$studentType', 'Normal'] },
-          { $or: [
-            { $eq: ['$schedule.status', 'Processed'] },
-            { $and: [
-              { $eq: ['$schedule.status', 'Ready for Student Review'] },
-              { $ne: [{ $ifNull: ['$schedule.templateId', null] }, null] },
-              { $gt: [{ $size: { $ifNull: ['$schedule.slotIds', []] } }, 0] },
-            ] },
-          ] },
-        ] }, then: 'Schedule Assigned' },
-      ], default: null,
-    } } : null,
-    lastUpdated: { $max: ['$updatedAt', '$createdAt', ...(term ? ['$schedule.updatedAt'] : [])] },
   } },
-  { $set: {
-    blockingStep: { $switch: {
-      branches: [
-        { case: { $eq: ['$workflowStatus', 'Not Assigned'] }, then: 'Coordinator must assign a group' },
-        { case: { $eq: ['$workflowStatus', 'Not Started'] }, then: { $cond: [
-          { $eq: [{ $ifNull: ['$advisorId', null] }, null] }, 'Advisor assignment', 'Advisor course selection',
-        ] } },
-        { case: { $eq: ['$workflowStatus', 'Draft'] }, then: 'Advisor course selection' },
-        { case: { $eq: ['$workflowStatus', 'Ready for Student Review'] }, then: 'Student review' },
-        { case: { $in: ['$workflowStatus', ['Processed', 'Schedule Assigned']] }, then: 'None' },
-      ], default: null,
-    } },
-  } },
+  ...getSprintOneWorkflowStages(Boolean(term)),
 ];
 
 export const studentMatch = (query) => {
@@ -252,9 +211,7 @@ export const filterOptions = async (scope, term, user = null) => {
       }));
     } else {
       const values = key === 'workflowStatus' ? [
-        ...((metadata.studentType ?? []).includes('Advising') ?
-          ['Not Started', 'Draft', 'Ready for Student Review', 'Processed'] : []),
-        ...((metadata.studentType ?? []).includes('Normal') ? ['Not Assigned', 'Schedule Assigned'] : []),
+        ...(metadata.studentType ?? []).flatMap((type) => sprintOneWorkflowStates[type] ?? []),
         null,
       ] : metadata[key] ?? [];
       options = values.map((value) => ({

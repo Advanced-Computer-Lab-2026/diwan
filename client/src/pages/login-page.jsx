@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import { ArrowRight, BookOpen, Eye, EyeOff, LoaderCircle } from 'lucide-react';
-import { Navigate } from 'react-router-dom';
+import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Brand } from '../components/brand.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 
 export default function LoginPage() {
   const { user, login, logout, sessionMessage } = useAuth();
+  const location = useLocation();
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
@@ -19,7 +20,7 @@ export default function LoginPage() {
     setError('');
     setPending(true);
     try { await login(email, password); }
-    catch (failure) { setError(failure.message); }
+    catch (failure) { if (failure.name !== 'AbortError') setError(failure.message); }
     finally { setPending(false); }
   }
 
@@ -40,6 +41,7 @@ export default function LoginPage() {
           <p className="eyebrow">Welcome to your workspace</p>
           <h2 id="login-heading">Sign in to Diwan</h2>
           <p className="page-description">Use your GUC email and password to continue.</p>
+          {location.state?.passwordReset && <p className="notice" role="status">Your password was reset. Sign in with your new password.</p>}
           {sessionMessage && <p className="notice notice-warning" role="alert">{sessionMessage}{sessionMessage.includes('confirm logout') && <button type="button" className="button button-quiet" onClick={logout}>Retry signing out</button>}</p>}
           <form onSubmit={handleSubmit} className="login-form">
             <div><label htmlFor="login-email">GUC email</label><input id="login-email" type="email" autoComplete="username" placeholder="your.name@student.guc.edu.eg" required value={email} disabled={pending} onChange={(event) => setEmail(event.target.value)} /></div>
@@ -47,6 +49,7 @@ export default function LoginPage() {
             {error && <p className="form-error" role="alert">{error}</p>}
             <button className="button button-primary login-submit" type="submit" disabled={pending}>{pending ? <><LoaderCircle size={18} className="spinner" />Signing in...</> : <>Sign in<ArrowRight size={18} aria-hidden="true" /></>}</button>
           </form>
+          <Link className="inline-link" to="/forgot-password">Forgot password?</Link>
           <p className="muted login-no-signup">Accounts are pre-provisioned. There is no sign-up.</p>
         </div>
       </section>

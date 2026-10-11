@@ -5,6 +5,7 @@ import { ResourceState } from './components/resource-state.jsx';
 import AppShell from './components/app-shell.jsx';
 import WeeklySchedulePage from './pages/weekly-schedule-page.jsx';
 import LoginPage from './pages/login-page.jsx';
+import ForgotPasswordPage from './pages/forgot-password-page.jsx';
 import OverviewPage from './pages/overview-page.jsx';
 import ProfilePage from './pages/profile-page.jsx';
 import NotificationsPage from './pages/notifications-page.jsx';
@@ -15,6 +16,8 @@ import TranscriptPage from './pages/transcript-page.jsx';
 import WalletPage from './pages/wallet-page.jsx';
 import CourseOfferingsPage from './pages/course-offerings-page.jsx';
 import CourseOfferingDetailPage from './pages/course-offering-detail-page.jsx';
+import CourseOfferingFormPage from './pages/course-offering-form-page.jsx';
+import CourseOfferingSlotFormPage from './pages/course-offering-slot-form-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
 import ScheduleTemplatesPage from './pages/schedule-templates-page.jsx';
@@ -34,7 +37,8 @@ import TermsPage from './pages/terms-page.jsx';
 import TermFormPage from './pages/term-form-page.jsx';
 
 function SessionGuard() {
-  const { user } = useAuth();
+  const { user, status, error, retry } = useAuth();
+  if (status !== 'success') return <main className="main-content"><ResourceState status={status} error={error} onRetry={retry} /></main>;
   return user ? <Outlet /> : <Navigate to="/login" replace />;
 }
 
@@ -85,11 +89,10 @@ function AdminGuard() {
 }
 
 export default function App() {
-  const { status, error, retry } = useAuth();
-  if (status !== 'success') return <main className="main-content"><ResourceState status={status} error={error} onRetry={retry} /></main>;
   return (
       <Routes>
         <Route path="/login" element={<LoginPage />} />
+        <Route path="/forgot-password" element={<ForgotPasswordPage />} />
         <Route element={<SessionGuard />}>
           <Route element={<AppShell />}>
             <Route index element={<OverviewPage />} />
@@ -115,7 +118,11 @@ export default function App() {
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />
               <Route path="course-offerings" element={<CourseOfferingsPage />} />
+              <Route path="course-offerings/new" element={<CourseOfferingFormPage />} />
               <Route path="course-offerings/:offeringId" element={<CourseOfferingDetailPage />} />
+              <Route path="course-offerings/:offeringId/edit" element={<CourseOfferingFormPage />} />
+              <Route path="course-offerings/:offeringId/groups/new" element={<CourseOfferingSlotFormPage />} />
+              <Route path="course-offerings/:offeringId/groups/:slotId/edit" element={<CourseOfferingSlotFormPage />} />
             </Route>
             <Route path="wallet" element={<WalletGuard />} />
             <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />

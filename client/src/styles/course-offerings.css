@@ -1,49 +1,98 @@
-/* Course offerings (Req 22, 23, 25, 26, 27). Builds on the shared panel, button and form styles in app.css. */
-.offering-form { display: grid; gap: 22px; }
-.offering-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 16px; }
+/* Sprint 1 offerings, using the shared navy, teal and cream tokens. */
+.offering-workspace { min-width: 0; }
+.offering-form { display: grid; gap: 26px; max-width: 1060px; }
+.offering-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(210px, 1fr)); gap: 16px; }
 .offering-fieldset { border: 0; padding: 0; margin: 0; min-width: 0; }
-.offering-fieldset legend { padding: 0; margin-bottom: 8px; font-size: 12px; font-weight: 500; }
-.offering-checks { display: flex; flex-wrap: wrap; gap: 10px 22px; }
+.offering-fieldset > legend { padding: 0; margin-bottom: 12px; color: var(--navy); font-size: 16px; font-weight: 600; }
+.offering-fieldset > .muted { margin-bottom: 14px; }
+.offering-field { min-width: 0; }
+.offering-field label { display: block; }
+.offering-field [aria-invalid="true"] { border-color: var(--danger); }
+.offering-field-error { margin: 6px 0 0; color: var(--danger); font-size: 12px; }
+.offering-checks { display: flex; flex-wrap: wrap; gap: 12px 24px; }
 .offering-check { display: inline-flex; align-items: center; gap: 8px; margin: 0; font-weight: 400; cursor: pointer; }
-.offering-check input, .offering-select input { width: 16px; min-height: 16px; margin: 0; accent-color: var(--teal); cursor: pointer; }
-.offering-rows { display: grid; gap: 10px; }
-.offering-row { display: grid; gap: 10px; align-items: end; }
-.offering-group-row { grid-template-columns: minmax(0, 160px) minmax(0, 180px) auto; }
-.offering-slot-row { grid-template-columns: 1.1fr .7fr .9fr .8fr auto; }
-.offering-sessions { margin-top: 10px; }
-.offering-session-row { grid-template-columns: 1.1fr .9fr .9fr 1fr auto; }
-.offering-session-list { display: grid; gap: 3px; }
-.offering-slot + .offering-slot { padding-top: 10px; border-top: 1px dashed var(--border); }
+.offering-check input, input.offering-checkbox { width: 17px; min-height: 17px; margin: 0; padding: 0; accent-color: var(--teal); cursor: pointer; }
+.offering-rows { display: grid; gap: 14px; }
+.offering-row { display: grid; gap: 12px; align-items: end; }
+.offering-group-row { grid-template-columns: minmax(0, 180px) minmax(0, 200px) auto; justify-content: start; }
+.offering-session-row { grid-template-columns: 1fr 1fr 1fr 1.2fr auto; }
+.offering-session { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 16px; min-width: 0; }
+.offering-session legend { padding: 0 6px; color: var(--teal); font-weight: 600; font-size: 13px; }
+.offering-session-list { display: grid; gap: 10px; }
 .offering-remove { width: 41px; height: 41px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); display: grid; place-items: center; }
 .offering-remove:hover:not(:disabled) { color: var(--danger); border-color: #ebc9c9; }
-.offering-add { justify-self: start; margin-top: 8px; padding-left: 8px; padding-right: 10px; min-height: 34px; }
+.offering-add { justify-self: start; margin-top: 12px; padding-left: 8px; padding-right: 10px; min-height: 36px; }
 .offering-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
-.offering-actions-end { justify-content: flex-end; }
-.button-small { min-height: 32px; padding: 5px 11px; font-size: 12px; }
+.offering-actions-end { justify-content: flex-end; padding-top: 18px; border-top: 1px solid var(--border); }
+.button-small { min-height: 34px; padding: 6px 11px; font-size: 12px; }
 .button-danger { border-color: #ebc9c9; background: var(--surface); color: var(--danger); }
 .button-danger:hover:not(:disabled) { background: #fceeee; }
 .button-danger-solid { background: var(--danger); color: white; }
 .offering-error-list { margin: 6px 0 0; padding-left: 18px; }
-.offering-error-list li + li { margin-top: 2px; }
-.offering-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-top: 4px; }
-.offering-confirm { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; }
-.offering-slot-editor { margin-top: 18px; padding-top: 18px; border-top: 1px solid var(--border); display: grid; gap: 14px; }
-.offering-cell-list { display: grid; gap: 2px; font-size: 12px; }
-.offering-details { margin-bottom: 24px; }
-.offering-edit { display: grid; gap: 20px; padding-top: 22px; border-top: 1px solid var(--border); }
-.panel .offering-form .muted { font-size: 12px; }
-.offering-panel-header { gap: 16px; align-items: flex-start; }
-.offering-panel-header .button { white-space: nowrap; flex-shrink: 0; }
+.offering-error-list li + li { margin-top: 4px; }
+.offering-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; }
+.offering-workspace .offering-panel-header { gap: 16px; align-items: flex-start; }
+.offering-panel-header .button { flex-shrink: 0; }
+.offering-cell-list { display: grid; gap: 4px; font-size: 12px; }
+.offering-course-link { display: grid; gap: 4px; min-width: 170px; max-width: 240px; }
+.offering-course-link > :last-child { color: var(--text); font-weight: 400; line-height: 1.5; }
+.offering-list td .offering-course-link { white-space: normal; }
 .offering-feedback { margin-bottom: 18px; }
-.offering-nowrap, td .offering-actions { white-space: nowrap; flex-wrap: nowrap; }
-
+.offering-selection-note { font-size: 12px; }
+.offering-row-actions { display: grid; gap: 8px; max-width: 230px; }
+.offering-row-actions .button { justify-self: start; }
+.offering-row-blockers { color: var(--warning); font-size: 11px; padding-left: 15px; margin: 0; }
+.offering-row-blockers li + li { margin-top: 5px; }
+.offering-readiness-label { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }
+.offering-course-filters { margin: 20px 0 14px; }
+.offering-course-preview { background: var(--page); border-left: 3px solid var(--teal); padding: 18px 22px; }
+.offering-course-preview h3 { font-size: 16px; margin: 0 0 16px; }
+.offering-course-preview p { margin: 12px 0 0; font-size: 13px; }
+.offering-hour-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: 0; }
+.offering-hour-grid dd { font-family: var(--font-display); font-size: 24px; margin: 6px 0 0; }
+.offering-publication { display: grid; gap: 18px; }
+.offering-status-line { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; }
+.offering-readiness { padding: 16px 18px; background: var(--teal-light); border-left: 3px solid var(--teal); }
+.offering-readiness-blocked { background: var(--warning-light); border-left-color: var(--gold); }
+.offering-readiness h3 { font-size: 14px; margin: 0 0 6px; }
+.offering-readiness p, .offering-readiness li { font-size: 12px; }
+.offering-readiness ul { margin: 8px 0 0; padding-left: 18px; }
+.offering-readiness li + li { margin-top: 4px; }
+.offering-tabs { display: flex; flex-wrap: wrap; gap: 4px; border-bottom: 1px solid var(--border); }
+.offering-tabs a { display: inline-flex; align-items: center; gap: 9px; padding: 13px 18px; border-bottom: 3px solid transparent; color: var(--muted); font-size: 14px; text-decoration: none; }
+.offering-tabs a:hover { color: var(--teal); background: var(--teal-light); }
+.offering-tabs a[aria-current="page"] { border-bottom-color: var(--teal); color: var(--teal); font-weight: 600; }
+.offering-tab-count { background: var(--page); border-radius: 4px; padding: 1px 6px; font-size: 11px; }
+.offering-details { margin: 0 0 24px; }
+.offering-details dd { margin: 7px 0 0; }
+.offering-capacity { display: grid; gap: 5px; margin: 0; min-width: 100px; }
+.offering-capacity > div { display: flex; justify-content: space-between; gap: 16px; }
+.offering-capacity dt { color: var(--muted); font-size: 12px; }
+.offering-capacity dd { margin: 0; font-variant-numeric: tabular-nums; }
+.offering-workspace a:focus-visible, .offering-workspace button:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
 @media (max-width: 1150px) {
-  .offering-slot-row, .offering-session-row { grid-template-columns: repeat(4, minmax(0, 1fr)); }
-  .offering-slot-row .offering-remove, .offering-session-row .offering-remove { justify-self: start; }
+  .offering-session-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .offering-session-row .offering-remove { justify-self: start; }
 }
 @media (max-width: 600px) {
-  .offering-slot-row, .offering-session-row, .offering-group-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .offering-metrics.metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 18px; }
-  .offering-metrics .metric:nth-child(2) { border-right: 0; }
-  .offering-metrics .metric:nth-child(3) { padding-left: 0; }
+  .offering-form-grid { grid-template-columns: minmax(0, 1fr); }
+  .offering-group-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  .offering-group-row .offering-remove { justify-self: start; }
+  .offering-session { padding: 12px; }
+  .offering-session-row { grid-template-columns: minmax(0, 1fr); }
+  .offering-panel-header { flex-direction: column; }
+  .offering-tabs a { padding: 12px 9px; font-size: 12px; gap: 5px; }
+  .offering-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
+  .offering-course-preview { padding: 16px; }
+  .offering-hour-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .offering-actions-end { justify-content: flex-start; }
+  .offering-toolbar .offering-actions { width: 100%; }
+  .offering-toolbar .offering-actions .button { flex: 1; }
+  .offering-groups .table-scroll { overflow: visible; }
+  .offering-groups table, .offering-groups tbody, .offering-groups tr, .offering-groups td { display: block; width: 100%; }
+  .offering-groups thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .offering-groups tr { padding: 14px 0; border-bottom: 1px solid var(--border); }
+  .offering-groups tr:last-child { border-bottom: 0; }
+  .offering-groups td { padding: 8px 0; border: 0; }
+  .offering-groups .offering-capacity { max-width: 240px; }
 }

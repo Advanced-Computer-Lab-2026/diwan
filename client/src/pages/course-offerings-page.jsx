@@ -1,348 +1,158 @@
-import { useId, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { Plus } from 'lucide-react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
-import {
-  EligibleGroupsEditor, InstructorPicker, RequestError, SlotFields,
-  emptyGroup, emptySlot, formatGroups, formatTerm, toSlotBody,
-} from '../components/course-offering-forms.jsx';
+import { ConfirmationDialog } from '../components/confirmation-dialog.jsx';
+import { RequestError, formatGroups, formatTerm, idOf, courseFor, offeringDetailPath, publicationReadiness } from '../components/course-offering-forms.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import {
-  MAJORS, SLOT_TYPES, createCourseOffering, getCourseOfferings, getOfferingSetup, setPublication,
-} from '../services/course-offering-service.js';
+import { MAJORS, SLOT_TYPES, getCourseOfferings, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
 import '../styles/course-offerings.css';
 
 export default function CourseOfferingsPage() {
+  const { user } = useAuth();
+  return user?.role === 'administrator' ? <OfferingsWorkspace /> : <ResourceState status="error" error={{ status: 403, message: 'Only administrators can manage course offerings.' }} />;
+}
+
+function OfferingsWorkspace() {
   const { data: setup, status, error, retry } = useResource(getOfferingSetup);
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const termSelectId = useId();
   const terms = setup?.terms ?? [];
-  const requestedTerm = searchParams.get('term');
-  const term = terms.find((record) => record._id === requestedTerm) ?? terms[0];
-
+  const term = terms.find((record) => idOf(record) === params.get('term')) ?? terms[0];
+  function changeTerm(termId) {
+    const next = new URLSearchParams(params);
+    next.set('term', termId);
+    setParams(next);
+  }
   return (
-    <section className="page-stack" aria-label="Course offerings">
-      <PageHeading
-        eyebrow="Administration"
-        title="Course offerings"
-        description="Choose which courses run each term, who teaches them, which groups can take them, and their lecture, tutorial and lab slots."
-        backTo="/"
-        backLabel="Back to overview"
-      />
-      <ResourceState
-        status={status}
-        error={error}
-        onRetry={retry}
-        empty={status === 'success' && terms.length === 0}
-        emptyTitle="No academic terms yet"
-        emptyDescription="Course offerings belong to a term. Add an academic term first."
-      >
-        {term && (
-          <>
-            <div className="panel year-picker">
-              <label className="detail-label" htmlFor={termSelectId}>Academic term</label>
-              <select
-                id={termSelectId}
-                value={term._id}
-                onChange={(event) => setSearchParams({ term: event.target.value })}
-              >
-                {terms.map((record) => <option key={record._id} value={record._id}>{formatTerm(record)}</option>)}
-              </select>
-              <p className="muted">Students only see offerings after they are published for the term.</p>
-            </div>
-            <TermOfferings key={term._id} term={term} setup={setup} />
-          </>
-        )}
+    <section className="page-stack offering-workspace" aria-label="Course offerings">
+      <PageHeading eyebrow="Administration" title="Course offerings" description="Build a term's teaching groups, then publish the exact offerings students should see." backTo="/" backLabel="Back to overview" />
+      <ResourceState status={status} error={error} onRetry={retry} empty={status === 'success' && !terms.length} emptyTitle="No academic terms yet" emptyDescription="Add an academic term before creating course offerings.">
+        {term && <>
+          <div className="panel year-picker">
+            <label className="detail-label" htmlFor={termSelectId}>Academic term</label>
+            <select id={termSelectId} value={idOf(term)} onChange={(event) => changeTerm(event.target.value)}>{terms.map((record) => <option key={idOf(record)} value={idOf(record)}>{formatTerm(record)}</option>)}</select>
+            <p className="muted">Drafts are private until published. Changing the term clears row selection.</p>
+          </div>
+          <TermOfferings key={idOf(term)} term={term} setup={setup} />
+        </>}
       </ResourceState>
     </section>
   );
 }
 
 function TermOfferings({ term, setup }) {
-  const { user } = useAuth();
-  const { data, status, error, retry } = useResource(getCourseOfferings, [term._id]);
-  const [search, setSearch] = useState('');
-  const [filters, setFilters] = useState({ status: '', major: '' });
-  const [selected, setSelected] = useState([]);
-  const [creating, setCreating] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [feedback, setFeedback] = useState(null);
-  const headingId = useId();
-  const offerings = data ?? [];
-  const query = search.trim().toLowerCase();
-  const hasFilters = Boolean(search || filters.status || filters.major);
-
-  const visibleOfferings = offerings.filter((offering) => (
-    (!query || [offering.courseId.code, offering.courseId.name, ...offering.instructorIds.map((instructor) => instructor.fullName)]
-      .some((value) => value.toLowerCase().includes(query)))
-    && (!filters.status || (filters.status === 'published') === offering.isPublished)
-    && (!filters.major || offering.eligibleGroups.some((group) => group.major === filters.major))
-  ));
-  const visibleIds = visibleOfferings.map((offering) => offering._id);
-  const selectedIds = selected.filter((id) => visibleIds.includes(id));
-  const allSelected = visibleIds.length > 0 && selectedIds.length === visibleIds.length;
-
-  const filterOptions = [
-    {
-      key: 'status', label: 'Status', value: filters.status,
-      options: [{ value: '', label: 'All statuses' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Draft' }],
-    },
-    {
-      key: 'major', label: 'Eligible major', value: filters.major,
-      options: [{ value: '', label: 'All majors' }, ...MAJORS.map((major) => ({ value: major, label: major }))],
-    },
-  ];
-
-  const toggle = (id) => setSelected((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
-
-  const columns = [
-    {
-      key: 'select',
-      label: (
-        <span className="offering-select">
-          <input
-            type="checkbox"
-            aria-label="Select all shown offerings"
-            checked={allSelected}
-            disabled={visibleIds.length === 0}
-            onChange={() => setSelected(allSelected ? [] : visibleIds)}
-          />
-        </span>
-      ),
-      render: (offering) => (
-        <span className="offering-select">
-          <input
-            type="checkbox"
-            aria-label={`Select ${offering.courseId.code}`}
-            checked={selectedIds.includes(offering._id)}
-            onChange={() => toggle(offering._id)}
-          />
-        </span>
-      ),
-    },
-    {
-      key: 'course', label: 'Course',
-      render: (offering) => (
-        <div>
-          <Link className="inline-link course-code" to={`/course-offerings/${encodeURIComponent(offering._id)}`}>{offering.courseId.code}</Link>
-          <div className="muted">{offering.courseId.name}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'instructors', label: 'Instructors',
-      render: (offering) => (
-        <div className="offering-cell-list">{offering.instructorIds.map((instructor) => <span key={instructor._id}>{instructor.fullName}</span>)}</div>
-      ),
-    },
-    { key: 'groups', label: 'Eligible groups', render: (offering) => formatGroups(offering.eligibleGroups) },
-    { key: 'slots', label: 'Slots', render: (offering) => summarizeSlots(offering.slots) },
-    {
-      key: 'seats', label: 'Seats assigned',
-      render: (offering) => {
-        const capacity = offering.slots.reduce((total, slot) => total + slot.maxCapacity, 0);
-        const assigned = offering.slots.reduce((total, slot) => total + slot.assignedCount, 0);
-        return capacity ? `${assigned} / ${capacity}` : 'None';
-      },
-    },
-    {
-      key: 'status', label: 'Status',
-      render: (offering) => <Badge tone={offering.isPublished ? 'success' : 'neutral'}>{offering.isPublished ? 'Published' : 'Draft'}</Badge>,
-    },
-  ];
-
-  async function changePublication(publish) {
-    setBusy(true);
-    setFeedback(null);
-    try {
-      const result = await setPublication(user, {
-        termId: term._id,
-        publish,
-        offeringIds: selectedIds.length > 0 ? selectedIds : undefined,
-      });
-      const unchanged = result.alreadyInState > 0 ? ` ${result.alreadyInState} already ${publish ? 'published' : 'unpublished'}.` : '';
-      setFeedback({ type: 'success', message: `${result.message}.${unchanged}` });
-      setSelected([]);
-      retry();
-    } catch (requestError) {
-      setFeedback({ type: 'error', error: requestError });
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  function clearFilters() {
-    setSearch('');
-    setFilters({ status: '', major: '' });
-  }
-
-  const published = offerings.filter((offering) => offering.isPublished).length;
-  const scope = selectedIds.length > 0 ? `selected (${selectedIds.length})` : 'all in term';
-
+  const { data, status, error, retry } = useResource(getCourseOfferings, [idOf(term)]);
+  const [notice, setNotice] = useState('');
   return (
-    <>
-      {creating ? (
-        <CreateOfferingPanel
-          term={term}
-          setup={setup}
-          offeredCourseIds={offerings.map((offering) => offering.courseId._id)}
-          onCancel={() => setCreating(false)}
-        />
-      ) : null}
-      <ResourceState status={status} error={error} onRetry={retry}>
-        <section className="panel" aria-labelledby={`${headingId}-heading`}>
-          <div className="panel-header offering-panel-header">
-            <div>
-              <h2 id={`${headingId}-heading`}>{formatTerm(term)} offerings</h2>
-              <p className="muted">Open an offering to edit its instructors, groups and slots.</p>
-            </div>
-            {!creating && (
-              <button type="button" className="button button-primary" onClick={() => { setCreating(true); setFeedback(null); }}>
-                <Plus size={16} aria-hidden="true" />New offering
-              </button>
-            )}
-          </div>
-          <dl className="metric-grid offering-metrics">
-            <div className="metric"><dt className="detail-label">Offerings</dt><dd>{offerings.length}</dd></div>
-            <div className="metric"><dt className="detail-label">Published</dt><dd>{published}</dd></div>
-            <div className="metric"><dt className="detail-label">Drafts</dt><dd>{offerings.length - published}</dd></div>
-            <div className="metric"><dt className="detail-label">Slots</dt><dd>{offerings.reduce((total, offering) => total + offering.slots.length, 0)}</dd></div>
-          </dl>
-          <FilterBar
-            search={search}
-            onSearch={setSearch}
-            searchLabel="Search offerings"
-            placeholder="Course code, name or instructor"
-            filters={filterOptions}
-            onFilterChange={(key, value) => setFilters((current) => ({ ...current, [key]: value }))}
-            onClear={hasFilters ? clearFilters : undefined}
-          />
-          {feedback?.type === 'success' && <p className="notice offering-feedback" role="status">{feedback.message}</p>}
-          {feedback?.type === 'error' && <div className="offering-feedback"><RequestError error={feedback.error} /></div>}
-          <div className="offering-toolbar">
-            <p className="muted" role="status">
-              Showing {visibleOfferings.length} of {offerings.length} offerings{selectedIds.length > 0 ? `, ${selectedIds.length} selected` : ''}
-            </p>
-            <div className="offering-actions">
-              <button type="button" className="button button-secondary button-small" disabled={busy || offerings.length === 0} onClick={() => changePublication(false)}>
-                Unpublish {scope}
-              </button>
-              <button type="button" className="button button-primary button-small" disabled={busy || offerings.length === 0} onClick={() => changePublication(true)}>
-                Publish {scope}
-              </button>
-            </div>
-          </div>
-          <DataTable
-            columns={columns}
-            rows={visibleOfferings}
-            rowKey="_id"
-            caption={`Course offerings for ${formatTerm(term)}`}
-            emptyTitle={offerings.length === 0 ? 'No offerings in this term yet' : 'No matching offerings'}
-            emptyDescription={offerings.length === 0 ? 'Use New offering to add the first course for this term.' : 'Try a different search, or clear the filters.'}
-          />
-        </section>
-      </ResourceState>
-    </>
+    <ResourceState status={status} error={error} onRetry={retry}>
+      {data && <OfferingTable offerings={data} term={term} setup={setup} notice={notice} onSaved={(message) => { setNotice(message); retry(); }} />}
+    </ResourceState>
   );
 }
 
-function summarizeSlots(slots) {
-  if (slots.length === 0) return <span className="muted">No slots yet</span>;
-  const counts = SLOT_TYPES.map((type) => [type, slots.filter((slot) => slot.type === type).length]).filter(([, count]) => count > 0);
-  return (
-    <div className="offering-cell-list">
-      {counts.map(([type, count]) => <span key={type}>{count} {type.toLowerCase()}{count > 1 ? 's' : ''}</span>)}
-    </div>
-  );
-}
-
-function CreateOfferingPanel({ term, setup, offeredCourseIds, onCancel }) {
+function OfferingTable({ offerings, term, setup, notice, onSaved }) {
   const { user } = useAuth();
-  const navigate = useNavigate();
-  const courseSelectId = useId();
-  const availableCourses = setup.courses
-    .filter((course) => !offeredCourseIds.includes(course._id))
-    .sort((first, second) => first.code.localeCompare(second.code));
-  const [form, setForm] = useState(() => ({
-    courseId: availableCourses[0]?._id ?? '',
-    instructorIds: [],
-    eligibleGroups: [emptyGroup()],
-    slots: [],
-  }));
+  const [params, setParams] = useSearchParams();
+  const context = params.toString();
+  const [selection, setSelection] = useState({ context, ids: [] });
+  const selected = selection.context === context ? selection.ids : [];
+  const setSelected = (update) => setSelection((current) => ({ context, ids: typeof update === 'function' ? update(current.context === context ? current.ids : []) : update }));
+  const [confirmation, setConfirmation] = useState(null);
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState(null);
-  const update = (field, value) => setForm((current) => ({ ...current, [field]: value }));
+  const submitting = useRef(false);
+  useEffect(() => { setSelection({ context, ids: [] }); setConfirmation(null); setRequestError(null); }, [context]);
+  const search = params.get('search') ?? '';
+  const status = ['draft', 'published'].includes(params.get('status')) ? params.get('status') : '';
+  const major = MAJORS.includes(params.get('major')) ? params.get('major') : '';
+  const listParams = new URLSearchParams(params);
+  listParams.set('term', idOf(term));
+  const listPath = `/course-offerings?${listParams}`;
+  const query = search.trim().toLowerCase();
+  const visible = offerings.filter((offering) => {
+    const course = courseFor(offering, setup);
+    const instructors = (offering.instructorIds ?? []).map((instructor) => typeof instructor === 'object' ? instructor.fullName : setup.instructors.find((record) => idOf(record) === instructor)?.fullName ?? instructor);
+    return (!query || [course.code, course.name, ...instructors].some((value) => value?.toLowerCase().includes(query)))
+      && (!status || (status === 'published') === offering.isPublished)
+      && (!major || offering.eligibleGroups?.some((group) => group.major === major));
+  });
+  const visibleIds = visible.map(idOf);
+  const selectedOfferings = visible.filter((offering) => selected.includes(idOf(offering)));
+  const allSelected = visible.length > 0 && selectedOfferings.length === visible.length;
+  const selectedBlockers = selectedOfferings.filter((offering) => !offering.isPublished).flatMap((offering) => publicationReadiness(offering, courseFor(offering, setup)).blockers.map((reason) => `${courseFor(offering, setup).code || idOf(offering.courseId)}: ${reason}`));
 
-  async function handleSubmit(event) {
-    event.preventDefault();
+  function filter(key, value) {
+    const next = new URLSearchParams(params);
+    next.set('term', idOf(term));
+    if (value) next.set(key, value); else next.delete(key);
+    setParams(next, { replace: key === 'search' });
+  }
+  function confirm(publish, targets) {
+    if (!targets.length) return;
+    setRequestError(null);
+    setConfirmation({ publish, targets });
+  }
+  async function changePublication() {
+    if (!confirmation || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
     setRequestError(null);
     try {
-      const offering = await createCourseOffering(user, { ...form, termId: term._id, slots: form.slots.map(toSlotBody) });
-      navigate(`/course-offerings/${encodeURIComponent(offering._id)}`, {
-        state: { notice: `${offering.courseId.code} was added to ${formatTerm(term)} as a draft. Publish it when its slots are ready.` },
-      });
-    } catch (error) {
-      setRequestError(error);
-      setBusy(false);
-    }
+      const result = await setPublication(user, { termId: idOf(term), publish: confirmation.publish, offeringIds: confirmation.targets.map(idOf) });
+      setConfirmation(null);
+      onSaved(result.message);
+    } catch (error) { setRequestError(error); }
+    finally { submitting.current = false; setBusy(false); }
   }
-
+  const columns = [
+    { key: 'select', label: <input className="offering-checkbox" type="checkbox" aria-label="Select all shown offerings" checked={allSelected} disabled={!visible.length} onChange={() => setSelected(allSelected ? [] : visibleIds)} />,
+      render: (offering) => <input className="offering-checkbox" type="checkbox" aria-label={`Select ${courseFor(offering, setup).code || idOf(offering.courseId)}`} checked={selected.includes(idOf(offering))} onChange={() => setSelected((current) => current.includes(idOf(offering)) ? current.filter((id) => id !== idOf(offering)) : [...current, idOf(offering)])} /> },
+    { key: 'course', label: 'Course', render: (offering) => {
+      const course = courseFor(offering, setup);
+      return <Link className="inline-link offering-course-link" aria-label={`${course.code || idOf(offering.courseId)} ${course.name || 'Course details unavailable'}`} to={offeringDetailPath(idOf(offering), listPath)}><span className="course-code">{course.code || idOf(offering.courseId)}</span><span>{course.name || 'Course details unavailable'}</span></Link>;
+    } },
+    { key: 'eligibility', label: 'Eligibility', render: (offering) => formatGroups(offering.eligibleGroups) },
+    { key: 'instructors', label: 'Instructors', render: (offering) => <div className="offering-cell-list">{(offering.instructorIds ?? []).map((instructor) => <span key={idOf(instructor)}>{instructor.fullName || setup.instructors.find((record) => idOf(record) === idOf(instructor))?.fullName || idOf(instructor)}</span>)}</div> },
+    { key: 'groups', label: 'Teaching groups', render: (offering) => <div className="offering-cell-list">{SLOT_TYPES.map((type) => <span key={type}>{(offering.slots ?? []).filter((slot) => slot.type === type).length} {type.toLowerCase()} groups</span>)}</div> },
+    { key: 'status', label: 'Status', render: (offering) => <><Badge tone={offering.isPublished ? 'success' : 'neutral'}>{offering.isPublished ? 'Published' : 'Draft'}</Badge>{!offering.isPublished && <span className="offering-readiness-label">{offering.publicationReadiness?.ready === true ? 'Ready' : offering.publicationReadiness?.ready === false ? 'Blocked' : 'Not checked'}</span>}</> },
+    { key: 'actions', label: 'Actions', render: (offering) => {
+      const blockers = publicationReadiness(offering, courseFor(offering, setup)).blockers;
+      return <div className="offering-row-actions">{!offering.isPublished && blockers.length > 0 && <ul className="offering-row-blockers">{blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}<button type="button" className="button button-secondary button-small" disabled={busy} onClick={() => confirm(!offering.isPublished, [offering])}>{offering.isPublished ? 'Unpublish' : 'Publish'} {courseFor(offering, setup).code || idOf(offering.courseId)}</button></div>;
+    } },
+  ];
+  const published = offerings.filter((offering) => offering.isPublished).length;
   return (
-    <section className="panel" aria-labelledby={`${courseSelectId}-heading`}>
-      <div className="panel-header">
-        <div>
-          <h2 id={`${courseSelectId}-heading`}>New offering for {formatTerm(term)}</h2>
-          <p className="muted">New offerings start as drafts. You can add slots now or later.</p>
+    <section className="panel offering-list" aria-labelledby="term-offerings-heading">
+      <div className="panel-header offering-panel-header">
+        <div><h2 id="term-offerings-heading">{formatTerm(term)}</h2><p className="muted">{offerings.length} offerings / {published} published / {offerings.length - published} drafts</p></div>
+        <Link className="button button-primary" to={`/course-offerings/new?${new URLSearchParams({ term: idOf(term), returnTo: listPath })}`}><Plus size={16} aria-hidden="true" />New offering</Link>
+      </div>
+      <FilterBar search={search} onSearch={(value) => filter('search', value)} searchLabel="Search offerings" placeholder="Course code, name or instructor" filters={[
+        { key: 'status', label: 'Publication status', value: status, options: [{ value: '', label: 'All statuses' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Draft' }] },
+        { key: 'major', label: 'Eligible major', value: major, options: [{ value: '', label: 'All majors' }, ...MAJORS.map((value) => ({ value, label: value }))] },
+      ]} onFilterChange={filter} onClear={search || status || major ? () => setParams({ term: idOf(term) }) : undefined} />
+      {notice && <p className="notice offering-feedback" role="status">{notice}</p>}
+      <p className="muted offering-selection-note">Selection is cleared whenever the term, search or filters change. Publication never applies to unselected rows.</p>
+      {selectedBlockers.length > 0 && <div className="offering-readiness offering-readiness-blocked"><h3>Selected draft blockers</h3><ul>{selectedBlockers.map((reason, index) => <li key={index}>{reason}</li>)}</ul></div>}
+      <div className="offering-toolbar">
+        <p className="muted" role="status">Showing {visible.length} of {offerings.length} offerings, {selectedOfferings.length} selected</p>
+        <div className="offering-actions">
+          <button type="button" className="button button-secondary button-small" disabled={busy || !selectedOfferings.length} onClick={() => confirm(false, selectedOfferings)}>Unpublish selected ({selectedOfferings.length})</button>
+          <button type="button" className="button button-primary button-small" disabled={busy || !selectedOfferings.length} onClick={() => confirm(true, selectedOfferings)}>Publish selected ({selectedOfferings.length})</button>
         </div>
       </div>
-      {availableCourses.length === 0 ? (
-        <div className="offering-confirm">
-          <p className="muted">Every course in the catalogue already has an offering in this term.</p>
-          <button type="button" className="button button-secondary" onClick={onCancel}>Close</button>
-        </div>
-      ) : (
-        <form className="offering-form" onSubmit={handleSubmit}>
-          <div className="offering-form-grid">
-            <div>
-              <label htmlFor={courseSelectId}>Course</label>
-              <select id={courseSelectId} value={form.courseId} disabled={busy} onChange={(event) => update('courseId', event.target.value)}>
-                {availableCourses.map((course) => <option key={course._id} value={course._id}>{course.code} / {course.name}</option>)}
-              </select>
-            </div>
-          </div>
-          <InstructorPicker instructors={setup.instructors} value={form.instructorIds} disabled={busy} onChange={(value) => update('instructorIds', value)} />
-          <EligibleGroupsEditor value={form.eligibleGroups} disabled={busy} onChange={(value) => update('eligibleGroups', value)} />
-          <fieldset className="offering-fieldset" disabled={busy}>
-            <legend>Slots</legend>
-            {form.slots.length === 0 && <p className="muted">No slots added yet. An offering needs at least one slot before it can be published.</p>}
-            <div className="offering-rows">
-              {form.slots.map((slot, index) => (
-                <SlotFields
-                  key={index}
-                  label={`Slot ${index + 1}`}
-                  value={slot}
-                  onChange={(value) => update('slots', form.slots.map((current, position) => (position === index ? value : current)))}
-                  onRemove={() => update('slots', form.slots.filter((_, position) => position !== index))}
-                />
-              ))}
-            </div>
-            <button type="button" className="button button-quiet offering-add" onClick={() => update('slots', [...form.slots, emptySlot()])}>
-              <Plus size={15} aria-hidden="true" />Add slot
-            </button>
-          </fieldset>
-          <RequestError error={requestError} />
-          <div className="offering-actions offering-actions-end">
-            <button type="button" className="button button-secondary" disabled={busy} onClick={onCancel}>Cancel</button>
-            <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Creating offering...' : 'Create offering'}</button>
-          </div>
-        </form>
-      )}
+      <DataTable columns={columns} rows={visible} rowKey="_id" caption={`Course offerings for ${formatTerm(term)}`} emptyTitle={!offerings.length ? 'No offerings in this term yet' : 'No matching offerings'} emptyDescription={!offerings.length ? 'Create a draft offering, then add teaching groups from its detail page.' : 'Try a different search or clear the filters.'} />
+      <ConfirmationDialog open={Boolean(confirmation)} title={confirmation?.publish ? 'Publish offerings?' : 'Unpublish offerings?'} confirmLabel={confirmation?.publish ? 'Confirm publication' : 'Confirm unpublish'} onConfirm={changePublication} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={confirmation?.publish ? 'neutral' : 'danger'}>
+        <p>Only these {confirmation?.targets.length} offerings in {formatTerm(term)} will be {confirmation?.publish ? 'published' : 'unpublished'}:</p>
+        <ul>{confirmation?.targets.map((offering) => <li key={idOf(offering)}>{courseFor(offering, setup).code || idOf(offering.courseId)} / {courseFor(offering, setup).name || 'Course'} ({offering.isPublished ? 'Published' : 'Draft'})</li>)}</ul>
+        {confirmation?.publish ? <p>Students will see these offerings. The server validates all selected items before changing any.</p> : <p>Unpublishing is refused if an offering is used by students, schedules or templates.</p>}
+      </ConfirmationDialog>
     </section>
   );
 }

@@ -1,11 +1,11 @@
 import AcademicTerm from '../models/academic-term.js';
 import AppError from '../utils/app-error.js';
-import { assertTermRules, isDeadlineOpen, readObjectId, readTermBody, termsOverlap } from '../validators/catalogue-validators.js';
+import { isDeadlineOpen, readObjectId, validateTermBody } from '../validators/catalogue-validators.js';
 
 const termExists = (season, academicYear) =>
   new AppError(409, `${season} ${academicYear} already exists.`, {
     code: 'TERM_EXISTS',
-    details: [{ path: 'season', message: `${season} ${academicYear} already exists.` }],
+    details: ['season', 'academicYear'].map((path) => ({ path, message: `${season} ${academicYear} already exists.` })),
   });
 
 function toTermResponse(term) {
@@ -33,27 +33,26 @@ async function findTerm(termId) {
   return term;
 }
 
-async function assertNoOverlap(term) {
-  const others = await AcademicTerm.find({ _id: { $ne: term._id } });
-  const overlap = others.find((other) => termsOverlap(term, other));
-  if (overlap) {
-    throw new AppError(409, `These dates overlap ${overlap.season} ${overlap.academicYear}.`, {
-      code: 'TERM_OVERLAP',
-      details: [{ path: 'termStart', message: `These dates overlap ${overlap.season} ${overlap.academicYear}.` }],
+async function saveTerm(body, { term, createdBy } = {}) {
+  const others = await AcademicTerm.find(term ? { _id: { $ne: term._id } } : {}).sort({ termStart: 1, _id: 1 });
+  const { fields, details, conflictCode } = validateTermBody(body, { existing: term, terms: others });
+  if (details.length > 0) {
+    const message = conflictCode === 'TERM_EXISTS' ? `${fields.season} ${fields.academicYear} already exists.`
+      : conflictCode ? details[0].message : 'Some of the submitted information is invalid.';
+    throw new AppError(conflictCode ? 409 : 400, message, {
+      code: conflictCode || 'VALIDATION_ERROR',
+      details,
     });
   }
-}
-
-async function saveTerm(term) {
-  assertTermRules(term);
-  await term.validate();
-  await assertNoOverlap(term);
+  if (term) term.set(fields);
+  else term = new AcademicTerm({ ...fields, createdBy });
   try {
     await term.save();
   } catch (error) {
     if (error?.code === 11000) throw termExists(term.season, term.academicYear);
     throw error;
   }
+  return term;
 }
 
 export async function listTerms(req, res) {
@@ -66,29 +65,11 @@ export async function getTerm(req, res) {
 }
 
 export async function createTerm(req, res) {
-  const fields = readTermBody(req.body);
-  const existing = await AcademicTerm.findOne({ season: fields.season, academicYear: fields.academicYear });
-  if (existing) throw termExists(fields.season, fields.academicYear);
-
-  const term = new AcademicTerm({ ...fields, createdBy: req.user._id });
-  await saveTerm(term);
+  const term = await saveTerm(req.body, { createdBy: req.user._id });
   res.status(201).json({ data: toTermResponse(term) });
 }
 
 export async function updateTerm(req, res) {
-  const term = await findTerm(req.params.termId);
-  const fields = readTermBody(req.body, { partial: true });
-  const nextSeason = fields.season || term.season;
-  const nextYear = fields.academicYear || term.academicYear;
-  if (fields.season || fields.academicYear) {
-    const existing = await AcademicTerm.findOne({
-      _id: { $ne: term._id },
-      season: nextSeason,
-      academicYear: nextYear,
-    });
-    if (existing) throw termExists(nextSeason, nextYear);
-  }
-  term.set(fields);
-  await saveTerm(term);
+  const term = await saveTerm(req.body, { term: await findTerm(req.params.termId) });
   res.json({ data: toTermResponse(term) });
 }

@@ -1,11 +1,11 @@
-import { fireEvent, render, screen, within } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
+import { createMemoryRouter, RouterProvider } from 'react-router-dom';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import App from './app.jsx';
 import { AuthProvider } from './context/auth-context.jsx';
 
 const term = { _id: 'term1', season: 'Winter', academicYear: '2026/2027' };
-const course = { _id: 'course1', code: 'CSEN 301', name: 'Data Structures and Algorithms', creditHours: 6 };
+const course = { _id: 'course1', code: 'CSEN 301', name: 'Data Structures and Algorithms', creditHours: 6, lectureHours: 2, tutorialHours: 4, labHours: 0 };
 const instructor = { _id: 'instructor1', fullName: 'Dr. Nada Hassan', email: 'nada.hassan@guc.edu.eg' };
 const slot = {
   _id: 'slot1', offeringId: 'offering1', type: 'Tutorial', groupNumber: 1, lectureGroup: 1,
@@ -22,7 +22,7 @@ const json = (status, body) => Promise.resolve({ ok: status < 400, status, json:
 // A small stand-in for the server: answers the calls the pages make and records them.
 function fakeServer(overrides = {}) {
   const routes = {
-    'GET /options': () => json(200, { terms: [term], courses: [course, { _id: 'course2', code: 'MATH 103', name: 'Mathematics I', creditHours: 6 }], instructors: [instructor] }),
+    'GET /options': () => json(200, { terms: [term], courses: [course, { _id: 'course2', code: 'MATH 103', name: 'Mathematics I', creditHours: 6, studyPlan: [{ major: 'DMET', semester: 1 }], offeringSeasons: ['Winter'] }], instructors: [instructor] }),
     'GET ?termId=term1': () => json(200, [offering]),
     'GET /offering1': () => json(200, offering),
     ...overrides,
@@ -44,7 +44,8 @@ const accounts = {
 function renderApp(account, path = '/course-offerings', server = fakeServer()) {
   const fetch = vi.fn((url, options) => (url === '/api/auth/me' ? json(200, { user: accounts[account] }) : server(url, options)));
   vi.stubGlobal('fetch', fetch);
-  render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+  const router = createMemoryRouter([{ path: '*', element: <AuthProvider><App /></AuthProvider> }], { initialEntries: [path] });
+  render(<RouterProvider router={router} />);
   return fetch;
 }
 
@@ -57,7 +58,7 @@ describe('Course offerings', () => {
     const fetch = renderApp('admin');
     const navigation = await screen.findByRole('navigation', { name: 'Main navigation' });
     expect(within(navigation).getByRole('link', { name: 'Course offerings' })).toHaveAttribute('href', '/course-offerings');
-    expect(await screen.findByRole('link', { name: 'CSEN 301' })).toHaveAttribute('href', '/course-offerings/offering1');
+    expect(await screen.findByRole('link', { name: 'CSEN 301 Data Structures and Algorithms' })).toHaveAttribute('href', '/course-offerings/offering1?tab=overview&returnTo=%2Fcourse-offerings%3Fterm%3Dterm1');
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/course-offerings?termId=term1'), expect.objectContaining({ credentials: 'include' }));
   });
 
@@ -74,6 +75,7 @@ describe('Course offerings', () => {
     }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select CSEN 301' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish selected (1)' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Confirm publication' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Some offerings cannot be published yet');
     expect(alert).toHaveTextContent('CSEN 301: add at least one slot first');
@@ -86,41 +88,49 @@ describe('Course offerings', () => {
       'POST ': () => json(201, created),
       'GET /offering2': () => json(200, created),
     }));
-    fireEvent.click(await screen.findByRole('button', { name: 'New offering' }));
+    fireEvent.click(await screen.findByRole('link', { name: 'New offering' }));
+    const picker = await screen.findByLabelText('Course');
+    await waitFor(() => expect(picker).not.toBeDisabled());
+    fireEvent.change(picker, { target: { value: 'course2' } });
     fireEvent.click(screen.getByRole('checkbox', { name: 'Dr. Nada Hassan' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Create offering' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Create draft offering' }));
 
     expect(await screen.findByRole('heading', { level: 1, name: 'MATH 103 / Mathematics I' })).toBeInTheDocument();
     const createCall = fetch.mock.calls.find(([, options]) => options?.method === 'POST');
     expect(JSON.parse(createCall[1].body)).toEqual({
-      courseId: 'course2', termId: 'term1', instructorIds: ['instructor1'], eligibleGroups: [{ major: 'CS', semester: 1 }], slots: [],
+      courseId: 'course2', termId: 'term1', instructorIds: ['instructor1'], eligibleGroups: [{ major: 'DMET', semester: 1 }],
     });
   });
 
   it('shows the server message when a slot in use cannot be deleted', async () => {
-    renderApp('admin', '/course-offerings/offering1', fakeServer({
+    renderApp('admin', '/course-offerings/offering1?tab=tutorials', fakeServer({
       'DELETE /offering1/slots/slot1': () => json(409, { message: 'This slot is in use, so it cannot be deleted yet', errors: ['1 slot(s) have assigned students'] }),
     }));
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Tutorial group 1' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Delete group' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This slot is in use, so it cannot be deleted yet');
     expect(screen.getByText(/C7\.02/)).toBeInTheDocument();
   });
 
   it('adds a tutorial with its lecture group and two weekly sessions', async () => {
-    const fetch = renderApp('admin', '/course-offerings/offering1', fakeServer({
+    const fetch = renderApp('admin', '/course-offerings/offering1?tab=tutorials', fakeServer({
+      'GET /offering1': () => json(200, { ...offering, slots: [slot, { ...slot, _id: 'lecture1', type: 'Lecture', lectureGroup: null, sessions: [{ day: 'Monday', startTime: '08:15', endTime: '09:45', room: 'C7.02' }] }] }),
       'POST /offering1/slots': () => json(201, offering),
     }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Add slot' }));
-    const form = screen.getByRole('group', { name: 'New slot' });
-    fireEvent.change(within(form).getByLabelText('Type'), { target: { value: 'Tutorial' } });
-    fireEvent.change(within(form).getByLabelText('Group'), { target: { value: '3' } });
-    fireEvent.change(within(form).getByLabelText('Lecture group'), { target: { value: '1' } });
+    fireEvent.click(await screen.findByRole('link', { name: 'Add tutorial group' }));
+    const form = await screen.findByRole('form', { name: 'Create tutorial group' });
+    fireEvent.change(within(form).getByLabelText('Tutorial group number'), { target: { value: '3' } });
+    fireEvent.change(within(form).getByLabelText('Maximum capacity'), { target: { value: '25' } });
+    fireEvent.change(within(form).getByLabelText('Parent lecture group (required)'), { target: { value: '1' } });
+    fireEvent.change(within(form).getByLabelText('Start time'), { target: { value: '08:15' } });
+    fireEvent.change(within(form).getByLabelText('End time'), { target: { value: '09:45' } });
     fireEvent.change(within(form).getByLabelText('Room'), { target: { value: ' C7.03 ' } });
-    fireEvent.click(within(form).getByRole('button', { name: 'Add session' }));
+    fireEvent.click(within(form).getByRole('button', { name: 'Add tutorial session' }));
     fireEvent.change(within(form).getAllByLabelText('Day')[1], { target: { value: 'Wednesday' } });
+    fireEvent.change(within(form).getAllByLabelText('Start time')[1], { target: { value: '08:15' } });
+    fireEvent.change(within(form).getAllByLabelText('End time')[1], { target: { value: '09:45' } });
     fireEvent.change(within(form).getAllByLabelText('Room')[1], { target: { value: 'C7.04' } });
-    fireEvent.click(screen.getAllByRole('button', { name: 'Add slot' }).at(-1));
+    fireEvent.click(screen.getByRole('button', { name: 'Create group' }));
 
     await screen.findByText('Tutorial group 3 added.');
     const addCall = fetch.mock.calls.find(([url, options]) => url.endsWith('/offering1/slots') && options?.method === 'POST');

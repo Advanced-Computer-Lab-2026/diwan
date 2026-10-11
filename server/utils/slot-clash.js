@@ -1,22 +1,23 @@
 import CourseOffering from '../models/course-offering.js';
 import Slot from '../models/slot.js';
+import StudentSchedule from '../models/student-schedule.js';
+import ScheduleTemplate from '../models/schedule-template.js';
 
 const normalizeRoom = (room) => String(room).trim().toLowerCase();
 
-// Two slots clash when they use the same room on the same day and their times overlap.
-// Two sessions clash when they use the same room on the same day and their times overlap.
-const sessionsClash = (a, b) =>
-  normalizeRoom(a.room) === normalizeRoom(b.room) &&
+// Adjacent meetings do not overlap, regardless of room.
+const timesClash = (a, b) =>
   a.day === b.day &&
   a.startTime < b.endTime &&
   b.startTime < a.endTime;
 
 // A group can meet several times a week (its sessions). Returns the first pair of sessions
 // from slots a and b that clash, or null.
-export const findSessionClash = (a, b) => {
+export const findSessionClash = (a, b, roomOnly = true) => {
   for (const sessionA of a.sessions ?? []) {
     for (const sessionB of b.sessions ?? []) {
-      if (sessionsClash(sessionA, sessionB)) return [sessionA, sessionB];
+      if (sessionA && sessionB && timesClash(sessionA, sessionB)
+        && (!roomOnly || normalizeRoom(sessionA.room) === normalizeRoom(sessionB.room))) return [sessionA, sessionB];
     }
   }
   return null;
@@ -64,6 +65,26 @@ export const findRoomClashes = async (termId, slots, excludeSlotIds = []) => {
   return clashes;
 };
 
+// A timetable conflict does not depend on room. Only compare against OTHER slots
+// in records referencing this slot, never its own persisted meeting times.
+export const findScheduleClashes = async (slot) => {
+  const clashes = [];
+  for (const [Model, label] of [[StudentSchedule, 'Student schedule'], [ScheduleTemplate, 'Schedule template']]) {
+    const records = await Model.find({ slotIds: slot._id }).select('slotIds').lean();
+    const otherIds = [...new Set(records.flatMap((record) => record.slotIds.map(String)))]
+      .filter((id) => id !== String(slot._id));
+    const others = await Slot.find({ _id: { $in: otherIds } }).lean();
+    for (const record of records) {
+      const ids = new Set(record.slotIds.map(String));
+      for (const other of others) {
+        if (!ids.has(String(other._id))) continue;
+        const clash = findSessionClash(slot, other, false);
+        if (clash) clashes.push(`${label} ${record._id}: ${describeSlot(slot, clash[0])} clashes with ${describeSlot(other, clash[1])}`);
+      }
+    }
+  }
+  return clashes;
+};
 
 // Every tutorial or lab that says it belongs to a lecture group must point at a lecture group
 // of the same offering. `slots` are the groups being saved, `savedSlots` the ones already saved.

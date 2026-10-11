@@ -22,6 +22,9 @@ const userSchema = new mongoose.Schema(
     // Store the OTP hashed, never in plain text
     resetOtp: { type: String, select: false },
     resetOtpExpiry: { type: Date, select: false },
+    resetOtpSentAt: { type: Date, select: false },
+    resetOtpAttempts: { type: Number, default: 0, select: false },
+    tokenVersion: { type: Number, default: 0, select: false },
   },
   {
     discriminatorKey: 'role',

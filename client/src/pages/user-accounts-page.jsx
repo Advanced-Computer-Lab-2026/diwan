@@ -5,6 +5,8 @@ import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
+import ConfirmationDialog from '../components/confirmation-dialog.jsx';
+import { useAuth } from '../context/auth-context.jsx';
 import { listUsers, updateAccountStatus } from '../services/user-account-service.js';
 import '../styles/advisors.css';
 
@@ -24,9 +26,12 @@ function roleLabel(user) {
 
 // Req 10: the Administrator activates or deactivates any account. Nothing is deleted.
 export default function UserAccountsPage() {
+  const { user: currentUser } = useAuth();
+  const canManage = currentUser.role === 'administrator';
   const [filters, setFilters] = useState({ search: '', role: 'all', status: 'all' });
   const [state, setState] = useState({ status: 'loading', users: [], error: null });
-  const [pendingDeactivation, setPendingDeactivation] = useState(null);
+  const [pendingAccount, setPendingAccount] = useState(null);
+  const [dialogError, setDialogError] = useState(null);
   const [savingId, setSavingId] = useState(null);
   const [message, setMessage] = useState(null);
 
@@ -46,7 +51,9 @@ export default function UserAccountsPage() {
   }, [loadUsers]);
 
   async function changeStatus(user, isActive) {
+    if (!canManage || savingId) return;
     setSavingId(user.id);
+    setDialogError(null);
     setMessage(null);
     try {
       await updateAccountStatus(user.id, isActive);
@@ -54,14 +61,15 @@ export default function UserAccountsPage() {
         tone: 'success',
         text: isActive
           ? `${user.fullName}'s account was activated. They can log in again.`
-          : `${user.fullName}'s account was deactivated and they can no longer log in. Their history is kept.`,
+          : `${user.fullName}'s account was deactivated. Their next protected request will be blocked and they cannot log in. Their history is kept.`,
       });
-      loadUsers();
+      setState((current) => ({ ...current, users: current.users.map((account) => account.id === user.id ? { ...account, isActive } : account) }));
+      setPendingAccount(null);
+      await loadUsers();
     } catch (error) {
-      setMessage({ tone: 'error', text: error.message });
+      setDialogError(error.message);
     } finally {
       setSavingId(null);
-      setPendingDeactivation(null);
     }
   }
 
@@ -87,14 +95,15 @@ export default function UserAccountsPage() {
       key: 'actions',
       label: <span className="sr-only">Actions</span>,
       render: (user) =>
-        user.isActive ? (
+        !canManage ? null : user.isActive ? (
           <button
             className="button button-quiet"
             type="button"
             disabled={savingId === user.id}
             onClick={() => {
               setMessage(null);
-              setPendingDeactivation(user);
+              setDialogError(null);
+              setPendingAccount(user);
             }}
             aria-label={`Deactivate ${user.fullName}`}
           >
@@ -106,7 +115,7 @@ export default function UserAccountsPage() {
             className="button button-secondary"
             type="button"
             disabled={savingId === user.id}
-            onClick={() => changeStatus(user, true)}
+            onClick={() => { setDialogError(null); setPendingAccount(user); }}
             aria-label={`Activate ${user.fullName}`}
           >
             <UserCheck size={15} aria-hidden="true" />
@@ -144,22 +153,9 @@ export default function UserAccountsPage() {
           </div>
         )}
 
-        {pendingDeactivation && (
-          <div className="notice notice-warning advisor-confirm" role="alertdialog" aria-labelledby="deactivate-text">
-            <p id="deactivate-text">
-              Deactivate <strong>{pendingDeactivation.fullName}</strong> ({pendingDeactivation.email})? They will be logged
-              out and unable to log in. Nothing is deleted.
-            </p>
-            <div className="advisor-confirm-actions">
-              <button className="button button-secondary" type="button" onClick={() => setPendingDeactivation(null)} disabled={Boolean(savingId)}>
-                Cancel
-              </button>
-              <button className="button button-danger" type="button" onClick={() => changeStatus(pendingDeactivation, false)} disabled={Boolean(savingId)}>
-                {savingId ? 'Deactivating...' : 'Deactivate account'}
-              </button>
-            </div>
-          </div>
-        )}
+        <ConfirmationDialog open={Boolean(pendingAccount)} title={pendingAccount?.isActive ? 'Deactivate account?' : 'Activate account?'} confirmLabel={pendingAccount?.isActive ? 'Deactivate account' : 'Activate account'} tone={pendingAccount?.isActive ? 'danger' : 'primary'} busy={Boolean(savingId)} error={dialogError} onCancel={() => setPendingAccount(null)} onConfirm={() => changeStatus(pendingAccount, !pendingAccount.isActive)}>
+          {pendingAccount && <><p><strong>{pendingAccount.fullName}</strong><br />{pendingAccount.email}<br />ID: {pendingAccount.studentId || pendingAccount.id}</p><p>{pendingAccount.isActive ? 'Their next protected request will be blocked and they will be unable to log in. All academic, scheduling and audit history is retained.' : 'They will be able to log in and access their account again.'}</p></>}
+        </ConfirmationDialog>
 
         <ResourceState status={state.status} error={state.error} onRetry={loadUsers}>
           <DataTable

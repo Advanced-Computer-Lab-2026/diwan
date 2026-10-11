@@ -28,15 +28,22 @@ const academicTermSchema = new mongoose.Schema(
 academicTermSchema.index({ season: 1, academicYear: 1 }, { unique: true });
 
 // Dates must be in a sensible order
+const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
 academicTermSchema.pre('validate', function () {
-  if (this.termEnd <= this.termStart) {
-    this.invalidate('termEnd', 'Term end must be after term start');
+  const days = Object.fromEntries(['termStart', 'termEnd', 'teachingStart', 'teachingEnd'].map((path) => [
+    path, this[path] instanceof Date && !Number.isNaN(this[path].getTime()) ? cairoDay.format(this[path]) : undefined,
+  ]));
+  if (days.termStart && days.termEnd && days.termEnd <= days.termStart) {
+    this.invalidate('termEnd', 'Term end must be after term start.');
   }
-  if (this.teachingEnd <= this.teachingStart) {
-    this.invalidate('teachingEnd', 'Teaching end must be after teaching start');
+  if (days.teachingStart && days.teachingEnd && days.teachingEnd <= days.teachingStart) {
+    this.invalidate('teachingEnd', 'Teaching end must be after teaching start.');
   }
-  if (this.teachingStart < this.termStart || this.teachingEnd > this.termEnd) {
-    this.invalidate('teachingStart', 'Teaching period must be inside the term');
+  if (days.teachingStart && days.termStart && days.teachingStart < days.termStart) {
+    this.invalidate('teachingStart', 'Teaching start must be on or after term start.');
+  }
+  if (days.teachingEnd && days.termEnd && days.teachingEnd > days.termEnd) {
+    this.invalidate('teachingEnd', 'Teaching end must be on or before term end.');
   }
 });
 
