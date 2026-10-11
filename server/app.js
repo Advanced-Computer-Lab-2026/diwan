@@ -15,6 +15,7 @@ import userRoutes from './routes/user-routes.js';
 import courseOfferingRoutes from './routes/course-offering-routes.js';
 import courseRoutes from './routes/course-routes.js';
 import termRoutes from './routes/term-routes.js';
+import swapRoutes from './routes/swap-routes.js';
 
 const app = express();
 
@@ -43,4 +44,5 @@ app.use('/api/users', userRoutes);
 app.use('/api/course-offerings', courseOfferingRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/terms', termRoutes);
+app.use('/api/swaps', swapRoutes);
 export default app;
