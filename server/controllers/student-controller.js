@@ -1,7 +1,7 @@
 import Student from '../models/student.js';
 import {
   parseStudentQuery, currentTerm, termDto, studentScope, directoryPipeline,
-  studentMatch, workflowMatch, studentDto, filterOptions,
+  studentMatch, workflowMatch, studentDto, filterOptions, studentsWithPendingRequests,
 } from '../utils/student-directory.js';
 
 export const listStudents = async (req, res) => {
@@ -20,9 +20,14 @@ export const listStudents = async (req, res) => {
   try {
     const term = await currentTerm();
     const scope = studentScope(req.user.role);
+    const match = studentMatch(query);
+    if (query.pendingRequestType === 'none') {
+      const pendingIds = await studentsWithPendingRequests();
+      if (pendingIds.length > 0) match.$and = [...(match.$and ?? []), { _id: { $nin: pendingIds } }];
+    }
     const [results, options] = await Promise.all([
       Student.aggregate([
-        ...directoryPipeline({ $and: [scope, studentMatch(query)] }, term),
+        ...directoryPipeline({ $and: [scope, match] }, term),
         { $match: workflowMatch(query) },
         { $facet: {
           count: [{ $count: 'total' }],

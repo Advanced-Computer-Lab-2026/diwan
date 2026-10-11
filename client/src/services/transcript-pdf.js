@@ -4,10 +4,10 @@ export async function createTranscriptPdf(transcript) {
   const student = transcript?.student;
   if (
     !student
-    || !['fullName', 'studentId', 'email', 'major'].every((key) => typeof student[key] === 'string' && student[key].trim())
+    || !['fullName', 'studentId', 'email'].every((key) => typeof student[key] === 'string' && student[key].trim())
     || !/^[a-z0-9-]+$/i.test(student.studentId)
     || typeof transcript.academicYear !== 'string'
-    || !/^\d{4}-\d{4}$/.test(transcript.academicYear)
+    || !/^\d{4}\/\d{4}$/.test(transcript.academicYear)
     || !Array.isArray(transcript.terms)
     || !transcript.terms.every((term) => (
       term && typeof term.name === 'string' && term.name.trim() && Array.isArray(term.courses)
@@ -54,7 +54,7 @@ export async function createTranscriptPdf(transcript) {
       ['Student ID', student.studentId],
       ['Academic year', transcript.academicYear],
       ['GUC email', student.email],
-      ['Major', student.major],
+      ['Major', student.major?.trim() || 'Undeclared'],
     ],
     styles: { font: 'helvetica', fontSize: 10, cellPadding: 2.5, textColor: navy, fillColor: warmWhite, overflow: 'linebreak' },
     columnStyles: { 0: { cellWidth: 36, fontStyle: 'bold' }, 1: { cellWidth: tableWidth - 36 } },
@@ -130,5 +130,5 @@ export async function createTranscriptPdf(transcript) {
 
 export async function downloadTranscript(transcript) {
   const doc = await createTranscriptPdf(transcript);
-  doc.save(`diwan-transcript-${transcript.student.studentId}-${transcript.academicYear}.pdf`);
+  doc.save(`diwan-transcript-${transcript.student.studentId}-${transcript.academicYear.replaceAll('/', '-')}.pdf`);
 }
