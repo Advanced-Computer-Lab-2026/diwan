@@ -1,29 +1,147 @@
+import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { Download } from 'lucide-react';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { getAcademicTarget, safeResultsUrl, withResultsUrl } from '../services/student-service.js';
+import { getAcademicHistory } from '../services/academic-history-service.js';
+import { safeResultsUrl, withResultsUrl } from '../services/student-service.js';
+import { downloadTranscript } from '../services/transcript-pdf.js';
+
+const RESULT_LABELS = { passed: 'Passed', failed: 'Failed', unattended: 'Unattended', current: 'Current' };
+
+function CourseTable({ courses, columns }) {
+  if (courses.length === 0) return <p>None.</p>;
+  return (
+    <div className="table-scroll" role="region" tabIndex={0}>
+      <table>
+        <thead><tr>{columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead>
+        <tbody>{courses.map((course) => <tr key={course.id + (course.season ?? '') + (course.academicYear ?? '')}>
+          {columns.map((column) => <td key={column.key}>{column.render(course)}</td>)}
+        </tr>)}</tbody>
+      </table>
+    </div>
+  );
+}
 
 export default function AcademicHistoryPage({ transcript = false }) {
   const { user } = useAuth();
   const { studentId } = useParams();
   const [params] = useSearchParams();
   const returnTo = safeResultsUrl(params.get('returnTo'));
-  const { data, status, error, retry } = useResource(getAcademicTarget, [studentId]);
+  const { data, status, error, retry } = useResource(getAcademicHistory, [studentId]);
+  const [year, setYear] = useState('');
+  const [downloadError, setDownloadError] = useState('');
   const base = `/academic-history/${encodeURIComponent(studentId)}`;
   const staff = ['advisor', 'coordinator'].includes(user.role);
+  const student = data?.student;
+  const selectedYear = data?.transcripts?.some((item) => item.academicYear === year)
+    ? year
+    : data?.transcripts?.[0]?.academicYear ?? '';
+  const selectedTranscript = data?.transcripts?.find((item) => item.academicYear === selectedYear);
+
+  async function handleDownload() {
+    if (!student || !selectedTranscript) return;
+    setDownloadError('');
+    try {
+      await downloadTranscript({
+        academicYear: selectedTranscript.academicYear,
+        student: { ...student, major: student.major || 'Undeclared' },
+        terms: selectedTranscript.terms.map((term) => ({
+          name: term.name,
+          courses: term.courses.map((course) => ({
+            ...course,
+            result: RESULT_LABELS[course.result] ?? course.result,
+          })),
+        })),
+      });
+    } catch (downloadFailure) {
+      setDownloadError(downloadFailure.message);
+    }
+  }
+
   return <section className="page-stack" aria-label={transcript ? 'Student transcript' : 'Student academic history'}>
     <PageHeading eyebrow="Academic record" title={transcript ? 'Transcript' : 'Academic history'}
-      description="Academic records will appear here when an academic data service is connected."
+      description={transcript
+        ? 'Winter, Spring, Summer and makeup results for one academic year.'
+        : 'Completed courses, courses being taken now, and courses still to pass.'}
       backTo={transcript ? withResultsUrl(base, returnTo) : staff ? returnTo : '/'}
       backLabel={transcript ? 'Back to academic history' : staff ? 'Back to student results' : 'Back to overview'}
-      actions={!transcript && data ? <><Link className="button button-primary" to={withResultsUrl(`${base}/transcript`, returnTo)}>View transcript</Link>{staff && <><Link className="button button-secondary" to={withResultsUrl(`/scheduling-preferences/${encodeURIComponent(studentId)}`, returnTo)}>Scheduling preferences</Link><Link className="button button-secondary" to={withResultsUrl(`/mandatory-courses/${encodeURIComponent(studentId)}`, returnTo)}>Mandatory courses</Link></>}</> : null} />
+      actions={!transcript && data ? <>
+        <Link className="button button-primary" to={withResultsUrl(`${base}/transcript`, returnTo)}>View transcript</Link>
+        {staff && <>
+          <Link className="button button-secondary" to={withResultsUrl(`/scheduling-preferences/${encodeURIComponent(studentId)}`, returnTo)}>Scheduling preferences</Link>
+          <Link className="button button-secondary" to={withResultsUrl(`/mandatory-courses/${encodeURIComponent(studentId)}`, returnTo)}>Mandatory courses</Link>
+        </>}
+      </> : transcript && selectedTranscript ? <button className="button button-primary" type="button" onClick={handleDownload}><Download size={16} aria-hidden="true" />Download PDF</button> : null} />
     <ResourceState status={status} error={error} onRetry={retry}>
-      {data && <>
-        <section className="panel"><p className="eyebrow">Student {data.student.studentId}</p><h2>{data.student.fullName}</h2><p className="muted">{data.student.email}</p></section>
-        <ResourceState status="success" empty emptyTitle="Academic data is not available" emptyDescription="No academic data service is connected. Course records, grades and transcript downloads are not available." />
-        {transcript && staff && <Link className="inline-link" to={returnTo}>Back to student results</Link>}
+      {student && <>
+        <section className="panel">
+          <p className="eyebrow">Student {student.studentId}</p>
+          <h2>{student.fullName}</h2>
+          <dl className="detail-grid">
+            <div className="detail-item"><dt className="detail-label">GUC email</dt><dd className="detail-value">{student.email}</dd></div>
+            <div className="detail-item"><dt className="detail-label">Major</dt><dd className="detail-value">{student.major ?? 'Undeclared'}</dd></div>
+            <div className="detail-item"><dt className="detail-label">GPA</dt><dd className="detail-value">{student.gpa?.toFixed(2) ?? 'Not available'}</dd></div>
+            <div className="detail-item"><dt className="detail-label">Completed hours</dt><dd className="detail-value">{student.completedHours}</dd></div>
+            <div className="detail-item"><dt className="detail-label">Current semester</dt><dd className="detail-value">{student.currentSemester}</dd></div>
+            <div className="detail-item"><dt className="detail-label">Assigned advisor</dt><dd className="detail-value">{student.advisor ? `${student.advisor.fullName} (${student.advisor.email})` : 'Unassigned'}</dd></div>
+          </dl>
+        </section>
+        {transcript ? <section className="panel" aria-labelledby="transcript-heading">
+          <div className="panel-header"><h2 id="transcript-heading">Year</h2></div>
+          {data.transcripts.length === 0 ? <p>No results have been recorded.</p> : <>
+            <label htmlFor="transcript-year">Academic year</label>
+            <select id="transcript-year" value={selectedYear} onChange={(event) => setYear(event.target.value)}>
+              {data.transcripts.map((item) => <option key={item.academicYear}>{item.academicYear}</option>)}
+            </select>
+            {selectedTranscript.terms.map((term) => <div key={term.season}>
+              <h3>{term.name}</h3>
+              <CourseTable courses={term.courses} columns={[
+                { key: 'code', label: 'Code', render: (course) => course.code },
+                { key: 'name', label: 'Course', render: (course) => course.name },
+                { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },
+                { key: 'grade', label: 'Grade', render: (course) => course.grade ?? 'Not recorded' },
+                { key: 'result', label: 'Result', render: (course) => RESULT_LABELS[course.result] ?? course.result },
+              ]} />
+            </div>)}
+            {downloadError && <p className="form-error" role="alert">{downloadError}</p>}
+          </>}
+        </section> : <>
+          <section className="panel" aria-labelledby="completed-heading">
+            <h2 id="completed-heading">Completed courses</h2>
+            <p className="muted">Passed and failed courses, with their grades. A failed course is also listed under remaining until it is passed.</p>
+            <CourseTable courses={data.completed} columns={[
+              { key: 'code', label: 'Code', render: (course) => course.code },
+              { key: 'name', label: 'Course', render: (course) => course.name },
+              { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },
+              { key: 'grade', label: 'Grade', render: (course) => course.grade ?? 'Not recorded' },
+              { key: 'result', label: 'Result', render: (course) => RESULT_LABELS[course.result] },
+              { key: 'term', label: 'Term', render: (course) => `${course.season} ${course.academicYear}` },
+            ]} />
+          </section>
+          <section className="panel" aria-labelledby="current-heading">
+            <h2 id="current-heading">Current courses</h2>
+            <CourseTable courses={data.current} columns={[
+              { key: 'code', label: 'Code', render: (course) => course.code },
+              { key: 'name', label: 'Course', render: (course) => course.name },
+              { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },
+              { key: 'term', label: 'Term', render: (course) => `${course.season} ${course.academicYear}` },
+            ]} />
+          </section>
+          <section className="panel" aria-labelledby="remaining-heading">
+            <h2 id="remaining-heading">Remaining courses</h2>
+            <p className="muted">Catalogue courses for this major that are not passed and are not being taken now.</p>
+            <CourseTable courses={data.remaining} columns={[
+              { key: 'code', label: 'Code', render: (course) => course.code },
+              { key: 'name', label: 'Course', render: (course) => course.name },
+              { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },
+              { key: 'seasons', label: 'Offering season', render: (course) => course.offeringSeasons.join(', ') || 'Not recorded' },
+              { key: 'prerequisites', label: 'Prerequisites', render: (course) => course.prerequisites.map((item) => item.code).join(', ') || 'None' },
+            ]} />
+          </section>
+        </>}
       </>}
     </ResourceState>
   </section>;

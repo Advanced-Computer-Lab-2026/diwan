@@ -10,6 +10,13 @@ const advising = { id: 'mongo-advising', studentId: 'PUBLIC-A', fullName: 'Test 
 const normal = { ...advising, id: 'mongo-normal', studentId: 'PUBLIC-N', fullName: 'Test Normal', studentType: 'Normal', accountStatus: 'Active' };
 const selectedOptions = { studentType: ['Advising', 'Advising'], advisor: ['unassigned', 'Unassigned'], major: ['undeclared', 'Undeclared'], currentSemester: ['3', '3'], academicStanding: ['not-available', 'Not available'], workflowStatus: ['not-available', 'Not available'], blockingStep: ['not-available', 'Not available'], accountStatus: ['inactive', 'Inactive'], advisingReason: ['failedCourses', 'Failed courses'], pendingRequestType: ['none', 'No pending request'] };
 const filterOptions = Object.fromEntries(Object.entries(STUDENT_FILTERS).map(([key, label]) => [key, [{ value: '', label: `All ${label.toLowerCase()}` }, { value: selectedOptions[key][0], label: selectedOptions[key][1] }]]));
+const history = {
+  student: { id: advising.id, studentId: advising.studentId, fullName: advising.fullName, email: advising.email, major: 'CS', gpa: 2.4, completedHours: 80, currentSemester: 3, advisor: { fullName: 'Rania Fouad', email: 'rania.fouad@guc.edu.eg' } },
+  completed: [{ id: 'rec-1', code: 'CSEN 102', name: 'Introduction', creditHours: 6, grade: 'F', result: 'failed', academicYear: '2024/2025', season: 'Winter' }],
+  current: [],
+  remaining: [{ id: 'course-1', code: 'CSEN 102', name: 'Introduction', creditHours: 6, offeringSeasons: ['Winter'], prerequisites: [] }],
+  transcripts: [{ academicYear: '2024/2025', terms: [{ season: 'Winter', name: 'Winter 2024/2025', courses: [{ id: 'rec-1', code: 'CSEN 102', name: 'Introduction', creditHours: 6, grade: 'F', result: 'failed' }] }] }],
+};
 
 function response(data, status = 200) { return { ok: status < 400, status, json: async () => data }; }
 
@@ -35,6 +42,8 @@ function mockApi(user = account, overrides = {}) {
     if (path === '/api/mandatory-courses/students/PUBLIC-A') {
       return response({ student: { id: advising.id, studentId: advising.studentId, fullName: advising.fullName }, courses: [], approvedRemovals: [] });
     }
+    if (path === '/api/academic-history/PUBLIC-N') return response({ message: 'Academic access is limited to advising students.' }, 403);
+    if (path.startsWith('/api/academic-history/')) return response(history);
     return response({ message: 'Student not found' }, 404);
   });
   vi.stubGlobal('fetch', fetch);
@@ -133,10 +142,10 @@ describe('student directory and general details', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/students/PUBLIC-A?');
     expect(screen.getByRole('link', { name: 'Back to student results' })).toHaveAttribute('href', results);
     fireEvent.click(screen.getByRole('link', { name: 'Academic history', exact: true }));
-    await screen.findByRole('heading', { name: 'Academic data is not available' });
+    await screen.findByRole('heading', { name: 'Completed courses' });
     fireEvent.click(screen.getByRole('link', { name: 'View transcript' }));
     await screen.findByRole('heading', { name: 'Transcript' });
-    await screen.findByRole('heading', { name: 'Academic data is not available' });
+    await screen.findByRole('heading', { name: 'Winter 2024/2025' });
     fireEvent.click(screen.getByRole('link', { name: 'Back to academic history' }));
     await screen.findByRole('heading', { name: 'Academic history' });
     fireEvent.click(screen.getByRole('link', { name: 'Back to student results' }));
@@ -171,7 +180,7 @@ describe('student directory and general details', () => {
   it('lets an advisor open student scheduling preferences from academic history', async () => {
     mockApi({ ...account, role: 'advisor' });
     mount('/academic-history/PUBLIC-A');
-    await screen.findByRole('heading', { name: 'Academic data is not available' });
+    await screen.findByRole('heading', { name: 'Completed courses' });
     fireEvent.click(screen.getByRole('link', { name: 'Scheduling preferences' }));
     await screen.findByRole('heading', { name: 'Scheduling preferences' });
     expect(screen.getByRole('heading', { name: 'Test Advising' })).toBeInTheDocument();
@@ -415,13 +424,13 @@ describe('academic authorization and unavailable data', () => {
     expect(screen.queryByRole('link', { name: 'View transcript' })).not.toBeInTheDocument();
   });
 
-  it('uses advising-student self identity from auth/me without academic or directory calls', async () => {
-    const fetch = mockApi({ ...advising, _id: advising.id, role: 'student', gpa: null });
+  it('loads an advising student transcript from academic history, not the directory', async () => {
+    const fetch = mockApi({ ...advising, _id: advising.id, role: 'student', studentType: 'Advising', gpa: null });
     mount('/academic-history/PUBLIC-A/transcript');
-    await screen.findByRole('heading', { name: 'Academic data is not available' });
-    expect(screen.getByRole('heading', { name: 'Test Advising' })).toBeInTheDocument();
-    expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument();
-    expect(fetch.mock.calls).toHaveLength(1);
+    await screen.findByRole('heading', { name: 'Winter 2024/2025' });
+    expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([path]) => path === '/api/academic-history/PUBLIC-A')).toBe(true);
+    expect(fetch.mock.calls.some(([path]) => String(path).startsWith('/api/students'))).toBe(false);
   });
 
   it.each([
