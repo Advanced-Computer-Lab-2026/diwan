@@ -13,6 +13,8 @@ import StudentDetailsPage from './pages/student-details-page.jsx';
 import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
 import WalletPage from './pages/wallet-page.jsx';
+import CourseOfferingsPage from './pages/course-offerings-page.jsx';
+import CourseOfferingDetailPage from './pages/course-offering-detail-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
 import ScheduleTemplatesPage from './pages/schedule-templates-page.jsx';
@@ -22,6 +24,12 @@ import MyAdvisorPage from './pages/my-advisor-page.jsx';
 import UserAccountsPage from './pages/user-accounts-page.jsx';
 import SchedulingPreferencesPage from './pages/scheduling-preferences-page.jsx';
 import StudentSchedulingPreferencesPage from './pages/student-scheduling-preferences-page.jsx';
+import CoursesPage from './pages/courses-page.jsx';
+import CourseDetailPage from './pages/course-detail-page.jsx';
+import CourseFormPage from './pages/course-form-page.jsx';
+import CourseImportPage from './pages/course-import-page.jsx';
+import TermsPage from './pages/terms-page.jsx';
+import TermFormPage from './pages/term-form-page.jsx';
 
 function SessionGuard() {
   const { user } = useAuth();
@@ -64,6 +72,11 @@ function StudentSchedulingPreferencesGuard() {
   return ['advisor', 'coordinator'].includes(user.role) ? <StudentSchedulingPreferencesPage /> : <StatusPage denied />;
 }
 
+function AdminGuard() {
+  const { user } = useAuth();
+  return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
+}
+
 export default function App() {
   const { status, error, retry } = useAuth();
   if (status !== 'success') return <main className="main-content"><ResourceState status={status} error={error} onRetry={retry} /></main>;
@@ -91,10 +104,23 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />
+              <Route path="course-offerings" element={<CourseOfferingsPage />} />
+              <Route path="course-offerings/:offeringId" element={<CourseOfferingDetailPage />} />
             </Route>
             <Route path="wallet" element={<WalletGuard />} />
             <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />
             <Route path="scheduling-preferences/:studentId" element={<StudentSchedulingPreferencesGuard />} />
+            <Route path="modules/offerings" element={<Navigate to="/course-offerings" replace />} />
+            <Route element={<AdminGuard />}>
+              <Route path="catalogue" element={<CoursesPage />} />
+              <Route path="catalogue/new" element={<CourseFormPage />} />
+              <Route path="catalogue/import" element={<CourseImportPage />} />
+              <Route path="catalogue/:courseId" element={<CourseDetailPage />} />
+              <Route path="catalogue/:courseId/edit" element={<CourseFormPage />} />
+              <Route path="terms" element={<TermsPage />} />
+              <Route path="terms/new" element={<TermFormPage />} />
+              <Route path="terms/:termId/edit" element={<TermFormPage />} />
+            </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
             <Route path="*" element={<StatusPage />} />

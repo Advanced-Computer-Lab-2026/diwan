@@ -1,0 +1,4 @@
+code,name,creditHours,type,studyPlan,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+CSEN 981,Robotics,4,elective,CS:9,Winter;Summer,CSEN 301,2,2,0
+DMET 981,Media Studio,4,elective,DMET:9,Winter,,0,0,4
+CSEN 982,Robotics Project,6,core,CS:9;DMET:9,Spring,CSEN 981;DMET 981,2,2,2

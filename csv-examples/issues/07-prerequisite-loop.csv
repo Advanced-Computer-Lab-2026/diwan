@@ -1,0 +1,3 @@
+code,name,creditHours,type,studyPlan,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+CSEN 985,Loop Course A,4,core,CS:5,Winter,CSEN 986,2,2,0
+CSEN 986,Loop Course B,4,core,CS:5,Spring,CSEN 985,2,2,0

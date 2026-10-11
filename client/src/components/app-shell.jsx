@@ -13,8 +13,7 @@ export default function AppShell() {
   const main = useRef(null);
   const navigation = getNavigation(user);
   const activeItem = navigation.find((item) => item.to === location.pathname);
-  const pageTitle = activeItem?.title || (location.pathname.endsWith('/transcript') ? 'Transcript' : location.pathname.startsWith('/academic-history/') ? 'Academic history' : 'Workspace');
-
+  const pageTitle = activeItem?.title || (location.pathname.endsWith('/transcript') ? 'Transcript' : location.pathname.startsWith('/academic-history/') ? 'Academic history' : location.pathname.startsWith('/course-offerings/') ? 'Course offerings' : 'Workspace');
   useEffect(() => {
     document.title = `${pageTitle} | Diwan`;
     main.current?.focus({ preventScroll: true });

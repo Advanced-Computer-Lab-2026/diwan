@@ -26,3 +26,7 @@ export function canViewAcademicHistory(user, studentId) {
     user.studentId === studentId
   );
 }
+
+export function canManageCourseOfferings(user) {
+  return user?.role === 'administrator';
+}

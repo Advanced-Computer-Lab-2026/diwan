@@ -59,7 +59,7 @@ const seed = async () => {
     const springDeadline = new Date(now);
     springDeadline.setMonth(springDeadline.getMonth() + 3);
     const winterStart = new Date(now.getFullYear(), 10, 1);
-    const winterEnd = new Date(now.getFullYear() + 1, 1, 28);
+    const winterEnd = new Date(now.getFullYear() + 1, 0, 31);
     const springStart = new Date(now.getFullYear() + 1, 1, 1);
     const springEnd = new Date(now.getFullYear() + 1, 6, 30);
     await AcademicTerm.create([
