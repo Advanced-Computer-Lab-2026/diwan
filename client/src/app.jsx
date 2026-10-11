@@ -18,12 +18,14 @@ import CourseOfferingDetailPage from './pages/course-offering-detail-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
 import ScheduleTemplatesPage from './pages/schedule-templates-page.jsx';
+import SwapGroupsPage from './pages/swap-groups-page.jsx';
 import AdvisorsPage from './pages/advisors-page.jsx';
 import AdvisorAssignmentsPage from './pages/advisor-assignments-page.jsx';
 import MyAdvisorPage from './pages/my-advisor-page.jsx';
 import UserAccountsPage from './pages/user-accounts-page.jsx';
 import SchedulingPreferencesPage from './pages/scheduling-preferences-page.jsx';
 import StudentSchedulingPreferencesPage from './pages/student-scheduling-preferences-page.jsx';
+import StudentMandatoryCoursesPage from './pages/student-mandatory-courses-page.jsx';
 import CoursesPage from './pages/courses-page.jsx';
 import CourseDetailPage from './pages/course-detail-page.jsx';
 import CourseFormPage from './pages/course-form-page.jsx';
@@ -72,6 +74,11 @@ function StudentSchedulingPreferencesGuard() {
   return ['advisor', 'coordinator'].includes(user.role) ? <StudentSchedulingPreferencesPage /> : <StatusPage denied />;
 }
 
+function StudentMandatoryCoursesGuard() {
+  const { user } = useAuth();
+  return ['advisor', 'coordinator'].includes(user.role) ? <StudentMandatoryCoursesPage /> : <StatusPage denied />;
+}
+
 function AdminGuard() {
   const { user } = useAuth();
   return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
@@ -99,6 +106,9 @@ export default function App() {
               <Route path="advisor-assignments" element={<AdvisorAssignmentsPage />} />
               <Route path="schedule-templates" element={<ScheduleTemplatesPage />} />
             </Route>
+            <Route element={<RoleGuard roles={['normal-student']} />}>
+              <Route path="swaps" element={<SwapGroupsPage />} />
+            </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
             </Route>
@@ -110,6 +120,7 @@ export default function App() {
             <Route path="wallet" element={<WalletGuard />} />
             <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />
             <Route path="scheduling-preferences/:studentId" element={<StudentSchedulingPreferencesGuard />} />
+            <Route path="mandatory-courses/:studentId" element={<StudentMandatoryCoursesGuard />} />
             <Route path="modules/offerings" element={<Navigate to="/course-offerings" replace />} />
             <Route element={<AdminGuard />}>
               <Route path="catalogue" element={<CoursesPage />} />
