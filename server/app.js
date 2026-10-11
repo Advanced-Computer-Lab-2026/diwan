@@ -2,6 +2,7 @@ import 'dotenv/config';
 import express from 'express';
 import cors from 'cors';
 import cookieParser from 'cookie-parser';
+import scheduleRoutes from './routes/schedule-routes.js';
 import authRoutes from './routes/auth-routes.js';
 import studentRoutes from './routes/student-routes.js';
 import notificationRoutes from './routes/notification-routes.js';
@@ -20,6 +21,8 @@ const app = express();
 app.use(cors({ origin: process.env.CLIENT_URL || 'http://127.0.0.1:5173', credentials: true }));
 app.use(express.json());
 app.use(cookieParser());
+// Schedule views (reqs 31-33), mounted after the cookie parser that protect needs
+app.use('/api/schedules', scheduleRoutes);
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
