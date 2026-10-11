@@ -365,6 +365,7 @@ describe('academic authorization and unavailable data', () => {
     expect(screen.getByText('Failed courses, Undeclared major')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Academic history' })).toHaveAttribute('href', expect.stringContaining('/academic-history/PUBLIC-A?'));
     expect(screen.getAllByRole('link', { name: 'Weekly schedule' }).find((item) => item.getAttribute('href').includes('/students/PUBLIC-A/schedule?'))).toBeTruthy();
+    expect(screen.getByRole('link', { name: 'Mandatory courses' })).toHaveAttribute('href', expect.stringContaining('/mandatory-courses/PUBLIC-A?'));
   });
 
   it('Req 50-53: advising member access, my students and advising reason options', async () => {

@@ -32,7 +32,7 @@ export default function StudentDetailsPage() {
     'Source term': data.term ? `${data.term.season} ${data.term.academicYear}` : 'Not available',
   } : {};
   const actions = ['advisor', 'coordinator'].includes(user.role) && isAdvisingStudent
-    ? <><Link className="button button-primary" to={withResultsUrl(`/academic-history/${encodeURIComponent(student.studentId)}`, returnTo)}>Academic history</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/schedule`, returnTo)}>Weekly schedule</Link></>
+    ? <><Link className="button button-primary" to={withResultsUrl(`/academic-history/${encodeURIComponent(student.studentId)}`, returnTo)}>Academic history</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/schedule`, returnTo)}>Weekly schedule</Link><Link className="button button-secondary" to={withResultsUrl(`/mandatory-courses/${encodeURIComponent(student.studentId)}`, returnTo)}>Mandatory courses</Link></>
     : null;
   return <section className="page-stack" aria-label="Student details">
     <PageHeading eyebrow={user.role === 'advisor' ? 'Advising student' : 'Student record'} title={user.role === 'advisor' ? 'Advising details' : 'Student details'} description={user.role === 'advisor' ? 'Academic and advising information. Read-only.' : 'General student information. Read-only.'} backTo={returnTo} backLabel="Back to student results" actions={actions} />
