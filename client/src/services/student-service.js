@@ -4,6 +4,7 @@ export const STUDENT_FILTERS = Object.freeze({
   studentType: 'Student type', advisor: 'Assigned advisor', major: 'Major',
   currentSemester: 'Current semester', academicStanding: 'Academic standing',
   workflowStatus: 'Workflow status', blockingStep: 'Blocking step', accountStatus: 'Account status',
+  advisingReason: 'Advising reason', pendingRequestType: 'Pending request type',
 });
 
 export function studentQuery(params) {
