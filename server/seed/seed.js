@@ -5,7 +5,7 @@ import connectDB from '../config/db.js';
 
 // Importing every model registers its collection, so the wipe below clears all of them
 import '../models/academic-term.js';
-import '../models/academic-record.js';
+import AcademicRecord from '../models/academic-record.js';
 import '../models/course-offering.js';
 import '../models/instructor.js';
 import Notification from '../models/notification.js';
@@ -26,6 +26,7 @@ import { notifications } from './data/notifications.js';
 
 import { admin, coordinator, advisors, advisingStudents, normalStudents } from './data/users.js';
 import { courses } from './data/courses.js';
+import { academicRecords } from './data/academic-records.js';
 import { walletTransactions } from './data/wallet.js';
 import { schedulingPreferences } from './data/scheduling-preferences.js';
 import { seedSchedules } from './schedules-seed.js';
@@ -144,6 +145,21 @@ const seed = async () => {
       createdBy: adminDoc._id,
     }))
   );
+
+  const academicRecordDocs = academicRecords.map(({ studentId, courseCode, ...record }) => {
+    const student = studentById.get(studentId);
+    const courseId = courseIdByCode.get(courseCode);
+    if (!student) throw new Error(`Academic record: no student with ID ${studentId}`);
+    if (!courseId) throw new Error(`Academic record: no course with code ${courseCode}`);
+    return { ...record, studentId: student, courseId };
+  });
+  await AcademicRecord.insertMany(academicRecordDocs);
+  const recordsByResult = Object.fromEntries(
+    ['passed', 'failed', 'unattended', 'current'].map((result) => [
+      result, academicRecordDocs.filter((record) => record.result === result).length,
+    ])
+  );
+  console.log(`Seeded academic records: ${JSON.stringify(recordsByResult)}`);
 
   // 6. Wallet history (req 89). Keep a running balance, so balanceAfter and walletBalance always match
   const balances = new Map();
