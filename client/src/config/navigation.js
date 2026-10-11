@@ -13,31 +13,41 @@ export const plannedModules = [
   { id: 'offerings', title: 'Course offerings', icon: Files, roles: ['administrator'], description: 'Term offerings, lecture/tutorial/lab slots, and publication controls will be connected here.' },
 ];
 
+// The sidebar prints a heading whenever the section changes, so each section is
+// listed here once, in the order it should appear.
+const SECTION_ORDER = ['Workspace', 'Academic', 'Advising system', 'Scheduling', 'Administration', 'Planned modules'];
+
 export function getNavigation(user) {
   const navigation = [
     { to: '/', title: 'Overview', icon: LayoutDashboard, section: 'Workspace' },
     { to: '/profile', title: 'My profile', icon: CircleUserRound, section: 'Workspace' },
     { to: '/notifications', title: 'Notifications', icon: Bell, section: 'Workspace' },
   ];
-  if (user.role === 'advising-student') navigation.push({ to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' });
-  if (user.role === 'advising-student') navigation.push({ to: '/my-advisor', title: 'My advisor', icon: UserRoundCheck, section: 'Academic' });
-  if (user.role === 'administrator') navigation.push({ to: '/user-accounts', title: 'User accounts', icon: UsersRound, section: 'Administration' });
+  if ([...academicStaff, 'administrator'].includes(user.role)) {
+    navigation.push({ to: '/students', title: user.role === 'advisor' ? 'Advising students' : 'Students', icon: UsersRound, section: 'Workspace' });
+  }
+  if (user.role === 'advising-student') {
+    navigation.push(
+      { to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' },
+      { to: '/my-advisor', title: 'My advisor', icon: UserRoundCheck, section: 'Academic' },
+      { to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' },
+      { to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' },
+    );
+  }
   if (user.role === 'coordinator') {
     navigation.push(
       { to: '/advisors', title: 'Advisors', icon: BriefcaseBusiness, section: 'Advising system' },
       { to: '/advisor-assignments', title: 'Advisor assignments', icon: UserRoundCheck, section: 'Advising system' },
+      { to: '/schedule-templates', title: 'Schedule templates', icon: CalendarRange, section: 'Scheduling' },
     );
   }
-  if (user.role === 'coordinator') navigation.push({ to: '/schedule-templates', title: 'Schedule templates', icon: CalendarRange, section: 'Scheduling' });
-  if (user.role === 'advising-student') navigation.push({ to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' });
-  if (user.role === 'advising-student') navigation.push({ to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' });
-  if ([...academicStaff, 'administrator'].includes(user.role)) navigation.push({ to: '/students', title: user.role === 'advisor' ? 'Advising students' : 'Students', icon: UsersRound, section: 'Workspace' });
   if (user.role === 'administrator') {
     navigation.push(
-      { to: '/catalogue', title: 'Course catalogue', icon: BookOpen, section: 'Administration' },
       { to: '/terms', title: 'Academic terms', icon: CalendarDays, section: 'Administration' },
+      { to: '/catalogue', title: 'Course catalogue', icon: BookOpen, section: 'Administration' },
+      { to: '/user-accounts', title: 'User accounts', icon: UsersRound, section: 'Administration' },
     );
   }
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
-  return navigation;
+  return navigation.sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section));
 }
