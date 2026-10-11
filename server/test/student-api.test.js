@@ -18,11 +18,12 @@ import { filterOptions } from '../utils/student-directory.js';
 
 const dtoKeys = [
   'id', 'studentId', 'fullName', 'email', 'studentType', 'major', 'currentSemester',
-  'advisor', 'academicStanding', 'accountStatus', 'workflowStatus', 'blockingStep', 'lastUpdated',
+  'advisingReasons', 'advisor', 'academicStanding', 'accountStatus', 'workflowStatus',
+  'blockingStep', 'lastUpdated',
 ].sort();
 const filterKeys = [
   'studentType', 'advisor', 'major', 'currentSemester', 'academicStanding',
-  'workflowStatus', 'blockingStep', 'accountStatus',
+  'workflowStatus', 'blockingStep', 'accountStatus', 'advisingReason', 'pendingRequestType',
 ].sort();
 
 test('student API uses only an isolated disposable MongoDB', async (t) => {
@@ -42,7 +43,8 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
   const staff = (fullName, email, extra = {}) => ({ fullName, email, passwordHash, ...extra });
   const admin = await Admin.create(staff('Admin', 'admin@guc.edu.eg'));
   const coordinator = await Coordinator.create(staff('Coordinator', 'coordinator@guc.edu.eg'));
-  const advisor = await Advisor.create(staff('Advisor One', 'advisor@guc.edu.eg'));
+  const advisor = await Advisor.create(staff('Advisor One', 'advisor@guc.edu.eg', { inAdvisingSystem: true }));
+  const outsideAdvisor = await Advisor.create(staff('Outside Advisor', 'outside@guc.edu.eg'));
   const historicalAdvisor = await Advisor.create(staff('Historical Advisor', 'historical@guc.edu.eg', { isActive: false }));
   const other = await User.create(staff('Other', 'other@guc.edu.eg'));
   const inactiveActor = await Admin.create(staff('Inactive Admin', 'inactive@guc.edu.eg', { isActive: false }));
@@ -54,11 +56,14 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
   const students = await Student.create([
     makeStudent(0, { fullName: 'Ada [x].*', studentType: 'Advising', major: null,
       currentSemester: 4, gpa: null, advisorId: historicalAdvisor._id, isActive: false,
+      advisingReasons: ['failedCourses'],
       resetOtp: 'private-reset-data', resetOtpExpiry: new Date(), walletBalance: 500,
       assignedBy: coordinator._id,
       advisorHistory: [{ advisorId: advisor._id, assignedBy: coordinator._id }] }),
-    makeStudent(1, { studentType: 'Advising', major: 'DMET', gpa: 3.7, advisorId: advisor._id }),
-    makeStudent(2, { studentType: 'Advising', major: null, gpa: null }),
+    makeStudent(1, { studentType: 'Advising', major: 'DMET', gpa: 3.7, advisorId: advisor._id,
+      advisingReasons: ['undeclaredMajor'] }),
+    makeStudent(2, { studentType: 'Advising', major: null, gpa: null,
+      advisingReasons: ['unattendedCourses'] }),
     makeStudent(3, { fullName: 'same name' }),
     makeStudent(4, { fullName: 'SAME NAME' }),
     ...Array.from({ length: 27 }, (_, i) => makeStudent(i + 5)),
@@ -106,6 +111,8 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     assert.equal((await detail(students[3], advisor)).status, 404);
     assert.equal((await list('?studentType=Normal', advisor)).body.total, 0);
     assert.deepEqual(scoped.body.filterOptions.studentType.map((o) => o.value), ['', 'Advising']);
+    assert.equal((await list('', outsideAdvisor)).status, 403);
+    assert.equal((await detail(students[1], outsideAdvisor)).status, 403);
   });
 
   await t.test('exact contracts, fixed pagination, stable case-insensitive sort and safe session', async () => {
@@ -143,6 +150,7 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     assert.deepEqual(selected.student, first.body.students[0]);
     assert.equal(selected.student.accountStatus, 'Inactive');
     assert.equal(selected.student.academicStanding, 'Not available');
+    assert.deepEqual(selected.student.advisingReasons, ['failedCourses']);
     assert.deepEqual(selected.student.advisor, {
       id: historicalAdvisor.id, fullName: historicalAdvisor.fullName, email: historicalAdvisor.email,
     });
@@ -236,6 +244,8 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
   await t.test('all eight filters, literal trimmed OR search, AND, and full-scope metadata', async () => {
     const checks = [
       ['studentType=Advising', 3], ['advisor=unassigned', 1], [`advisor=${historicalAdvisor.id}`, 1],
+      ['advisingReason=failedCourses', 1],
+      ['pendingRequestType=none', 32],
       ['major=undeclared', 2], ['major=DMET', 1], ['currentSemester=4', 1],
       ['academicStanding=not-available', 2], ['academicStanding=Probation', 1],
       ['academicStanding=Good', 29], ['workflowStatus=not-available', 32],
@@ -259,13 +269,44 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     assert.ok(metadata.advisor.some((o) => o.value === historicalAdvisor.id));
     assert.ok(metadata.advisor.some((o) => o.value === 'unassigned'));
     assert.ok(metadata.major.some((o) => o.value === 'undeclared'));
+    assert.equal((await list('?studentType=Advising&advisingReason=undeclaredMajor&major=DMET&advisor=me', advisor)).body.total, 1);
+    assert.equal((await list('?advisor=me', advisor)).body.total, 1);
+    assert.equal((await list('?advisor=me', coordinator)).status, 400);
+    assert.deepEqual((await list('', advisor)).body.filterOptions.advisor.slice(0, 2).map((o) => o.value), ['', 'me']);
+    assert.equal((await list('', coordinator)).body.filterOptions.advisor.some((o) => o.value === 'me'), false);
+    assert.equal((await list('?advisingReason=failedCourses&advisingReason=transfer')).status, 400);
+  });
+
+  await t.test('Req 50-53: advising member access, my students and advising reason options', async () => {
+    assert.equal((await list('', outsideAdvisor)).status, 403);
+    assert.equal((await detail(students[1], outsideAdvisor)).status, 403);
+    assert.equal((await list('', coordinator)).status, 200);
+    assert.equal((await detail(students[1], coordinator)).status, 200);
+    assert.equal((await list('', admin)).status, 200);
+    assert.equal((await detail(students[1], admin)).status, 200);
+
+    await Student.collection.updateOne({ _id: students[1]._id }, {
+      $set: { advisingReasons: ['failedCourses', 'undeclaredMajor'] },
+    });
+    const advisorOptions = (await list('', advisor)).body.filterOptions;
+    const advisingReasons = advisorOptions.advisingReason.filter((option) => option.value);
+    assert.deepEqual(advisingReasons.map((option) => option.value), [
+      'failedCourses', 'unattendedCourses', 'undeclaredMajor',
+    ]);
+    assert.deepEqual(advisorOptions.advisor.find((option) => option.value === 'me'), {
+      value: 'me', label: 'My assigned students',
+    });
+    assert.equal((await list('', coordinator)).body.filterOptions.advisor.some(
+      (option) => option.value === 'me',
+    ), false);
   });
 
   await t.test('invalid query types, unknown fields, injections, and public detail IDs', async () => {
     for (const query of [
       'q=a&q=b', 'q[$ne]=a', 'advisor[$ne]=a', '$where=true', 'unknown=x', 'page=0',
       'page=1.2', 'page=999999999999999999', 'major=unknown', 'accountStatus=Active',
-      'workflowStatus=Unknown', 'currentSemester=-1', 'advisor=bad', `q=${'x'.repeat(201)}`,
+      'workflowStatus=Unknown', 'currentSemester=-1', 'advisor=bad', 'pendingRequestType=approval',
+      'advisingReason=unknown', `q=${'x'.repeat(201)}`,
     ]) assert.equal((await list(`?${query}`)).status, 400, query);
     assert.equal((await request(`/api/students/${students[0].id}`)).status, 400);
     assert.equal((await request('/api/students/64-99999')).status, 404);
