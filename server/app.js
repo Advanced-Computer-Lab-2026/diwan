@@ -11,6 +11,7 @@ import './models/index.js';
 import scheduleTemplateRoutes from './routes/schedule-template-routes.js';
 import advisorRoutes from './routes/advisor-routes.js';
 import userRoutes from './routes/user-routes.js';
+import courseOfferingRoutes from './routes/course-offering-routes.js';
 import courseRoutes from './routes/course-routes.js';
 import termRoutes from './routes/term-routes.js';
 
@@ -36,6 +37,7 @@ app.use('/api/scheduling-preferences', schedulingPreferenceRoutes);
 app.use('/api/schedule-templates', scheduleTemplateRoutes);
 app.use('/api/advisors', advisorRoutes);
 app.use('/api/users', userRoutes);
+app.use('/api/course-offerings', courseOfferingRoutes);
 app.use('/api/courses', courseRoutes);
 app.use('/api/terms', termRoutes);
 export default app;

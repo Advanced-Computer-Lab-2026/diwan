@@ -10,7 +10,6 @@ export const plannedModules = [
   { id: 'finance', title: 'Extra hours & wallet', icon: CreditCard, roles: ['advising-student', 'coordinator', 'administrator'], description: 'Extra-hours requests, wallet transactions and payment settlement will be connected here.' },
   { id: 'graduation', title: 'Graduation plans', icon: GraduationCap, roles: ['advising-student', ...academicStaff], description: 'Private draft plans, coordinator decisions and accepted student plans will be added by the graduation-planning team.' },
   { id: 'workflow', title: 'Pending work', icon: LayoutDashboard, roles: ['coordinator'], description: 'The coordinator workflow dashboard will show system-derived blocking steps and requests awaiting action.' },
-  { id: 'offerings', title: 'Course offerings', icon: Files, roles: ['administrator'], description: 'Term offerings, lecture/tutorial/lab slots, and publication controls will be connected here.' },
 ];
 
 // The sidebar prints a heading whenever the section changes, so each section is
@@ -45,6 +44,7 @@ export function getNavigation(user) {
     navigation.push(
       { to: '/terms', title: 'Academic terms', icon: CalendarDays, section: 'Administration' },
       { to: '/catalogue', title: 'Course catalogue', icon: BookOpen, section: 'Administration' },
+      { to: '/course-offerings', title: 'Course offerings', icon: Files, section: 'Administration' },
       { to: '/user-accounts', title: 'User accounts', icon: UsersRound, section: 'Administration' },
     );
   }

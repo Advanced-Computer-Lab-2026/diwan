@@ -12,6 +12,8 @@ import StudentDetailsPage from './pages/student-details-page.jsx';
 import AcademicHistoryPage from './pages/academic-history-page.jsx';
 import TranscriptPage from './pages/transcript-page.jsx';
 import WalletPage from './pages/wallet-page.jsx';
+import CourseOfferingsPage from './pages/course-offerings-page.jsx';
+import CourseOfferingDetailPage from './pages/course-offering-detail-page.jsx';
 import PlannedPage from './pages/planned-page.jsx';
 import StatusPage from './pages/status-page.jsx';
 import ScheduleTemplatesPage from './pages/schedule-templates-page.jsx';
@@ -99,10 +101,13 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />
+              <Route path="course-offerings" element={<CourseOfferingsPage />} />
+              <Route path="course-offerings/:offeringId" element={<CourseOfferingDetailPage />} />
             </Route>
             <Route path="wallet" element={<WalletGuard />} />
             <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />
             <Route path="scheduling-preferences/:studentId" element={<StudentSchedulingPreferencesGuard />} />
+            <Route path="modules/offerings" element={<Navigate to="/course-offerings" replace />} />
             <Route element={<AdminGuard />}>
               <Route path="catalogue" element={<CoursesPage />} />
               <Route path="catalogue/new" element={<CourseFormPage />} />
