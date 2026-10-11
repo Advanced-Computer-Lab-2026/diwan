@@ -1,0 +1,3 @@
+code,name,creditHours,type,studyPlan,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+CSEN 990,First Version,4,core,CS:3,Winter,,2,2,0
+csen 990,Second Version,4,core,CS:3,Spring,,2,2,0
