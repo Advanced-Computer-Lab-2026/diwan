@@ -219,10 +219,10 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     const values = (options) => options.workflowStatus.map((option) => option.value).sort();
     const expected = (states) => ['', ...states, 'not-available'].sort();
     const allOptions = (await list()).body.filterOptions;
-    assert.deepEqual(values(allOptions), expected([...advisingStates, 'Schedule Assigned']));
+    assert.deepEqual(values(allOptions), expected([...advisingStates, 'Not Assigned', 'Schedule Assigned']));
     assert.deepEqual(values((await list('', advisor)).body.filterOptions), expected(advisingStates));
     assert.deepEqual(values((await list('?q=missing&studentType=Normal&page=99')).body.filterOptions), values(allOptions));
-    assert.deepEqual(values(await filterOptions({ role: 'student', studentType: 'Normal' }, null)), expected(['Schedule Assigned']));
+    assert.deepEqual(values(await filterOptions({ role: 'student', studentType: 'Normal' }, null)), expected(['Not Assigned', 'Schedule Assigned']));
     assert.deepEqual(values(await filterOptions({ role: 'student', _id: { $exists: false } }, null)), expected([]));
     for (const state of ['Swap Request Open', 'Change Request Pending', 'Pending Approval',
       'Awaiting Payment Choice', 'Deferred to Next Installment', 'Ready to Process', 'Reopened']) {
@@ -292,7 +292,7 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     assert.equal(dto.student.workflowStatus, 'Not Started');
     assert.equal(dto.student.blockingStep, 'Advisor course selection');
     assert.equal((await detail(students[2])).body.student.blockingStep, 'Advisor assignment');
-    assert.equal((await detail(students[3])).body.student.workflowStatus, null);
+    assert.equal((await detail(students[3])).body.student.workflowStatus, 'Not Assigned');
     await StudentSchedule.create([
       { studentId: students[0]._id, termId: term._id, status: 'Draft' },
       { studentId: students[1]._id, termId: term._id, status: 'Ready for Student Review' },
@@ -314,7 +314,7 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     assert.equal(filtered.body.total, 1);
     assert.equal((await list('?blockingStep=None')).body.total, 3);
     assert.equal((await list('?workflowStatus=Schedule%20Assigned')).body.total, 2);
-    assert.equal((await list('?workflowStatus=not-available')).body.total, 27);
+    assert.equal((await list('?workflowStatus=not-available')).body.total, 1);
     assert.ok((await list()).body.filterOptions.blockingStep.some((o) => o.value === 'Student review'));
     const allFilters = new URLSearchParams({
       q: '  ADA [x].*  ', studentType: 'Advising', advisor: historicalAdvisor.id,

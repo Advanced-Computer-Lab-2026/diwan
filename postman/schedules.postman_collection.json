@@ -1,0 +1,100 @@
+{
+  "info": {
+    "name": "Diwan - Schedule views (Reqs 31-33)",
+    "description": "Run `npm run seed` in server/ first, then run the requests top to bottom. Postman keeps the login cookie between requests.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://127.0.0.1:5001/api" },
+    { "key": "password", "value": "Diwan@2026" }
+  ],
+  "item": [
+    {
+      "name": "1. Log in as a normal student (Ziad Hesham)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"email\": \"ziad.hesham@student.guc.edu.eg\", \"password\": \"{{password}}\" }" },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('logged in', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "2. My processed schedule (req 31-33)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/schedules/me" },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "exec": [
+              "const view = pm.response.json();",
+              "pm.test('200', () => pm.response.to.have.status(200));",
+              "pm.test('processed and downloadable (req 49)', () => { pm.expect(view.status).to.eql('Processed'); pm.expect(view.canDownload).to.eql(true); });",
+              "pm.test('6 courses, 28 credit hours (req 32)', () => { pm.expect(view.courses).to.have.length(6); pm.expect(view.totalCreditHours).to.eql(28); });",
+              "pm.test('days off are Tuesday and Thursday (req 31)', () => pm.expect(view.daysOff).to.eql(['Tuesday', 'Thursday']));",
+              "pm.test('each course lists its lecture, tutorial and lab groups (req 33)', () => {",
+              "  const db = view.courses.find((course) => course.code === 'CSEN 501');",
+              "  pm.expect(db.groups.map((group) => group.type)).to.eql(['Lecture', 'Tutorial', 'Lab']);",
+              "});"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "3. A student cannot open another student's schedule",
+      "request": { "method": "GET", "url": "{{baseUrl}}/schedules/students/64-10234" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('403', () => pm.response.to.have.status(403));"] } }]
+    },
+    {
+      "name": "4. Log in as an advising student with an incomplete draft (Hassan Tarek)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"email\": \"hassan.tarek@student.guc.edu.eg\", \"password\": \"{{password}}\" }" },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('logged in', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "5. My draft stays hidden until it is ready for review",
+      "request": { "method": "GET", "url": "{{baseUrl}}/schedules/me" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('404 not ready', () => { pm.response.to.have.status(404); pm.expect(pm.response.json().message).to.include('not ready'); });"] } }]
+    },
+    {
+      "name": "6. Log in as an advisor (Rania Fouad)",
+      "request": {
+        "method": "POST",
+        "header": [{ "key": "Content-Type", "value": "application/json" }],
+        "body": { "mode": "raw", "raw": "{ \"email\": \"rania.fouad@guc.edu.eg\", \"password\": \"{{password}}\" }" },
+        "url": "{{baseUrl}}/auth/login"
+      },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('logged in', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "7. Staff can see an advising student's draft (req 31)",
+      "request": { "method": "GET", "url": "{{baseUrl}}/schedules/students/58-10987" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('200 draft', () => { pm.response.to.have.status(200); pm.expect(pm.response.json().status).to.eql('Draft'); pm.expect(pm.response.json().canDownload).to.eql(false); });"] } }]
+    },
+    {
+      "name": "8. Invalid student ID",
+      "request": { "method": "GET", "url": "{{baseUrl}}/schedules/students/abc" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('400', () => pm.response.to.have.status(400));"] } }]
+    },
+    {
+      "name": "9. Unknown student",
+      "request": { "method": "GET", "url": "{{baseUrl}}/schedules/students/99-99999" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('404', () => pm.response.to.have.status(404));"] } }]
+    },
+    {
+      "name": "10. Log out",
+      "request": { "method": "POST", "url": "{{baseUrl}}/auth/logout" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('logged out', () => pm.response.to.have.status(200));"] } }]
+    },
+    {
+      "name": "11. Schedules need a login",
+      "request": { "method": "GET", "url": "{{baseUrl}}/schedules/me" },
+      "event": [{ "listen": "test", "script": { "exec": ["pm.test('401', () => pm.response.to.have.status(401));"] } }]
+    }
+  ]
+}

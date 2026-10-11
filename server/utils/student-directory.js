@@ -5,11 +5,14 @@ import StudentSchedule from '../models/student-schedule.js';
 import AcademicTerm from '../models/academic-term.js';
 
 export const workflowStates = [
-  'Schedule Assigned', 'Swap Request Open', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired',
+  'Not Assigned', 'Schedule Assigned', 'Swap Request Open', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired',
   'Not Started', 'Draft', 'Ready for Student Review', 'Change Request Pending', 'Pending Approval',
   'Awaiting Payment Choice', 'Deferred to Next Installment', 'Ready to Process', 'Processed', 'Reopened',
 ];
-export const blockingSteps = ['Advisor assignment', 'Advisor course selection', 'Student review', 'None'];
+export const blockingSteps = [
+  'Coordinator must assign a group', 'Advisor must start the draft',
+  'Advisor assignment', 'Advisor course selection', 'Student review', 'None',
+];
 const filterKeys = [
   'studentType', 'advisor', 'major', 'currentSemester', 'academicStanding',
   'workflowStatus', 'blockingStep', 'accountStatus',
@@ -99,13 +102,19 @@ export const directoryPipeline = (scope, term) => [
     ] },
     workflowStatus: term ? { $switch: {
       branches: [
+        { case: { $and: [
+          { $eq: ['$studentType', 'Normal'] },
+          { $eq: [{ $ifNull: ['$schedule', null] }, null] },
+        ] }, then: 'Not Assigned' },
+        { case: { $and: [
+          { $eq: ['$studentType', 'Advising'] },
+          { $eq: [{ $ifNull: ['$schedule', null] }, null] },
+        ] }, then: 'Not Started' },
         { case: { $eq: ['$studentType', 'Advising'] }, then: { $switch: {
-          branches: [
-            { case: { $eq: [{ $ifNull: ['$schedule', null] }, null] }, then: 'Not Started' },
-            ...['Draft', 'Ready for Student Review', 'Processed'].map((status) => ({
+          branches: ['Draft', 'Ready for Student Review', 'Processed'].map((status) => ({
               case: { $eq: ['$schedule.status', status] }, then: status,
             })),
-          ], default: null,
+          default: null,
         } } },
         { case: { $and: [
           { $eq: ['$studentType', 'Normal'] },
@@ -125,6 +134,7 @@ export const directoryPipeline = (scope, term) => [
   { $set: {
     blockingStep: { $switch: {
       branches: [
+        { case: { $eq: ['$workflowStatus', 'Not Assigned'] }, then: 'Coordinator must assign a group' },
         { case: { $eq: ['$workflowStatus', 'Not Started'] }, then: { $cond: [
           { $eq: [{ $ifNull: ['$advisorId', null] }, null] }, 'Advisor assignment', 'Advisor course selection',
         ] } },
@@ -217,7 +227,7 @@ export const filterOptions = async (scope, term) => {
       const values = key === 'workflowStatus' ? [
         ...((metadata.studentType ?? []).includes('Advising') ?
           ['Not Started', 'Draft', 'Ready for Student Review', 'Processed'] : []),
-        ...((metadata.studentType ?? []).includes('Normal') ? ['Schedule Assigned'] : []),
+        ...((metadata.studentType ?? []).includes('Normal') ? ['Not Assigned', 'Schedule Assigned'] : []),
         null,
       ] : metadata[key] ?? [];
       options = values.map((value) => ({

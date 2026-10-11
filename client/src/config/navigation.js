@@ -1,10 +1,8 @@
 import { Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
-const studentRoles = ['normal-student', 'advising-student'];
 const academicStaff = ['advisor', 'coordinator'];
 
 export const plannedModules = [
-  { id: 'schedule', title: 'Weekly schedule', icon: CalendarDays, roles: [...studentRoles, ...academicStaff, 'administrator'], description: 'Published schedules, course slots and days off will be connected here by the scheduling team.' },
   { id: 'swaps', title: 'Schedule swaps', icon: ListChecks, roles: ['normal-student'], description: 'Eligible group schedules and whole-schedule swap requests belong to the scheduling module.' },
   { id: 'requests', title: 'Advising requests', icon: ListChecks, roles: ['advising-student', ...academicStaff], description: 'Slot changes and advising approval flows will be implemented by their assigned owners.' },
   { id: 'finance', title: 'Extra hours & wallet', icon: CreditCard, roles: ['advising-student', 'coordinator', 'administrator'], description: 'Extra-hours requests, wallet transactions and payment settlement will be connected here.' },
@@ -22,6 +20,7 @@ export function getNavigation(user) {
     { to: '/profile', title: 'My profile', icon: CircleUserRound, section: 'Workspace' },
     { to: '/notifications', title: 'Notifications', icon: Bell, section: 'Workspace' },
   ];
+  navigation.push({ to: '/schedule', title: 'Weekly schedule', icon: CalendarDays, section: 'Workspace' });
   if ([...academicStaff, 'administrator'].includes(user.role)) {
     navigation.push({ to: '/students', title: user.role === 'advisor' ? 'Advising students' : 'Students', icon: UsersRound, section: 'Workspace' });
   }
