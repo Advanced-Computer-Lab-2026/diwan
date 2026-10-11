@@ -100,7 +100,7 @@ export const directoryPipeline = (scope, term) => [
       { $eq: [{ $ifNull: ['$gpa', null] }, null] }, 'Not available',
       { $cond: [{ $gte: ['$gpa', 3.7] }, 'Probation', 'Good'] },
     ] },
-    workflowStatus: { $switch: {
+    workflowStatus: term ? { $switch: {
       branches: [
         { case: { $and: [
           { $eq: ['$studentType', 'Normal'] },
@@ -128,14 +128,16 @@ export const directoryPipeline = (scope, term) => [
           ] },
         ] }, then: 'Schedule Assigned' },
       ], default: null,
-    } },
+    } } : null,
     lastUpdated: { $max: ['$updatedAt', '$createdAt', ...(term ? ['$schedule.updatedAt'] : [])] },
   } },
   { $set: {
     blockingStep: { $switch: {
       branches: [
         { case: { $eq: ['$workflowStatus', 'Not Assigned'] }, then: 'Coordinator must assign a group' },
-        { case: { $eq: ['$workflowStatus', 'Not Started'] }, then: 'Advisor must start the draft' },
+        { case: { $eq: ['$workflowStatus', 'Not Started'] }, then: { $cond: [
+          { $eq: [{ $ifNull: ['$advisorId', null] }, null] }, 'Advisor assignment', 'Advisor course selection',
+        ] } },
         { case: { $eq: ['$workflowStatus', 'Draft'] }, then: 'Advisor course selection' },
         { case: { $eq: ['$workflowStatus', 'Ready for Student Review'] }, then: 'Student review' },
         { case: { $in: ['$workflowStatus', ['Processed', 'Schedule Assigned']] }, then: 'None' },
