@@ -1,29 +1,26 @@
-// One place for talking to the Express server. The login cookie is sent with every request.
-// Set VITE_API_URL in client/.env if the server does not run on http://127.0.0.1:5001.
-const API_URL = import.meta.env.VITE_API_URL ?? 'http://127.0.0.1:5001';
-
-// Errors carry the server's status and, when it sends one, its list of reasons.
-export async function apiRequest(path, { method = 'GET', body, signal } = {}) {
-  let response;
-  try {
-    response = await fetch(`${API_URL}${path}`, {
-      method,
-      signal,
-      credentials: 'include',
-      headers: body ? { 'Content-Type': 'application/json' } : undefined,
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch (error) {
-    if (error.name === 'AbortError') throw error;
-    throw Object.assign(new Error('Could not reach the server. Check that it is running and try again.'), { status: 0 });
+export class ApiError extends Error {
+  // errors: the server's list of reasons, when it sends one (e.g. why an offering can't be published)
+  constructor(message, status, errors = []) {
+    super(message);
+    this.name = 'ApiError';
+    this.status = status;
+    this.errors = errors;
   }
+}
 
+export async function request(path, { body, expireSession = true, ...options } = {}) {
+  const response = await fetch(`/api${path}`, {
+    ...options,
+    credentials: 'include',
+    headers: { ...(body !== undefined ? { 'Content-Type': 'application/json' } : {}), ...options.headers },
+    ...(body !== undefined ? { body: JSON.stringify(body) } : {}),
+  });
   const data = await response.json().catch(() => null);
+  if (options.signal?.aborted) throw new DOMException('Request aborted', 'AbortError');
   if (!response.ok) {
-    throw Object.assign(new Error(data?.message || 'The request failed. Please try again.'), {
-      status: response.status,
-      errors: data?.errors,
-    });
+    if (response.status === 401 && expireSession) window.dispatchEvent(new Event('diwan:session-expired'));
+    throw new ApiError(data?.message || `Request failed (${response.status}).`, response.status, Array.isArray(data?.errors) ? data.errors : []);
   }
+  if (data === null) throw new ApiError('The server returned an invalid response.', 502);
   return data;
 }

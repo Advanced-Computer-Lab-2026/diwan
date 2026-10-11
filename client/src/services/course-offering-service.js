@@ -1,4 +1,4 @@
-import { apiRequest } from './api.js';
+import { request as apiRequest } from './api.js';
 
 // Calls the server's /api/course-offerings endpoints (Req 22, 23, 25, 26, 27).
 // The server checks the login cookie and the Administrator role on every request.
@@ -7,7 +7,7 @@ export const SLOT_TYPES = ['Lecture', 'Tutorial', 'Lab'];
 export const SLOT_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 export const MAJORS = ['CS', 'DMET'];
 
-const request = (path, options) => apiRequest(`/api/course-offerings${path}`, options);
+const request = (path, options) => apiRequest(`/course-offerings${path}`, options);
 
 // The first argument is the signed-in user, which the page hooks pass to every service call.
 // The server identifies the user from the login cookie instead, so it is not sent.

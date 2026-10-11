@@ -7,11 +7,19 @@ export const ROLE_LABELS = Object.freeze({
 });
 
 export function canViewStudentDirectory(user) {
-  return user?.role === 'advisor' || user?.role === 'coordinator';
+  return ['administrator', 'advisor', 'coordinator'].includes(user?.role);
+}
+
+export function canViewStudentDetails(user) {
+  return ['administrator', 'coordinator'].includes(user?.role);
+}
+
+export function canViewWallet(user) {
+  return user?.role === 'advising-student';
 }
 
 export function canViewAcademicHistory(user, studentId) {
-  return canViewStudentDirectory(user) || (
+  return ['advisor', 'coordinator'].includes(user?.role) || (
     user?.role === 'advising-student' &&
     typeof studentId === 'string' &&
     studentId.length > 0 &&

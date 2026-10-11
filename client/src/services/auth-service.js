@@ -1,19 +1,35 @@
-import { apiRequest } from './api.js';
+import { ApiError, request } from './api.js';
 
-// The server's roles are admin, coordinator, advisor and student (Normal or Advising).
-// The pages use these finer role names, so the student type is folded into the role.
-export function toClientUser(serverUser) {
-  const role = serverUser.role === 'admin' ? 'administrator'
-    : serverUser.role === 'student' ? (serverUser.studentType === 'Advising' ? 'advising-student' : 'normal-student')
-      : serverUser.role;
-  return { ...serverUser, id: serverUser._id, role };
+export function normalizeUser(raw) {
+  const role = raw?.role === 'admin' ? 'administrator'
+    : raw?.role === 'student' ? (raw.studentType === 'Advising' ? 'advising-student' : raw.studentType === 'Normal' ? 'normal-student' : null)
+      : ['advisor', 'coordinator'].includes(raw?.role) ? raw.role : null;
+  if (!role || typeof raw.fullName !== 'string' || typeof raw.email !== 'string' || !(raw.id || raw._id)) {
+    throw new ApiError('The server returned an invalid account.', 502);
+  }
+  return {
+    ...raw,
+    id: raw.id ?? raw._id,
+    backendRole: raw.role,
+    role,
+    major: raw.major ?? null,
+    gpa: typeof raw.gpa === 'number' && Number.isFinite(raw.gpa) ? raw.gpa : null,
+    academicStanding: raw.academicStanding ?? 'Not available',
+    // Preserve advisorId so an unresolved reference is not treated as unassigned.
+    advisor: raw.advisor?.fullName ? raw.advisor : null,
+  };
 }
 
-// POST /api/auth/login: the server sets the login cookie and returns the account.
+export async function getMyProfile(_user, options = {}) {
+  const { user } = await request('/auth/me', options);
+  return normalizeUser(user);
+}
+
 export async function login(email, password) {
-  const { user } = await apiRequest('/api/auth/login', { method: 'POST', body: { email, password } });
-  return toClientUser(user);
+  const { user } = await request('/auth/login', { method: 'POST', body: { email, password }, expireSession: false });
+  return normalizeUser(user);
 }
 
-// POST /api/auth/logout: clears the login cookie.
-export const logout = () => apiRequest('/api/auth/logout', { method: 'POST' });
+export function logout() {
+  return request('/auth/logout', { method: 'POST', expireSession: false });
+}

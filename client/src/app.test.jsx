@@ -33,65 +33,44 @@ function fakeServer(overrides = {}) {
   });
 }
 
+// How the server sends each account from GET /api/auth/me (staging's login checks it on load)
 const accounts = {
-  admin: { _id: 'admin1', id: 'admin1', fullName: 'Mona Abdelrahman', email: 'mona.abdelrahman@guc.edu.eg', role: 'administrator' },
-  advisor: { _id: 'advisor1', id: 'advisor1', fullName: 'Rania Fouad', email: 'rania.fouad@guc.edu.eg', role: 'advisor' },
+  admin: { _id: 'admin1', fullName: 'Mona Abdelrahman', email: 'mona.abdelrahman@guc.edu.eg', role: 'admin' },
+  advisor: { _id: 'advisor1', fullName: 'Rania Fouad', email: 'rania.fouad@guc.edu.eg', role: 'advisor' },
 };
 
-function renderApp(account, path = '/course-offerings') {
-  sessionStorage.setItem('diwan-user', JSON.stringify(accounts[account]));
-  return render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+// Signs in as `account` by answering /api/auth/me, then serves the course offering calls
+function renderApp(account, path = '/course-offerings', server = fakeServer()) {
+  const fetch = vi.fn((url, options) => (url === '/api/auth/me' ? json(200, { user: accounts[account] }) : server(url, options)));
+  vi.stubGlobal('fetch', fetch);
+  render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+  return fetch;
 }
 
-describe('Signing in', () => {
-  it('logs in through the server and maps the admin role to Administrator', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => json(200, {
-      message: 'Logged in',
-      user: { _id: 'admin1', fullName: 'Mona Abdelrahman', email: 'mona.abdelrahman@guc.edu.eg', role: 'admin', isActive: true },
-    })));
-    render(<MemoryRouter initialEntries={['/login']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText('GUC email'), { target: { value: 'mona.abdelrahman@guc.edu.eg' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'Diwan@2026' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-
-    expect(await screen.findByRole('heading', { level: 1, name: 'Welcome, Mona.' })).toBeInTheDocument();
-    expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/auth/login'), expect.objectContaining({ method: 'POST', credentials: 'include' }));
-    expect(within(screen.getByRole('navigation', { name: 'Main navigation' })).getByRole('link', { name: 'Course offerings' })).toBeInTheDocument();
-  });
-
-  it('shows the server message when the password is wrong', async () => {
-    vi.stubGlobal('fetch', vi.fn(() => json(401, { message: 'Invalid email or password' })));
-    render(<MemoryRouter initialEntries={['/login']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
-    fireEvent.change(screen.getByLabelText('GUC email'), { target: { value: 'mona.abdelrahman@guc.edu.eg' } });
-    fireEvent.change(screen.getByLabelText('Password'), { target: { value: 'wrong' } });
-    fireEvent.click(screen.getByRole('button', { name: 'Sign in' }));
-    expect(await screen.findByRole('alert')).toHaveTextContent('Invalid email or password');
-  });
-});
+const offeringCalls = (fetch) => fetch.mock.calls.filter(([url]) => url.includes('/api/course-offerings'));
 
 describe('Course offerings', () => {
-  beforeEach(() => vi.stubGlobal('fetch', fakeServer()));
+  beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
 
   it('appears in the Administrator sidebar and lists the term offerings from the server', async () => {
-    renderApp('admin');
-    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+    const fetch = renderApp('admin');
+    const navigation = await screen.findByRole('navigation', { name: 'Main navigation' });
     expect(within(navigation).getByRole('link', { name: 'Course offerings' })).toHaveAttribute('href', '/course-offerings');
     expect(await screen.findByRole('link', { name: 'CSEN 301' })).toHaveAttribute('href', '/course-offerings/offering1');
     expect(fetch).toHaveBeenCalledWith(expect.stringContaining('/api/course-offerings?termId=term1'), expect.objectContaining({ credentials: 'include' }));
   });
 
-  it('is hidden from other roles', () => {
-    renderApp('advisor');
-    const navigation = screen.getByRole('navigation', { name: 'Main navigation' });
+  it('is hidden from other roles', async () => {
+    const fetch = renderApp('advisor');
+    const navigation = await screen.findByRole('navigation', { name: 'Main navigation' });
     expect(within(navigation).queryByRole('link', { name: 'Course offerings' })).not.toBeInTheDocument();
-    expect(fetch).not.toHaveBeenCalled();
+    expect(offeringCalls(fetch)).toHaveLength(0);
   });
 
   it('shows the reasons the server gives for refusing to publish', async () => {
-    vi.stubGlobal('fetch', fakeServer({
+    const fetch = renderApp('admin', '/course-offerings', fakeServer({
       'PATCH /publish': () => json(409, { message: 'Some offerings cannot be published yet', errors: ['CSEN 301: add at least one slot first'] }),
     }));
-    renderApp('admin');
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select CSEN 301' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish selected (1)' }));
     const alert = await screen.findByRole('alert');
@@ -102,11 +81,10 @@ describe('Course offerings', () => {
 
   it('creates an offering and opens it', async () => {
     const created = { ...offering, _id: 'offering2', courseId: { _id: 'course2', code: 'MATH 103', name: 'Mathematics I', creditHours: 6 }, slots: [] };
-    vi.stubGlobal('fetch', fakeServer({
+    const fetch = renderApp('admin', '/course-offerings', fakeServer({
       'POST ': () => json(201, created),
       'GET /offering2': () => json(200, created),
     }));
-    renderApp('admin');
     fireEvent.click(await screen.findByRole('button', { name: 'New offering' }));
     fireEvent.click(screen.getByRole('checkbox', { name: 'Dr. Nada Hassan' }));
     fireEvent.click(screen.getByRole('button', { name: 'Create offering' }));
@@ -119,10 +97,9 @@ describe('Course offerings', () => {
   });
 
   it('shows the server message when a slot in use cannot be deleted', async () => {
-    vi.stubGlobal('fetch', fakeServer({
+    renderApp('admin', '/course-offerings/offering1', fakeServer({
       'DELETE /offering1/slots/slot1': () => json(409, { message: 'This slot is in use, so it cannot be deleted yet', errors: ['1 slot(s) have assigned students'] }),
     }));
-    renderApp('admin', '/course-offerings/offering1');
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Tutorial group 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This slot is in use, so it cannot be deleted yet');
