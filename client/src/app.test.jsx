@@ -8,8 +8,9 @@ const term = { _id: 'term1', season: 'Winter', academicYear: '2026/2027' };
 const course = { _id: 'course1', code: 'CSEN 301', name: 'Data Structures and Algorithms', creditHours: 6 };
 const instructor = { _id: 'instructor1', fullName: 'Dr. Nada Hassan', email: 'nada.hassan@guc.edu.eg' };
 const slot = {
-  _id: 'slot1', offeringId: 'offering1', type: 'Tutorial', groupNumber: 1, day: 'Monday',
-  startTime: '10:00', endTime: '11:30', room: 'C7.02', maxCapacity: 25, assignedCount: 25, remainingCapacity: 0,
+  _id: 'slot1', offeringId: 'offering1', type: 'Tutorial', groupNumber: 1, lectureGroup: 1,
+  sessions: [{ day: 'Monday', startTime: '10:00', endTime: '11:30', room: 'C7.02' }],
+  maxCapacity: 25, assignedCount: 25, remainingCapacity: 0,
 };
 const offering = {
   _id: 'offering1', courseId: course, termId: term, instructorIds: [instructor],
@@ -103,6 +104,32 @@ describe('Course offerings', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Tutorial group 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This slot is in use, so it cannot be deleted yet');
-    expect(screen.getByRole('cell', { name: 'C7.02' })).toBeInTheDocument();
+    expect(screen.getByText(/C7\.02/)).toBeInTheDocument();
+  });
+
+  it('adds a tutorial with its lecture group and two weekly sessions', async () => {
+    const fetch = renderApp('admin', '/course-offerings/offering1', fakeServer({
+      'POST /offering1/slots': () => json(201, offering),
+    }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Add slot' }));
+    const form = screen.getByRole('group', { name: 'New slot' });
+    fireEvent.change(within(form).getByLabelText('Type'), { target: { value: 'Tutorial' } });
+    fireEvent.change(within(form).getByLabelText('Group'), { target: { value: '3' } });
+    fireEvent.change(within(form).getByLabelText('Lecture group'), { target: { value: '1' } });
+    fireEvent.change(within(form).getByLabelText('Room'), { target: { value: ' C7.03 ' } });
+    fireEvent.click(within(form).getByRole('button', { name: 'Add session' }));
+    fireEvent.change(within(form).getAllByLabelText('Day')[1], { target: { value: 'Wednesday' } });
+    fireEvent.change(within(form).getAllByLabelText('Room')[1], { target: { value: 'C7.04' } });
+    fireEvent.click(screen.getAllByRole('button', { name: 'Add slot' }).at(-1));
+
+    await screen.findByText('Tutorial group 3 added.');
+    const addCall = fetch.mock.calls.find(([url, options]) => url.endsWith('/offering1/slots') && options?.method === 'POST');
+    expect(JSON.parse(addCall[1].body)).toEqual({
+      type: 'Tutorial', groupNumber: 3, lectureGroup: 1, maxCapacity: 25,
+      sessions: [
+        { day: 'Saturday', startTime: '08:15', endTime: '09:45', room: 'C7.03' },
+        { day: 'Wednesday', startTime: '08:15', endTime: '09:45', room: 'C7.04' },
+      ],
+    });
   });
 });

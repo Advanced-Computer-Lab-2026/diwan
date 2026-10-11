@@ -4,7 +4,7 @@ import { useLocation, useNavigate, useParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import {
   EligibleGroupsEditor, InstructorPicker, RequestError, SlotFields,
-  emptySlot, formatGroups, formatTerm, toSlotBody,
+  emptySlot, formatGroups, formatTerm, toSlotBody, toSlotForm,
 } from '../components/course-offering-forms.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -16,8 +16,6 @@ import {
   setPublication, updateCourseOffering, updateSlot,
 } from '../services/course-offering-service.js';
 import '../styles/course-offerings.css';
-
-const SLOT_FORM_FIELDS = ['type', 'groupNumber', 'day', 'startTime', 'endTime', 'room', 'maxCapacity'];
 
 export default function CourseOfferingDetailPage() {
   const { offeringId } = useParams();
@@ -101,11 +99,25 @@ export default function CourseOfferingDetailPage() {
   const slotColumns = [
     {
       key: 'type', label: 'Slot',
-      render: (slot) => <div><span className="course-name">{slot.type}</span><div className="muted">Group {slot.groupNumber}</div></div>,
+      render: (slot) => (
+        <div>
+          <span className="course-name">{slot.type}</span>
+          <div className="muted">Group {slot.groupNumber}{slot.lectureGroup ? ` · Lecture group ${slot.lectureGroup}` : ''}</div>
+        </div>
+      ),
     },
-    { key: 'day', label: 'Day' },
-    { key: 'time', label: 'Time', render: (slot) => <span className="offering-nowrap">{slot.startTime} - {slot.endTime}</span> },
-    { key: 'room', label: 'Room' },
+    {
+      key: 'sessions', label: 'Meets',
+      render: (slot) => (
+        <div className="offering-session-list">
+          {slot.sessions.map((session, index) => (
+            <div key={index} className="offering-nowrap">
+              {session.day} {session.startTime} - {session.endTime} <span className="muted">· {session.room}</span>
+            </div>
+          ))}
+        </div>
+      ),
+    },
     {
       key: 'capacity', label: 'Assigned / capacity',
       render: (slot) => (
@@ -132,7 +144,7 @@ export default function CourseOfferingDetailPage() {
             disabled={busy}
             onClick={() => {
               setFeedback(null);
-              setSlotForm({ slotId: slot._id, values: Object.fromEntries(SLOT_FORM_FIELDS.map((field) => [field, slot[field]])) });
+              setSlotForm({ slotId: slot._id, values: toSlotForm(slot) });
             }}
           >
             <Pencil size={16} aria-hidden="true" />
