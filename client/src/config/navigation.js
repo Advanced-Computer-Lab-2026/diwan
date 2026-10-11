@@ -1,9 +1,8 @@
-import { Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
+import { ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const academicStaff = ['advisor', 'coordinator'];
 
 export const plannedModules = [
-  { id: 'swaps', title: 'Schedule swaps', icon: ListChecks, roles: ['normal-student'], description: 'Eligible group schedules and whole-schedule swap requests belong to the scheduling module.' },
   { id: 'requests', title: 'Advising requests', icon: ListChecks, roles: ['advising-student', ...academicStaff], description: 'Slot changes and advising approval flows will be implemented by their assigned owners.' },
   { id: 'finance', title: 'Extra hours & wallet', icon: CreditCard, roles: ['advising-student', 'coordinator', 'administrator'], description: 'Extra-hours requests, wallet transactions and payment settlement will be connected here.' },
   { id: 'graduation', title: 'Graduation plans', icon: GraduationCap, roles: ['advising-student', ...academicStaff], description: 'Private draft plans, coordinator decisions and accepted student plans will be added by the graduation-planning team.' },
@@ -31,6 +30,9 @@ export function getNavigation(user) {
       { to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' },
       { to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' },
     );
+  }
+  if (user.role === 'normal-student') {
+    navigation.push({ to: '/swaps', title: 'Schedule swaps', icon: ArrowLeftRight, section: 'Scheduling' });
   }
   if (user.role === 'coordinator') {
     navigation.push(

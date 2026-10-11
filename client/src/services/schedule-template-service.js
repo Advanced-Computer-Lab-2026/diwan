@@ -3,9 +3,10 @@ import { request } from './api.js';
 // The first argument is the logged-in user, because the team's useResource hook passes it
 // to every service function. It isn't used: the backend works out who you are itself.
 
-// For the term dropdown
-export function getAcademicTerms(user, options) {
-  return request('/academic-terms', options);
+// For the term dropdown (GET /api/terms, reqs 16-17), newest term first
+export async function getAcademicTerms(user, options) {
+  const { data } = await request('/terms', options);
+  return data;
 }
 
 // The study groups of a major + semester, and whether each already has a template (req 28)
