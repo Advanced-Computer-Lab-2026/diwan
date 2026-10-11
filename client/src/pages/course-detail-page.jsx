@@ -4,6 +4,7 @@ import { Pencil, Trash2 } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
+import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { deleteCourse, getCourse } from '../services/course-service.js';
 import { COURSE_TYPE_LABELS, COURSE_TYPE_TONES, formatStudyPlan } from '../utils/course-format.js';
 import '../styles/catalogue.css';
@@ -53,13 +54,14 @@ export default function CourseDetailPage() {
   useEffect(() => { loadCourse(); }, [loadCourse]);
 
   async function confirmDelete() {
+    if (deleting) return;
     setDeleting(true);
+    setDeleteError(null);
     try {
       const { data } = await deleteCourse(courseId);
       navigate('/catalogue', { state: { message: `${data.code} ${data.name} was deleted from the catalogue.` } });
     } catch (error) {
       setDeleteError({ message: error.message, blockers: error.code === 'COURSE_IN_USE' ? error.details : [] });
-      setConfirming(false);
       setDeleting(false);
     }
   }
@@ -83,17 +85,7 @@ export default function CourseDetailPage() {
       <ResourceState status={state.status} error={state.error} onRetry={loadCourse}>
         {course && (
           <>
-            {confirming && (
-              <div className="notice notice-warning course-confirm" role="alertdialog" aria-labelledby="delete-course-text">
-                <p id="delete-course-text">Delete <strong>{course.code} {course.name}</strong> from the catalogue? This cannot be undone.</p>
-                <div className="course-confirm-actions">
-                  <button className="button button-secondary" type="button" onClick={() => setConfirming(false)} disabled={deleting}>Cancel</button>
-                  <button className="button button-danger" type="button" onClick={confirmDelete} disabled={deleting}>{deleting ? 'Deleting...' : 'Delete course'}</button>
-                </div>
-              </div>
-            )}
-            {deleteError && (
-              <div className="form-error" role="alert">
+            <ConfirmationDialog open={confirming} title="Delete catalogue course?" confirmLabel="Delete course" onConfirm={confirmDelete} onCancel={() => setConfirming(false)} busy={deleting} error={deleteError && <>
                 <p>{deleteError.message}</p>
                 {deleteError.blockers?.length > 0 && (
                   <ul className="course-blockers">
@@ -107,8 +99,9 @@ export default function CourseDetailPage() {
                     ))}
                   </ul>
                 )}
-              </div>
-            )}
+              </>}>
+              <p>Permanently delete <strong>{course.code} {course.name}</strong> from the catalogue? This cannot be undone. Courses in use cannot be deleted; their linked records will not be removed.</p>
+            </ConfirmationDialog>
             <section className="panel">
               <div className="panel-header"><h2>Course details</h2><Badge tone={COURSE_TYPE_TONES[course.type]}>{COURSE_TYPE_LABELS[course.type]}</Badge></div>
               <dl className="detail-grid">

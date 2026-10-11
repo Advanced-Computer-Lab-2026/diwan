@@ -41,6 +41,20 @@ transcripts show an explicit unavailable state rather than fictional records.
 
 See [directory behavior and API contract](docs/student-directory.md).
 
+## Sprint 1 Admin Updates
+
+The login page now links to a public forgot-password flow. Development OTP emails
+are printed in the backend terminal when SMTP is not configured. Codes expire
+after ten minutes, have five incorrect attempts, and a 60-second resend cooldown.
+A successful reset invalidates prior sessions and returns the user to login.
+
+Account activation/deactivation and catalogue deletion use confirmation dialogs.
+Term forms display all applicable reasons beneath the corresponding fields.
+Offerings use dedicated draft/group forms, tabbed details, explicit publication
+targets, and course-aware readiness checks.
+
+See [scope, checks, and remaining limitations](docs/sprint-one-admin-updates.md).
+
 ## Checks
 
 From `server/`, run `npm test`. API tests use a disposable in-memory MongoDB

@@ -179,28 +179,37 @@ function readDate(value, path, label, details) {
     push(details, path, `${label} is required.`);
     return undefined;
   }
-  if (!DATE_PATTERN.test(value) || Number.isNaN(Date.parse(`${value}T00:00:00.000Z`))) {
+  const date = new Date(`${value}T00:00:00.000Z`);
+  if (!DATE_PATTERN.test(value) || Number.isNaN(date.getTime()) || date.toISOString().slice(0, 10) !== value) {
     push(details, path, `${label} must be a date like 2026-09-12.`);
     return undefined;
   }
-  return new Date(`${value}T00:00:00.000Z`);
+  return date;
 }
 
 const TERM_FIELDS = ['academicYear', 'season', 'termStart', 'termEnd', 'teachingStart', 'teachingEnd', 'advisingDeadline', 'swapDeadline'];
 
-export function readTermBody(body, { partial = false } = {}) {
-  if (!body || typeof body !== 'object' || Array.isArray(body)) throw invalid([{ path: '', message: 'Send the term as JSON.' }]);
+export function validateTermBody(body, { existing, terms = [] } = {}) {
+  if (!body || typeof body !== 'object' || Array.isArray(body)) {
+    return { fields: {}, details: [{ path: '', message: 'Send the term as JSON.' }] };
+  }
+  const partial = existing !== undefined;
   const details = [];
-  const fields = {};
+  const fields = partial ? Object.fromEntries(TERM_FIELDS.map((path) => [path, existing[path]])) : {};
 
-  if (!partial || body.academicYear !== undefined) {
+  if (!partial || Object.hasOwn(body, 'academicYear')) {
+    fields.academicYear = undefined;
     if (typeof body.academicYear !== 'string' || !YEAR_PATTERN.test(body.academicYear)) {
       push(details, 'academicYear', 'Academic year must look like 2026/2027.');
-    } else if (Number(body.academicYear.slice(5)) !== Number(body.academicYear.slice(0, 4)) + 1) {
-      push(details, 'academicYear', 'The second year must be the first year + 1.');
-    } else fields.academicYear = body.academicYear;
+    } else {
+      fields.academicYear = body.academicYear;
+      if (Number(body.academicYear.slice(5)) !== Number(body.academicYear.slice(0, 4)) + 1) {
+        push(details, 'academicYear', 'The second year must be the first year + 1.');
+      }
+    }
   }
-  if (!partial || body.season !== undefined) {
+  if (!partial || Object.hasOwn(body, 'season')) {
+    fields.season = undefined;
     if (!SEASONS.includes(body.season)) push(details, 'season', 'Season must be Winter, Spring or Summer.');
     else fields.season = body.season;
   }
@@ -212,38 +221,81 @@ export function readTermBody(body, { partial = false } = {}) {
     ['advisingDeadline', 'Advising deadline'],
     ['swapDeadline', 'Swap deadline'],
   ]) {
-    if (!partial || body[path] !== undefined) fields[path] = readDate(body[path], path, label, details);
+    if (!partial || Object.hasOwn(body, path)) fields[path] = readDate(body[path], path, label, details);
   }
-  if (partial && !TERM_FIELDS.some((field) => body[field] !== undefined)) {
+  if (partial && !TERM_FIELDS.some((field) => Object.hasOwn(body, field))) {
     push(details, '', 'Send at least one field to update.');
   }
-  if (details.length > 0) throw invalid(details);
-  return fields;
+
+  const days = Object.fromEntries(TERM_FIELDS.slice(2).map((path) => [path, termDay(fields[path])]));
+  if (days.termStart && YEAR_PATTERN.test(fields.academicYear) && SEASONS.includes(fields.season)) {
+    const expected = Number(fields.academicYear.split('/')[fields.season === 'Winter' ? 0 : 1]);
+    if (Number(days.termStart.slice(0, 4)) !== expected) {
+      push(details, 'termStart', `${fields.season} ${fields.academicYear} must start in ${expected}.`);
+    }
+  }
+  if (days.termStart && days.termEnd && days.termEnd <= days.termStart) {
+    push(details, 'termEnd', 'Term end must be after term start.');
+  }
+  if (days.teachingStart && days.teachingEnd && days.teachingEnd <= days.teachingStart) {
+    push(details, 'teachingEnd', 'Teaching end must be after teaching start.');
+  }
+  if (days.teachingStart && days.termStart && days.teachingStart < days.termStart) {
+    push(details, 'teachingStart', 'Teaching start must be on or after term start.');
+  }
+  if (days.teachingEnd && days.termEnd && days.teachingEnd > days.termEnd) {
+    push(details, 'teachingEnd', 'Teaching end must be on or before term end.');
+  }
+  if (days.advisingDeadline && days.termEnd && days.advisingDeadline > days.termEnd) {
+    push(details, 'advisingDeadline', 'The advising deadline must be on or before the term end.');
+  }
+  if (days.swapDeadline && days.termEnd && days.swapDeadline > days.termEnd) {
+    push(details, 'swapDeadline', 'The swap deadline must be on or before the term end.');
+  }
+
+  const hasValidationErrors = details.length > 0;
+  let conflictCode;
+  for (const other of terms) {
+    if (existing?._id != null && String(other._id) === String(existing._id)) continue;
+    if (fields.season && fields.academicYear && other.season === fields.season && other.academicYear === fields.academicYear) {
+      const message = `${fields.season} ${fields.academicYear} already exists.`;
+      push(details, 'season', message);
+      push(details, 'academicYear', message);
+      conflictCode = 'TERM_EXISTS';
+    }
+    if (termsOverlap(fields, other)) {
+      const message = `These dates overlap ${other.season} ${other.academicYear}.`;
+      push(details, 'termStart', message);
+      push(details, 'termEnd', message);
+      conflictCode ||= 'TERM_OVERLAP';
+    }
+  }
+
+  const seen = new Set();
+  return {
+    fields,
+    details: details.filter(({ path, message }) => {
+      const key = `${path}\0${message}`;
+      if (seen.has(key)) return false;
+      seen.add(key);
+      return true;
+    }),
+    conflictCode: hasValidationErrors ? undefined : conflictCode,
+  };
 }
 
 export const UNIVERSITY_TIMEZONE = 'Africa/Cairo';
 
-// Term dates are calendar days in Cairo, like isAdvisingOpen in utils/scheduling-preferences.js.
-// The seed stores Cairo midnight and the form stores UTC midnight; both map to the same day here.
+// Stored Cairo midnight and submitted UTC midnight represent the same university day.
 const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: UNIVERSITY_TIMEZONE });
-
-export function assertTermRules(term) {
-  const details = [];
-  const year = Number(term.academicYear.slice(0, 4));
-  const startYear = Number(cairoDay.format(term.termStart).slice(0, 4));
-  const expected = term.season === 'Winter' ? year : year + 1;
-  if (startYear !== expected) {
-    push(details, 'termStart', `${term.season} ${term.academicYear} must start in ${expected}.`);
-  }
-  const termEnd = cairoDay.format(term.termEnd);
-  if (cairoDay.format(term.advisingDeadline) > termEnd) push(details, 'advisingDeadline', 'The advising deadline must be on or before the term end.');
-  if (cairoDay.format(term.swapDeadline) > termEnd) push(details, 'swapDeadline', 'The swap deadline must be on or before the term end.');
-  if (details.length > 0) throw invalid(details);
-}
+const termDay = (date) => date instanceof Date && !Number.isNaN(date.getTime()) ? cairoDay.format(date) : undefined;
 
 export function termsOverlap(a, b) {
-  return cairoDay.format(a.termStart) <= cairoDay.format(b.termEnd)
-    && cairoDay.format(b.termStart) <= cairoDay.format(a.termEnd);
+  const startA = termDay(a.termStart);
+  const endA = termDay(a.termEnd);
+  const startB = termDay(b.termStart);
+  const endB = termDay(b.termEnd);
+  return Boolean(startA && endA && startB && endB && startA <= endB && startB <= endA);
 }
 
 export function isDeadlineOpen(date) {

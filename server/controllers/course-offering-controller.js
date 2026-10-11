@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import Joi from 'joi';
 import AcademicTerm from '../models/academic-term.js';
 import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
@@ -6,57 +7,151 @@ import Instructor from '../models/instructor.js';
 import ScheduleTemplate from '../models/schedule-template.js';
 import Slot from '../models/slot.js';
 import StudentSchedule from '../models/student-schedule.js';
-import { findMissingLectureGroups, findRoomClashes } from '../utils/slot-clash.js';
+import { findMissingLectureGroups, findRoomClashes, findScheduleClashes } from '../utils/slot-clash.js';
 
-const { isValidObjectId } = mongoose;
-
-// Only these fields can be set by the client. isPublished starts false (Req 27 publishes),
-// createdBy comes from the logged-in admin, and assignedCount starts at 0.
-const OFFERING_FIELDS = ['courseId', 'termId', 'instructorIds', 'eligibleGroups'];
-const UPDATABLE_OFFERING_FIELDS = ['instructorIds', 'eligibleGroups'];
-// A slot is one group; it meets once per session (2 hours = 1 session). Tutorials and labs say
-// which lecture group they belong to, so study group N's schedule can be built (reqs 28-30).
+const COURSE_FIELDS = 'code name creditHours offeringSeasons lectureHours tutorialHours labHours studyPlan';
+const OFFERING_FIELDS = ['instructorIds', 'eligibleGroups'];
 const SLOT_FIELDS = ['type', 'groupNumber', 'lectureGroup', 'sessions', 'maxCapacity'];
-
-const pick = (source, fields) =>
-  Object.fromEntries(fields.filter((field) => source[field] !== undefined).map((field) => [field, source[field]]));
-
-const validIds = (res, ...ids) => {
-  if (ids.every((id) => isValidObjectId(id))) return true;
-  res.status(400).json({ message: 'Invalid id' });
-  return false;
+const COMPONENTS = { Lecture: 'lectureHours', Tutorial: 'tutorialHours', Lab: 'labHours' };
+const idSchema = Joi.string().hex().length(24);
+const integer = Joi.number().integer().min(1).max(Number.MAX_SAFE_INTEGER);
+const sameId = (a, b) => typeof a === 'string' && typeof b === 'string' && a.toLowerCase() === b.toLowerCase();
+const metadata = {
+  instructorIds: Joi.array().items(idSchema.required()).min(1).unique(sameId),
+  eligibleGroups: Joi.array().items(Joi.object({
+    major: Joi.string().valid('CS', 'DMET').required(),
+    semester: integer.max(10).required(),
+  })).min(1).unique((a, b) => a?.major === b?.major && a?.semester === b?.semester),
 };
+const slotFields = {
+  type: Joi.string().valid('Lecture', 'Tutorial', 'Lab'),
+  groupNumber: integer,
+  lectureGroup: integer.allow(null),
+  maxCapacity: integer,
+  sessions: Joi.array().items(Joi.object({
+    day: Joi.string().valid('Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday').required(),
+    startTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
+    endTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
+    room: Joi.string().pattern(/\S/).required(),
+  })).min(1).unique(),
+};
+const slotSchema = Joi.object(slotFields).fork(['type', 'groupNumber', 'maxCapacity', 'sessions'], (field) => field.required());
+const createSchema = Joi.object({
+  courseId: idSchema.required(), termId: idSchema.required(),
+  ...metadata, slots: Joi.array().items(slotSchema),
+}).fork(OFFERING_FIELDS, (field) => field.required());
+const publicationSchema = Joi.object({
+  termId: idSchema.required(), publish: Joi.boolean().required(),
+  offeringIds: Joi.array().items(idSchema.required()).min(1).unique(sameId),
+});
 
-const sendValidationError = (res, error) =>
-  res.status(400).json({
-    message: 'Invalid course offering data',
-    errors: Object.values(error.errors).map((err) => err.message),
-  });
-
-// Runs Mongoose validation on each document and sends a 400 with every message if any fail.
-const validateOrRespond = async (res, ...docs) => {
-  const errors = [];
-  for (const doc of docs) {
-    try {
-      await doc.validate();
-    } catch (error) {
-      if (!(error instanceof mongoose.Error.ValidationError)) throw error;
-      errors.push(...Object.values(error.errors).map((err) => err.message));
+const fail = (status, message, details = []) => {
+  const error = new Error(message);
+  error.status = status;
+  error.details = details.map((detail) => typeof detail === 'string' ? { path: '', message: detail } : detail);
+  throw error;
+};
+const checkInput = (schema, value) => {
+  const { error } = schema.required().validate(value, { convert: false, abortEarly: false });
+  if (error) fail(400, 'Invalid course offering data', error.details.map((detail) => ({
+    path: detail.path.join('.'), message: detail.message,
+  })));
+};
+const checkIds = (values) => {
+  for (const [path, value] of Object.entries(values)) {
+    if (idSchema.validate(value, { convert: false }).error || value === undefined) {
+      fail(400, 'Invalid id', [{ path, message: `A valid ${path} is required` }]);
     }
   }
-  if (errors.length === 0) return true;
-  res.status(400).json({ message: 'Invalid course offering data', errors: [...new Set(errors)] });
-  return false;
+};
+const validationDetails = async (doc, prefix = '') => {
+  try {
+    await doc.validate();
+    return [];
+  } catch (error) {
+    if (!(error instanceof mongoose.Error.ValidationError)) throw error;
+    return Object.values(error.errors).map((err) => ({ path: `${prefix}${err.path}`, message: err.message }));
+  }
+};
+const validateDocuments = async (offering, slots = []) => {
+  const details = offering ? await validationDetails(offering) : [];
+  for (const [index, slot] of slots.entries()) details.push(...await validationDetails(slot, offering ? `slots.${index}.` : ''));
+  if (details.length) fail(400, 'Invalid course offering data', details);
+};
+const handle = (handler) => async (req, res) => {
+  try {
+    return await handler(req, res);
+  } catch (error) {
+    if (error.status) return res.status(error.status).json({
+      message: error.message, errors: error.details.map((detail) => detail.message), details: error.details,
+    });
+    if (error instanceof mongoose.Error.ValidationError) return res.status(400).json({
+      message: 'Invalid course offering data',
+      errors: Object.values(error.errors).map((err) => err.message),
+      details: Object.values(error.errors).map((err) => ({ path: err.path, message: err.message })),
+    });
+    if (error.code === 11000) return res.status(409).json({
+      message: 'This offering or one of its slot groups already exists',
+      errors: ['Course/term and slot type/group number must be unique'],
+      details: [{ path: error.keyPattern?.courseId ? 'courseId' : 'groupNumber', message: 'The offering or group already exists' }],
+    });
+    console.error(error);
+    return res.status(500).json({ message: 'Failed to process course offering request' });
+  }
 };
 
-const missingInstructors = async (instructorIds = []) => {
-  if (!Array.isArray(instructorIds) || !instructorIds.every(isValidObjectId)) return instructorIds;
-  const found = await Instructor.find({ _id: { $in: instructorIds } }).select('_id').lean();
+// Serializes ONLY offering mutations in this process. Assignment/template writers
+// and other API processes do not share this lock; no multi-document atomicity is implied.
+const termMutations = new Map();
+const mutation = (schema, handler) => handle(async (req, res) => {
+  if (schema) checkInput(schema, req.body);
+  if (req.params.id) checkIds({ id: req.params.id });
+  if (req.params.slotId) checkIds({ slotId: req.params.slotId });
+  let termId = req.body?.termId;
+  if (req.params.id) {
+    const offering = await CourseOffering.findById(req.params.id).select('termId').lean();
+    if (!offering) fail(404, 'Course offering not found');
+    termId = offering.termId;
+  }
+  const key = String(termId).toLowerCase();
+  const previous = termMutations.get(key) ?? Promise.resolve();
+  let release;
+  const current = new Promise((resolve) => { release = resolve; });
+  termMutations.set(key, current);
+  await previous;
+  try {
+    return await handler(req, res);
+  } finally {
+    release();
+    if (termMutations.get(key) === current) termMutations.delete(key);
+  }
+});
+
+const loadOffering = async (id) => {
+  const offering = await CourseOffering.findById(id);
+  if (!offering) fail(404, 'Course offering not found');
+  return offering;
+};
+const snapshotFilter = (doc) => ({ _id: doc._id, __v: doc.__v, updatedAt: doc.updatedAt });
+const changed = () => fail(409, 'The offering or slot changed while saving. Reload and try again.');
+const pick = (body, fields) => Object.fromEntries(fields.filter((field) => body[field] !== undefined).map((field) => [field, body[field]]));
+const missingInstructors = async (ids) => {
+  const found = await Instructor.find({ _id: { $in: ids } }).select('_id').lean();
   const foundIds = new Set(found.map((instructor) => String(instructor._id)));
-  return instructorIds.filter((id) => !foundIds.has(String(id)));
+  return ids.filter((id) => !foundIds.has(String(id).toLowerCase()));
 };
-
-// Slots are "in use" when students are assigned to them or a schedule or template points at them.
+const checkReferences = async (offering) => {
+  const [course, term, missing] = await Promise.all([
+    Course.findById(offering.courseId).lean(), AcademicTerm.findById(offering.termId).lean(),
+    missingInstructors(offering.instructorIds),
+  ]);
+  if (!course) fail(404, 'Course not found', [{ path: 'courseId', message: 'Course not found' }]);
+  if (!term) fail(404, 'Academic term not found', [{ path: 'termId', message: 'Academic term not found' }]);
+  if (missing.length) fail(404, 'Some instructors were not found', missing.map((id) => ({
+    path: 'instructorIds', message: `Instructor ${id} was not found`,
+  })));
+  return { course, term };
+};
 const slotsInUse = async (slotIds) => {
   const [assigned, schedules, templates] = await Promise.all([
     Slot.countDocuments({ _id: { $in: slotIds }, assignedCount: { $gt: 0 } }),
@@ -64,427 +159,341 @@ const slotsInUse = async (slotIds) => {
     ScheduleTemplate.countDocuments({ slotIds: { $in: slotIds } }),
   ]);
   const reasons = [];
-  if (assigned > 0) reasons.push(`${assigned} slot(s) have assigned students`);
-  if (schedules > 0) reasons.push(`${schedules} student schedule(s) use them`);
-  if (templates > 0) reasons.push(`${templates} schedule template(s) use them`);
+  if (assigned) reasons.push(`${assigned} slot(s) have assigned students`);
+  if (schedules) reasons.push(`${schedules} student schedule(s) use them`);
+  if (templates) reasons.push(`${templates} schedule template(s) use them`);
   return reasons;
 };
+const checkGroups = (slots, course) => {
+  const errors = findMissingLectureGroups(slots);
+  const keys = slots.map((slot) => `${slot.type}-${slot.groupNumber}`);
+  if (new Set(keys).size !== keys.length) errors.push('Each slot type can only use a group number once per offering');
+  if (course?.lectureHours > 0) {
+    for (const slot of slots) {
+      if (slot.type !== 'Lecture' && slot.lectureGroup == null) {
+        errors.push(`${slot.type} group ${slot.groupNumber} needs a lectureGroup for this course`);
+      }
+    }
+  }
+  return errors;
+};
+const expectedSessionCounts = (course) => Object.fromEntries(
+  Object.entries(COMPONENTS).map(([type, field]) => [type, (course?.[field] ?? 0) / 2])
+);
+const publicationReadiness = async (offering, slots) => {
+  const blockers = [];
+  const [course, term] = await Promise.all([
+    Course.findById(offering.courseId).lean(), AcademicTerm.findById(offering.termId).lean(),
+  ]);
+  if (!course) blockers.push('Catalogue course no longer exists');
+  if (!term) blockers.push('Academic term no longer exists');
+  blockers.push(...(await validationDetails(new CourseOffering(offering.toObject ? offering.toObject() : offering))).map((detail) => detail.message));
+  const missing = await missingInstructors(offering.instructorIds ?? []);
+  if (missing.length) blockers.push('Some assigned instructors no longer exist');
+  if (course && term && !course.offeringSeasons.includes(term.season)) {
+    blockers.push(`This course is not offered in ${term.season}`);
+  }
+  if (!slots.length) blockers.push('Add at least one slot first');
+  for (const [type, field] of Object.entries(COMPONENTS)) {
+    const count = expectedSessionCounts(course)[type];
+    if (course?.[field] > 0 && (!Number.isInteger(count) || count < 1)) {
+      blockers.push(`${type} hours must describe a whole number of sessions (2 hours = 1 session)`);
+    }
+    if (count > 0 && !slots.some((slot) => slot.type === type)) blockers.push(`Add at least one ${type} group`);
+    for (const slot of slots.filter((group) => group.type === type)) {
+      if (count > 0 && slot.sessions?.length !== count) {
+        blockers.push(`${type} group ${slot.groupNumber} needs ${count} sessions (${course[field]} course hours)`);
+      }
+    }
+  }
+  for (const slot of slots) {
+    blockers.push(...(await validationDetails(new Slot(slot.toObject ? slot.toObject() : slot))).map((detail) => detail.message));
+  }
+  blockers.push(...checkGroups(slots, course));
+  blockers.push(...await findRoomClashes(offering.termId, slots, slots.map((slot) => slot._id)));
+  return { ready: blockers.length === 0, blockers: [...new Set(blockers)] };
+};
+const preservePublished = async (offering, slots, previousReadiness) => {
+  if (!offering.isPublished) return;
+  const readiness = await publicationReadiness(offering, slots);
+  // Legacy/catalogue inconsistencies must be repairable group by group, even in use.
+  const added = readiness.blockers.filter((blocker) => !previousReadiness?.blockers.includes(blocker));
+  if (added.length || (!readiness.ready && readiness.blockers.length >= (previousReadiness?.blockers.length ?? 0))) {
+    fail(409, 'A published offering must stay ready or strictly reduce existing blockers without adding new ones.',
+      (added.length ? added : readiness.blockers).map((message) => ({ path: 'publicationReadiness', message })));
+  }
+};
+const checkClashes = async (offering, slot, exclude = []) => {
+  const errors = [
+    ...await findRoomClashes(offering.termId, Array.isArray(slot) ? slot : [slot], exclude),
+    ...(!Array.isArray(slot) && exclude.length ? await findScheduleClashes(slot) : []),
+  ];
+  if (errors.length) fail(409, 'Timetable clash detected', errors.map((message) => ({ path: 'sessions', message })));
+};
+const revalidateGroups = async (offering, previousReadiness) => {
+  const { course } = await checkReferences(offering);
+  const slots = await Slot.find({ offeringId: offering._id });
+  const errors = checkGroups(slots, course);
+  if (errors.length && !offering.isPublished) fail(409, 'Offering dependencies changed while saving', errors);
+  await preservePublished(offering, slots, previousReadiness);
+};
 
-// Loads offerings with their course, term, instructors and slots, ready to send.
 const withDetails = async (filter) => {
-  const offerings = await CourseOffering.find(filter)
-    .populate('courseId', 'code name creditHours')
-    .populate('termId', 'season academicYear')
-    .populate('instructorIds', 'fullName email')
-    .sort({ createdAt: 1 });
-  const slots = await Slot.find({ offeringId: { $in: offerings.map((offering) => offering._id) } }).sort({
-    type: 1,
-    groupNumber: 1,
-  });
-
-  return offerings.map((offering) => ({
-    ...offering.toJSON(),
-    slots: slots.filter((slot) => String(slot.offeringId) === String(offering._id)).map((slot) => slot.toJSON()),
+  const offerings = await CourseOffering.find(filter).sort({ createdAt: 1 });
+  const slots = await Slot.find({ offeringId: { $in: offerings.map((offering) => offering._id) } }).sort({ type: 1, groupNumber: 1 });
+  return Promise.all(offerings.map(async (offering) => {
+    const groups = slots.filter((slot) => String(slot.offeringId) === String(offering._id));
+    const readiness = await publicationReadiness(offering, groups);
+    await offering.populate([
+      { path: 'courseId', select: COURSE_FIELDS }, { path: 'termId', select: 'season academicYear' },
+      { path: 'instructorIds', select: 'fullName email' },
+    ]);
+    return { ...offering.toJSON(), slots: groups.map((slot) => slot.toJSON()),
+      expectedSessionCounts: expectedSessionCounts(offering.courseId), publicationReadiness: readiness };
   }));
 };
-
 const findOneWithDetails = async (id) => (await withDetails({ _id: id }))[0];
 
-// GET /api/course-offerings/options
-// The terms, courses and instructors an admin can pick from when creating or editing an offering.
-export const getOfferingOptions = async (req, res) => {
+export const getOfferingOptions = handle(async (req, res) => {
+  const [terms, courses, instructors] = await Promise.all([
+    AcademicTerm.find().select('season academicYear termStart').sort({ termStart: -1 }).lean(),
+    Course.find().select(COURSE_FIELDS).sort({ code: 1 }).lean(),
+    Instructor.find().select('fullName email').sort({ fullName: 1 }).lean(),
+  ]);
+  return res.json({ terms, courses: courses.map((course) => ({ ...course, expectedSessionCounts: expectedSessionCounts(course) })), instructors });
+});
+
+// Metadata-only drafts are valid. Client publication/capacity counters are never writable.
+export const createCourseOffering = mutation(createSchema, async (req, res) => {
+  const offering = new CourseOffering({ ...pick(req.body, ['courseId', 'termId', ...OFFERING_FIELDS]), createdBy: req.user._id });
+  const slots = (req.body.slots ?? []).map((slot) => new Slot({ ...slot, offeringId: offering._id }));
+  await validateDocuments(offering, slots);
+  const { course } = await checkReferences(offering);
+  const errors = checkGroups(slots, course);
+  if (errors.length) fail(400, 'Invalid course offering data', errors.map((message) => ({ path: 'slots', message })));
+  await checkClashes(offering, slots);
+  await offering.save();
   try {
-    const [terms, courses, instructors] = await Promise.all([
-      AcademicTerm.find().select('season academicYear termStart').sort({ termStart: -1 }).lean(),
-      Course.find().select('code name creditHours offeringSeasons').sort({ code: 1 }).lean(),
-      Instructor.find().select('fullName email').sort({ fullName: 1 }).lean(),
-    ]);
-    return res.status(200).json({ terms, courses, instructors });
+    if (slots.length) await Slot.insertMany(slots);
+    if (!(await CourseOffering.exists(snapshotFilter(offering)))) changed();
+    await revalidateGroups(offering);
+    await checkClashes(offering, slots, slots.map((slot) => slot._id));
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to load course offering options' });
+    // Compensate creation on standalone MongoDB. New drafts have no legitimate assignments.
+    await Slot.deleteMany({ offeringId: offering._id, assignedCount: 0 });
+    if (!(await Slot.exists({ offeringId: offering._id }))) await CourseOffering.deleteOne(snapshotFilter(offering));
+    throw error;
   }
-};
+  return res.status(201).json(await findOneWithDetails(offering._id));
+});
 
-// Body: { courseId, termId, instructorIds, eligibleGroups,
-//   slots: [{ type, groupNumber, lectureGroup, maxCapacity, sessions: [{ day, startTime, endTime, room }] }] }
-export const createCourseOffering = async (req, res) => {
+export const getCourseOfferings = handle(async (req, res) => {
+  checkInput(Joi.object({ termId: idSchema.required(), isPublished: Joi.string().valid('true', 'false') }), req.query);
+  const { isPublished } = req.query;
+  return res.json(await withDetails({ termId: req.query.termId,
+    ...(isPublished === undefined ? {} : { isPublished: isPublished === 'true' }) }));
+});
+export const getCourseOfferingById = handle(async (req, res) => {
+  checkIds({ id: req.params.id });
+  const offering = await findOneWithDetails(req.params.id);
+  if (!offering) fail(404, 'Course offering not found');
+  return res.json(offering);
+});
+
+export const updateCourseOffering = mutation(Joi.object(metadata).min(1), async (req, res) => {
+  const offering = await loadOffering(req.params.id);
+  const before = offering.toObject();
+  const slots = await Slot.find({ offeringId: offering._id });
+  const previousReadiness = offering.isPublished ? await publicationReadiness(offering, slots) : null;
+  offering.set(req.body);
+  await validateDocuments(offering);
+  await checkReferences(offering);
+  await preservePublished(offering, slots, previousReadiness);
+  const saved = await CourseOffering.findOneAndUpdate(snapshotFilter(before),
+    { $set: pick(req.body, OFFERING_FIELDS), $inc: { __v: 1 } }, { returnDocument: 'after', runValidators: true });
+  if (!saved) changed();
   try {
-    const body = req.body ?? {};
-
-    if (!isValidObjectId(body.courseId) || !isValidObjectId(body.termId)) {
-      return res.status(400).json({ message: 'A valid courseId and termId are required' });
-    }
-    if (body.slots !== undefined && !Array.isArray(body.slots)) {
-      return res.status(400).json({ message: 'slots must be an array' });
-    }
-
-    const [courseExists, termExists, unknownInstructors] = await Promise.all([
-      Course.exists({ _id: body.courseId }),
-      AcademicTerm.exists({ _id: body.termId }),
-      missingInstructors(body.instructorIds),
-    ]);
-    if (!courseExists) return res.status(404).json({ message: 'Course not found' });
-    if (!termExists) return res.status(404).json({ message: 'Academic term not found' });
-    if (unknownInstructors.length > 0) {
-      return res.status(404).json({ message: 'Some instructors were not found', errors: unknownInstructors });
-    }
-
-    if (await CourseOffering.exists({ courseId: body.courseId, termId: body.termId })) {
-      return res.status(409).json({ message: 'This course already has an offering in this term' });
-    }
-
-    const offering = new CourseOffering({ ...pick(body, OFFERING_FIELDS), createdBy: req.user._id });
-    const slots = (body.slots ?? []).map(
-      (slot) => new Slot({ ...pick(slot ?? {}, SLOT_FIELDS), offeringId: offering._id })
-    );
-    if (!(await validateOrRespond(res, offering, ...slots))) return;
-
-    const groupKeys = slots.map((slot) => `${slot.type}-${slot.groupNumber}`);
-    if (new Set(groupKeys).size !== groupKeys.length) {
-      return res.status(400).json({ message: 'Each slot type can only use a group number once per offering' });
-    }
-
-    const missingLectures = findMissingLectureGroups(slots);
-    if (missingLectures.length > 0) {
-      return res.status(400).json({ message: 'Invalid course offering data', errors: missingLectures });
-    }
-
-    const clashes = await findRoomClashes(offering.termId, slots);
-    if (clashes.length > 0) {
-      return res.status(409).json({ message: 'Room clash detected', errors: clashes });
-    }
-
-    await offering.save();
-    try {
-      await Slot.insertMany(slots);
-    } catch (error) {
-      // No transactions on a standalone MongoDB, so undo the offering by hand.
-      await Slot.deleteMany({ offeringId: offering._id });
-      await CourseOffering.deleteOne({ _id: offering._id });
-      throw error;
-    }
-
-    return res.status(201).json(await findOneWithDetails(offering._id));
+    await revalidateGroups(saved, previousReadiness);
   } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({ message: 'This offering or one of its slot groups already exists' });
-    }
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to create course offering' });
+    const restored = await CourseOffering.updateOne(snapshotFilter(saved),
+      { $set: pick(before, OFFERING_FIELDS), $inc: { __v: 1 } });
+    if (!restored.matchedCount) fail(409, 'Concurrent changes prevented rollback. Reload and review the offering.');
+    throw error;
   }
-};
+  return res.json(await findOneWithDetails(offering._id));
+});
 
-// GET /api/course-offerings?termId=<id>&isPublished=true|false (Req 23)
-export const getCourseOfferings = async (req, res) => {
+export const addSlot = mutation(slotSchema, async (req, res) => {
+  const offering = await loadOffering(req.params.id);
+  const slot = new Slot({ ...req.body, offeringId: offering._id });
+  await validateDocuments(null, [slot]);
+  const { course } = await checkReferences(offering);
+  const existing = await Slot.find({ offeringId: offering._id });
+  const previousReadiness = offering.isPublished ? await publicationReadiness(offering, existing) : null;
+  const groups = [...existing, slot];
+  const errors = checkGroups(groups, course);
+  if (errors.length && !offering.isPublished) fail(400, 'Invalid course offering data', errors.map((message) => ({ path: 'lectureGroup', message })));
+  await preservePublished(offering, groups, previousReadiness);
+  await checkClashes(offering, slot);
+  await slot.save();
   try {
-    const { termId, isPublished } = req.query;
-
-    if (!isValidObjectId(termId)) {
-      return res.status(400).json({ message: 'A valid termId query parameter is required' });
-    }
-    if (isPublished !== undefined && !['true', 'false'].includes(isPublished)) {
-      return res.status(400).json({ message: 'isPublished must be true or false' });
-    }
-
-    const filter = { termId };
-    if (isPublished !== undefined) filter.isPublished = isPublished === 'true';
-
-    return res.status(200).json(await withDetails(filter));
+    if (!(await CourseOffering.exists(snapshotFilter(offering)))) changed();
+    await revalidateGroups(offering, previousReadiness);
+    await checkClashes(offering, slot, [slot._id]);
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to load course offerings' });
+    const removed = await Slot.deleteOne({ ...snapshotFilter(slot), assignedCount: 0 });
+    if (!removed.deletedCount) fail(409, 'Concurrent changes prevented rollback. Reload and review the new slot.');
+    throw error;
   }
-};
+  return res.status(201).json(await findOneWithDetails(offering._id));
+});
 
-// GET /api/course-offerings/:id (Req 23)
-export const getCourseOfferingById = async (req, res) => {
+export const updateSlot = mutation(Joi.object(slotFields).min(1), async (req, res) => {
+  const offering = await loadOffering(req.params.id);
+  const slot = await Slot.findOne({ _id: req.params.slotId, offeringId: offering._id });
+  if (!slot) fail(404, 'Slot not found');
+  const before = slot.toObject({ virtuals: false });
+  slot.set(req.body);
+  if (slot.maxCapacity < slot.assignedCount) fail(409, 'Capacity cannot be less than the assigned-student count',
+    [{ path: 'maxCapacity', message: `At least ${slot.assignedCount} seats are required` }]);
+  await validateDocuments(null, [slot]);
+  const { course } = await checkReferences(offering);
+  const others = await Slot.find({ offeringId: offering._id, _id: { $ne: slot._id } });
+  const previousReadiness = offering.isPublished ? await publicationReadiness(offering, [...others, before]) : null;
+  // Validate the complete proposed graph, including children of a renamed/retyped lecture.
+  const errors = checkGroups([...others, slot], course);
+  if (errors.length && !offering.isPublished) fail(400, 'Invalid course offering data', errors.map((message) => ({ path: 'lectureGroup', message })));
+  await preservePublished(offering, [...others, slot], previousReadiness);
+  await checkClashes(offering, slot, [slot._id]);
+  const saved = await Slot.findOneAndUpdate({ ...snapshotFilter(before), offeringId: offering._id,
+    assignedCount: { $lte: slot.maxCapacity } },
+  { $set: pick(req.body, SLOT_FIELDS), $inc: { __v: 1 } }, { returnDocument: 'after', runValidators: true });
+  if (!saved) changed();
   try {
-    const { id } = req.params;
-    if (!validIds(res, id)) return;
-
-    const offering = await findOneWithDetails(id);
-    if (!offering) return res.status(404).json({ message: 'Course offering not found' });
-
-    return res.status(200).json(offering);
+    if (!(await CourseOffering.exists(snapshotFilter(offering)))) changed();
+    await revalidateGroups(offering, previousReadiness);
+    await checkClashes(offering, saved, [slot._id]);
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to load course offering' });
+    // Preserve concurrent seat changes; restore only fields this endpoint owns, if unchanged.
+    const restored = await Slot.updateOne({ ...snapshotFilter(saved), assignedCount: { $lte: before.maxCapacity } },
+      { $set: pick(before, SLOT_FIELDS), $inc: { __v: 1 } });
+    if (!restored.matchedCount) fail(409, 'Concurrent changes prevented rollback. Reload and review the slot.');
+    throw error;
   }
+  return res.json(await findOneWithDetails(offering._id));
+});
+
+// Restore exact deleted documents on a failed conditional delete, without overwriting survivors.
+const restoreSlots = async (slots) => {
+  for (const slot of slots) await Slot.collection.updateOne({ _id: slot._id }, { $setOnInsert: slot }, { upsert: true });
 };
-
-// PATCH /api/course-offerings/:id (Req 25)
-// Course and term are fixed once created: create a new offering instead of moving one.
-export const updateCourseOffering = async (req, res) => {
+export const deleteCourseOffering = mutation(null, async (req, res) => {
+  const offering = await loadOffering(req.params.id);
+  const before = offering.toObject();
+  const slots = await Slot.find({ offeringId: offering._id }).lean();
+  const ids = slots.map((slot) => slot._id);
+  const reasons = await slotsInUse(ids);
+  if (reasons.length) fail(409, 'This offering is in use, so it cannot be deleted yet', reasons);
+  const removed = [];
+  let parentDeleted = false;
   try {
-    const { id } = req.params;
-    if (!validIds(res, id)) return;
-
-    const updates = pick(req.body ?? {}, UPDATABLE_OFFERING_FIELDS);
-    if (Object.keys(updates).length === 0) {
-      return res.status(400).json({ message: `Provide at least one of: ${UPDATABLE_OFFERING_FIELDS.join(', ')}` });
+    for (const slot of slots) {
+      const result = await Slot.deleteOne({ ...snapshotFilter(slot), assignedCount: 0 });
+      if (!result.deletedCount) changed();
+      removed.push(slot);
     }
-
-    const offering = await CourseOffering.findById(id);
-    if (!offering) return res.status(404).json({ message: 'Course offering not found' });
-
-    if (updates.instructorIds !== undefined) {
-      const unknownInstructors = await missingInstructors(updates.instructorIds);
-      if (unknownInstructors.length > 0) {
-        return res.status(404).json({ message: 'Some instructors were not found', errors: unknownInstructors });
-      }
+    if ((await slotsInUse(ids)).length || await Slot.exists({ offeringId: offering._id })) changed();
+    const result = await CourseOffering.deleteOne(snapshotFilter(offering));
+    if (!result.deletedCount) changed();
+    parentDeleted = true;
+    // Catch a late slot/reference writer before returning, restoring the parent as well.
+    if ((await slotsInUse(ids)).length || await Slot.exists({ offeringId: offering._id })) {
+      changed();
     }
-
-    offering.set(updates);
-    if (!(await validateOrRespond(res, offering))) return;
-    await offering.save();
-
-    return res.status(200).json(await findOneWithDetails(id));
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to update course offering' });
+    if (parentDeleted) await CourseOffering.collection.updateOne({ _id: before._id }, { $setOnInsert: before }, { upsert: true });
+    await restoreSlots(removed);
+    throw error;
   }
-};
+  return res.json({ message: 'Course offering deleted' });
+});
 
-// POST /api/course-offerings/:id/slots (Req 25)
-export const addSlot = async (req, res) => {
+export const deleteSlot = mutation(null, async (req, res) => {
+  const offering = await loadOffering(req.params.id);
+  const slot = await Slot.findOne({ _id: req.params.slotId, offeringId: offering._id }).lean();
+  if (!slot) fail(404, 'Slot not found');
+  const others = await Slot.find({ offeringId: offering._id, _id: { $ne: slot._id } });
+  const previousReadiness = offering.isPublished ? await publicationReadiness(offering, [...others, slot]) : null;
+  const course = await Course.findById(offering.courseId).lean();
+  const errors = checkGroups(others, course);
+  if (errors.length && !offering.isPublished) fail(409, 'This lecture group still has tutorials or labs', errors);
+  const reasons = await slotsInUse([slot._id]);
+  if (reasons.length) fail(409, 'This slot is in use, so it cannot be deleted yet', reasons);
+  await preservePublished(offering, others, previousReadiness);
+  const result = await Slot.deleteOne({ ...snapshotFilter(slot), assignedCount: 0 });
+  if (!result.deletedCount) changed();
   try {
-    const { id } = req.params;
-    if (!validIds(res, id)) return;
-
-    const offering = await CourseOffering.findById(id);
-    if (!offering) return res.status(404).json({ message: 'Course offering not found' });
-
-    const slot = new Slot({ ...pick(req.body ?? {}, SLOT_FIELDS), offeringId: offering._id });
-    if (!(await validateOrRespond(res, slot))) return;
-
-    const missingLectures = findMissingLectureGroups([slot], await Slot.find({ offeringId: offering._id }).lean());
-    if (missingLectures.length > 0) {
-      return res.status(400).json({ message: 'Invalid course offering data', errors: missingLectures });
-    }
-
-    const clashes = await findRoomClashes(offering.termId, [slot]);
-    if (clashes.length > 0) {
-      return res.status(409).json({ message: 'Room clash detected', errors: clashes });
-    }
-
-    await slot.save();
-    return res.status(201).json(await findOneWithDetails(id));
+    if ((await slotsInUse([slot._id])).length || !(await CourseOffering.exists(snapshotFilter(offering)))) changed();
+    const current = await Slot.find({ offeringId: offering._id });
+    if (checkGroups(current, course).length && !offering.isPublished) changed();
+    await preservePublished(offering, current, previousReadiness);
   } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({ message: 'This offering already has a slot with that type and group number' });
-    }
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to add slot' });
+    await restoreSlots([slot]);
+    throw error;
   }
-};
+  return res.json({ message: 'Slot deleted' });
+});
 
-// PATCH /api/course-offerings/:id/slots/:slotId (Req 25)
-// Must not create a timetable clash or drop maxCapacity below the assigned-student count.
-export const updateSlot = async (req, res) => {
-  try {
-    const { id, slotId } = req.params;
-    if (!validIds(res, id, slotId)) return;
-
-    const updates = pick(req.body ?? {}, SLOT_FIELDS);
-    if (Object.keys(updates).length === 0) {
-      return res.status(400).json({ message: `Provide at least one of: ${SLOT_FIELDS.join(', ')}` });
-    }
-
-    const [offering, slot] = await Promise.all([
-      CourseOffering.findById(id),
-      Slot.findOne({ _id: slotId, offeringId: id }),
-    ]);
-    if (!offering) return res.status(404).json({ message: 'Course offering not found' });
-    if (!slot) return res.status(404).json({ message: 'Slot not found' });
-
-    if (updates.maxCapacity !== undefined && Number(updates.maxCapacity) < slot.assignedCount) {
-      return res.status(409).json({
-        message: `maxCapacity cannot be lower than the ${slot.assignedCount} students already assigned to this slot`,
-      });
-    }
-
-    const oldGroupNumber = slot.groupNumber;
-    slot.set(updates);
-    if (!(await validateOrRespond(res, slot))) return;
-
-    const others = await Slot.find({ offeringId: id, _id: { $ne: slot._id } }).lean();
-    const missingLectures = findMissingLectureGroups([slot], others);
-    // Renumbering a lecture group would leave its tutorials and labs pointing at nothing
-    if (slot.type === 'Lecture' && slot.groupNumber !== oldGroupNumber
-      && others.some((other) => other.type !== 'Lecture' && other.lectureGroup === oldGroupNumber)) {
-      missingLectures.push(`Tutorials or labs still belong to Lecture group ${oldGroupNumber}, so it can't be renumbered`);
-    }
-    if (missingLectures.length > 0) {
-      return res.status(400).json({ message: 'Invalid course offering data', errors: missingLectures });
-    }
-
-    const clashes = await findRoomClashes(offering.termId, [slot], [slot._id]);
-    if (clashes.length > 0) {
-      return res.status(409).json({ message: 'Room clash detected', errors: clashes });
-    }
-
-    // The capacity condition is part of the filter, so if students were assigned between
-    // the read above and this write, the update is refused instead of overbooking the slot.
-    const filter = { _id: slotId, offeringId: id };
-    if (updates.maxCapacity !== undefined) filter.assignedCount = { $lte: slot.maxCapacity };
-    const $set = Object.fromEntries(Object.keys(updates).map((field) => [field, slot[field]]));
-
-    const updated = await Slot.findOneAndUpdate(filter, { $set });
-    if (!updated) {
-      return res.status(409).json({
-        message: 'The slot changed while saving (students may have just been assigned). Reload and try again.',
-      });
-    }
-
-    return res.status(200).json(await findOneWithDetails(id));
-  } catch (error) {
-    if (error.code === 11000) {
-      return res.status(409).json({ message: 'This offering already has a slot with that type and group number' });
-    }
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to update slot' });
+// Existing API contract: omitted offeringIds means all offerings in the term.
+// Explicit IDs are exact targets, including on validation failures; never broaden them.
+export const setPublication = mutation(publicationSchema, async (req, res) => {
+  const { termId, publish, offeringIds } = req.body;
+  const targets = await CourseOffering.find({ termId, ...(offeringIds ? { _id: { $in: offeringIds } } : {}) });
+  if (offeringIds) {
+    const found = new Set(targets.map((offering) => String(offering._id)));
+    const missing = offeringIds.filter((id) => !found.has(id.toLowerCase()));
+    if (missing.length) fail(404, 'Some offerings were not found in this term', missing.map((id) => ({
+      path: 'offeringIds', message: `Offering ${id} was not found in this term`,
+    })));
   }
-};
-
-// DELETE /api/course-offerings/:id (Req 26)
-// Blocked while any of its slots has assigned students or is used by a schedule or template.
-export const deleteCourseOffering = async (req, res) => {
+  if (!targets.length) fail(404, 'This term has no course offerings');
+  const toChange = targets.filter((offering) => offering.isPublished !== publish);
+  const blockers = async (offerings) => {
+    const details = [];
+    for (const offering of offerings) {
+      const slots = await Slot.find({ offeringId: offering._id });
+      const reasons = publish ? (await publicationReadiness(offering, slots)).blockers : await slotsInUse(slots.map((slot) => slot._id));
+      const course = await Course.findById(offering.courseId).select('code').lean();
+      details.push(...reasons.map((message) => ({ path: `offeringIds.${offering._id}`, message: `${course?.code ?? offering._id}: ${message}` })));
+    }
+    return details;
+  };
+  // Validate the entire requested batch before the first write, including already-published targets.
+  const blocked = await blockers(publish ? targets : toChange);
+  if (blocked.length) fail(409, publish ? 'Some offerings cannot be published yet' : 'Unpublishing would break existing schedules', blocked);
+  const saved = [];
   try {
-    const { id } = req.params;
-    if (!validIds(res, id)) return;
-
-    const offering = await CourseOffering.findById(id);
-    if (!offering) return res.status(404).json({ message: 'Course offering not found' });
-
-    const slotIds = (await Slot.find({ offeringId: id }).select('_id').lean()).map((slot) => slot._id);
-    const reasons = await slotsInUse(slotIds);
-    if (reasons.length > 0) {
-      return res.status(409).json({
-        message: 'This offering is in use, so it cannot be deleted yet',
-        errors: reasons,
-      });
-    }
-
-    await Slot.deleteMany({ offeringId: id, assignedCount: 0 });
-    await CourseOffering.deleteOne({ _id: id });
-    return res.status(200).json({ message: 'Course offering deleted' });
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to delete course offering' });
-  }
-};
-
-// DELETE /api/course-offerings/:id/slots/:slotId (Req 26)
-// Blocked while the slot has assigned students or is used by a schedule or template.
-export const deleteSlot = async (req, res) => {
-  try {
-    const { id, slotId } = req.params;
-    if (!validIds(res, id, slotId)) return;
-
-    const slot = await Slot.findOne({ _id: slotId, offeringId: id });
-    if (!slot) {
-      return res.status(404).json({ message: 'Slot not found' });
-    }
-
-    // A lecture group can't be deleted while tutorials or labs still belong to it
-    if (slot.type === 'Lecture' && (await Slot.exists({ offeringId: id, type: { $ne: 'Lecture' }, lectureGroup: slot.groupNumber }))) {
-      return res.status(409).json({
-        message: 'This lecture group still has tutorials or labs, so it cannot be deleted yet',
-        errors: [`Move or delete the tutorials and labs of Lecture group ${slot.groupNumber} first`],
-      });
-    }
-
-    const reasons = await slotsInUse([slotId]);
-    if (reasons.length > 0) {
-      return res.status(409).json({
-        message: 'This slot is in use, so it cannot be deleted yet',
-        errors: reasons,
-      });
-    }
-
-    // assignedCount: 0 in the filter stops the delete if a student was assigned just now.
-    const deleted = await Slot.findOneAndDelete({ _id: slotId, offeringId: id, assignedCount: 0 });
-    if (!deleted) {
-      return res.status(409).json({ message: 'A student was just assigned to this slot. Reload and try again.' });
-    }
-    return res.status(200).json({ message: 'Slot deleted' });
-  } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to delete slot' });
-  }
-};
-
-// PATCH /api/course-offerings/publish (Req 27)
-// Body: { termId, publish: true|false, offeringIds?: [...] }. Without offeringIds, every
-// offering in the term is changed. The whole request is refused if any target can't change.
-export const setPublication = async (req, res) => {
-  try {
-    const { termId, publish, offeringIds } = req.body ?? {};
-
-    if (!isValidObjectId(termId)) {
-      return res.status(400).json({ message: 'A valid termId is required' });
-    }
-    if (typeof publish !== 'boolean') {
-      return res.status(400).json({ message: 'publish must be true or false' });
-    }
-    if (
-      offeringIds !== undefined &&
-      (!Array.isArray(offeringIds) || offeringIds.length === 0 || !offeringIds.every(isValidObjectId))
-    ) {
-      return res.status(400).json({ message: 'offeringIds must be a non-empty array of valid ids' });
-    }
-
-    const filter = { termId };
-    if (offeringIds) filter._id = { $in: [...new Set(offeringIds.map(String))] };
-
-    const targets = await CourseOffering.find(filter).populate('courseId', 'code');
-    if (offeringIds) {
-      const found = new Set(targets.map((offering) => String(offering._id)));
-      const missing = filter._id.$in.filter((id) => !found.has(id));
-      if (missing.length > 0) {
-        return res.status(404).json({ message: 'Some offerings were not found in this term', errors: missing });
-      }
-    }
-    if (targets.length === 0) {
-      return res.status(404).json({ message: 'This term has no course offerings' });
-    }
-
-    const toChange = targets.filter((offering) => offering.isPublished !== publish);
-    const label = (offering) => offering.courseId?.code ?? String(offering._id);
-    const blocked = [];
-
     for (const offering of toChange) {
-      const slotIds = (await Slot.find({ offeringId: offering._id }).select('_id').lean()).map((slot) => slot._id);
-      if (publish && slotIds.length === 0) {
-        // An offering with no slots can't be scheduled, so there is nothing to publish.
-        blocked.push(`${label(offering)}: add at least one slot first`);
-      }
-      if (!publish) {
-        // Unpublishing would invalidate the schedules built on these slots.
-        const reasons = await slotsInUse(slotIds);
-        if (reasons.length > 0) blocked.push(`${label(offering)}: ${reasons.join(', ')}`);
-      }
+      const updated = await CourseOffering.findOneAndUpdate({ ...snapshotFilter(offering), isPublished: !publish },
+        { $set: { isPublished: publish }, $inc: { __v: 1 } }, { returnDocument: 'after' });
+      if (!updated) changed();
+      saved.push({ before: offering, after: updated });
     }
-    if (blocked.length > 0) {
-      return res.status(409).json({
-        message: publish ? 'Some offerings cannot be published yet' : 'Unpublishing would break existing schedules',
-        errors: blocked,
-      });
-    }
-
-    const result = await CourseOffering.updateMany(
-      { _id: { $in: toChange.map((offering) => offering._id) }, isPublished: { $ne: publish } },
-      { $set: { isPublished: publish } }
-    );
-
-    return res.status(200).json({
-      message: `${result.modifiedCount} offering(s) ${publish ? 'published' : 'unpublished'}`,
-      changed: result.modifiedCount,
-      alreadyInState: targets.length - toChange.length,
-    });
+    const current = await CourseOffering.find({ _id: { $in: targets.map((offering) => offering._id) } });
+    if (current.length !== targets.length || current.some((offering) => offering.isPublished !== publish)) changed();
+    const changedIds = new Set(toChange.map((offering) => String(offering._id)));
+    const lateBlockers = await blockers(publish ? current : current.filter((offering) => changedIds.has(String(offering._id))));
+    if (lateBlockers.length) fail(409, 'Publication dependencies changed while saving', lateBlockers);
   } catch (error) {
-    console.error(error);
-    return res.status(500).json({ message: 'Failed to change publication status' });
+    let restored = true;
+    for (const entry of saved.reverse()) {
+      const result = await CourseOffering.updateOne({ ...snapshotFilter(entry.after), isPublished: publish },
+        { $set: { isPublished: entry.before.isPublished }, $inc: { __v: 1 } });
+      restored = restored && result.matchedCount === 1;
+    }
+    if (!restored) fail(409, 'Concurrent changes prevented full publication rollback. Reload and review the selected offerings.');
+    throw error;
   }
-};
+  return res.json({ message: `${toChange.length} offering(s) ${publish ? 'published' : 'unpublished'}`,
+    changed: toChange.length, alreadyInState: targets.length - toChange.length });
+});

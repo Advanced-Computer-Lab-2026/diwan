@@ -1,295 +1,112 @@
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import { Pencil, Plus, Trash2 } from 'lucide-react';
-import { useLocation, useNavigate, useParams } from 'react-router-dom';
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
-import {
-  EligibleGroupsEditor, InstructorPicker, RequestError, SlotFields,
-  emptySlot, formatGroups, formatTerm, toSlotBody, toSlotForm,
-} from '../components/course-offering-forms.jsx';
+import { ConfirmationDialog } from '../components/confirmation-dialog.jsx';
+import { CoursePreview, OFFERING_TABS, PublicationReadiness, RequestError, courseFor, formatGroups, formatTerm, idOf, offeringDetailPath, offeringListPath } from '../components/course-offering-forms.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import {
-  addSlot, deleteCourseOffering, deleteSlot, getCourseOffering, getOfferingSetup,
-  setPublication, updateCourseOffering, updateSlot,
-} from '../services/course-offering-service.js';
+import { SLOT_TYPES, deleteCourseOffering, deleteSlot, getCourseOffering, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
 import '../styles/course-offerings.css';
 
 export default function CourseOfferingDetailPage() {
+  const { user } = useAuth();
+  const { offeringId } = useParams();
+  return user?.role === 'administrator' ? <OfferingDetail key={offeringId} /> : <ResourceState status="error" error={{ status: 403, message: 'Only administrators can manage course offerings.' }} />;
+}
+
+function OfferingDetail() {
   const { offeringId } = useParams();
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const { data, status, error, retry } = useResource(getCourseOffering, [offeringId]);
-  const { data: setup } = useResource(getOfferingSetup);
-  // Saves return the updated offering, so the page shows it without reloading.
+  const [params] = useSearchParams();
+  const resource = useResource(getCourseOffering, [offeringId]);
+  const options = useResource(getOfferingSetup);
   const [saved, setSaved] = useState(null);
-  const [feedback, setFeedback] = useState(() => (location.state?.notice ? { type: 'success', message: location.state.notice, area: 'page' } : null));
+  const [notice, setNotice] = useState(location.state?.notice || '');
+  const [confirmation, setConfirmation] = useState(null);
+  const [requestError, setRequestError] = useState(null);
   const [busy, setBusy] = useState(false);
-  const [editingDetails, setEditingDetails] = useState(null);
-  const [slotForm, setSlotForm] = useState(null);
-  const [confirming, setConfirming] = useState(null);
+  const submitting = useRef(false);
+  const offering = saved?._id === offeringId ? saved : resource.data;
+  const course = offering ? courseFor(offering, options.data) : null;
+  const term = typeof offering?.termId === 'object' ? offering.termId : options.data?.terms.find((record) => idOf(record) === idOf(offering?.termId));
+  const listPath = offeringListPath(params.get('returnTo'), idOf(offering?.termId));
+  const tab = OFFERING_TABS.includes(params.get('tab')) ? params.get('tab') : 'overview';
+  const type = SLOT_TYPES[OFFERING_TABS.indexOf(tab) - 1];
+  const groupRows = (offering?.slots ?? []).filter((slot) => slot.type === type).sort((first, second) => first.groupNumber - second.groupNumber);
+  const instructors = offering?.instructorIds?.map((instructor) => instructor.fullName || options.data?.instructors.find((record) => idOf(record) === idOf(instructor))?.fullName || idOf(instructor)).join(', ') || 'None selected';
 
-  const offering = saved?._id === offeringId ? saved : data;
-  const isCurrent = status === 'success' && offering?._id === offeringId;
-  const listPath = offering ? `/course-offerings?term=${encodeURIComponent(offering.termId._id)}` : '/course-offerings';
-
-  // Feedback shows next to the part of the page that caused it: the page heading, details or slots.
-  async function run(request, successMessage, area = 'page') {
+  function confirm(action, slot = null) { setRequestError(null); setConfirmation({ action, slot }); }
+  async function performAction() {
+    if (!confirmation || !offering || submitting.current) return;
+    submitting.current = true;
     setBusy(true);
-    setFeedback(null);
+    setRequestError(null);
     try {
-      const result = await request();
-      if (successMessage) setFeedback({ type: 'success', message: successMessage, area });
-      return result ?? true;
-    } catch (requestError) {
-      setFeedback({ type: 'error', error: requestError, area });
-      return null;
-    } finally {
-      setBusy(false);
-    }
+      if (confirmation.action === 'delete-offering') {
+        await deleteCourseOffering(user, offeringId);
+        navigate(listPath, { replace: true });
+      } else if (confirmation.action === 'delete-group') {
+        await deleteSlot(user, offeringId, idOf(confirmation.slot));
+        setSaved({ ...offering, publicationReadiness: undefined, slots: offering.slots.filter((slot) => idOf(slot) !== idOf(confirmation.slot)) });
+        setNotice(`${confirmation.slot.type} group ${confirmation.slot.groupNumber} deleted.`);
+      } else {
+        const publish = confirmation.action === 'publish';
+        const result = await setPublication(user, { termId: idOf(offering.termId), publish, offeringIds: [idOf(offering)] });
+        setSaved({ ...offering, isPublished: publish });
+        setNotice(result.message);
+      }
+      setConfirmation(null);
+    } catch (error) { setRequestError(error); }
+    finally { submitting.current = false; setBusy(false); }
   }
 
-  async function saveDetails(event) {
-    event.preventDefault();
-    const updated = await run(() => updateCourseOffering(user, offeringId, editingDetails), 'Instructors and eligible groups saved.', 'details');
-    if (updated) {
-      setSaved(updated);
-      setEditingDetails(null);
-    }
-  }
-
-  async function saveSlot(event) {
-    event.preventDefault();
-    const body = toSlotBody(slotForm.values);
-    const updated = await run(
-      () => (slotForm.slotId ? updateSlot(user, offeringId, slotForm.slotId, body) : addSlot(user, offeringId, body)),
-      slotForm.slotId ? `${body.type} group ${body.groupNumber} updated.` : `${body.type} group ${body.groupNumber} added.`,
-      'slots',
-    );
-    if (updated) {
-      setSaved(updated);
-      setSlotForm(null);
-    }
-  }
-
-  async function removeSlot(slot) {
-    const done = await run(() => deleteSlot(user, offeringId, slot._id), `${slot.type} group ${slot.groupNumber} deleted.`, 'slots');
-    setConfirming(null);
-    if (done) setSaved({ ...offering, slots: offering.slots.filter((record) => record._id !== slot._id) });
-  }
-
-  async function togglePublication() {
-    const publish = !offering.isPublished;
-    const done = await run(
-      () => setPublication(user, { termId: offering.termId._id, publish, offeringIds: [offering._id] }),
-      publish ? `${offering.courseId.code} is now published for ${formatTerm(offering.termId)}.` : `${offering.courseId.code} is back to draft.`,
-    );
-    if (done) setSaved({ ...offering, isPublished: publish });
-  }
-
-  async function removeOffering() {
-    const done = await run(() => deleteCourseOffering(user, offeringId));
-    setConfirming(null);
-    if (done) navigate(listPath, { replace: true });
-  }
-
-  const slotColumns = [
-    {
-      key: 'type', label: 'Slot',
-      render: (slot) => (
-        <div>
-          <span className="course-name">{slot.type}</span>
-          <div className="muted">Group {slot.groupNumber}{slot.lectureGroup ? ` · Lecture group ${slot.lectureGroup}` : ''}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'sessions', label: 'Meets',
-      render: (slot) => (
-        <div className="offering-session-list">
-          {slot.sessions.map((session, index) => (
-            <div key={index} className="offering-nowrap">
-              {session.day} {session.startTime} - {session.endTime} <span className="muted">· {session.room}</span>
-            </div>
-          ))}
-        </div>
-      ),
-    },
-    {
-      key: 'capacity', label: 'Assigned / capacity',
-      render: (slot) => (
-        <div>
-          {slot.assignedCount} / {slot.maxCapacity}
-          <div className="muted">{slot.remainingCapacity === 0 ? 'Full' : `${slot.remainingCapacity} seats left`}</div>
-        </div>
-      ),
-    },
-    {
-      key: 'actions', label: 'Actions',
-      render: (slot) => (confirming === slot._id ? (
-        <div className="offering-actions">
-          <button type="button" className="button button-danger-solid button-small" disabled={busy} onClick={() => removeSlot(slot)}>Delete</button>
-          <button type="button" className="button button-secondary button-small" disabled={busy} onClick={() => setConfirming(null)}>Keep</button>
-        </div>
-      ) : (
-        <div className="offering-actions">
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`Edit ${slot.type} group ${slot.groupNumber}`}
-            title="Edit slot"
-            disabled={busy}
-            onClick={() => {
-              setFeedback(null);
-              setSlotForm({ slotId: slot._id, values: toSlotForm(slot) });
-            }}
-          >
-            <Pencil size={16} aria-hidden="true" />
-          </button>
-          <button
-            type="button"
-            className="icon-button"
-            aria-label={`Delete ${slot.type} group ${slot.groupNumber}`}
-            title="Delete slot"
-            disabled={busy}
-            onClick={() => setConfirming(slot._id)}
-          >
-            <Trash2 size={16} aria-hidden="true" />
-          </button>
-        </div>
-      )),
-    },
+  const columns = [
+    { key: 'group', label: 'Group', render: (slot) => <><strong>{slot.type} group {slot.groupNumber}</strong>{slot.type !== 'Lecture' && <div className="muted">{slot.lectureGroup != null ? `Parent: Lecture group ${slot.lectureGroup}` : 'No parent lecture group'}</div>}</> },
+    { key: 'sessions', label: 'Weekly sessions', render: (slot) => <div className="offering-session-list">{slot.sessions.map((session, index) => <div key={index}>{session.day} {session.startTime} - {session.endTime}<div className="muted">Room {session.room}</div></div>)}</div> },
+    { key: 'capacity', label: 'Capacity', render: (slot) => <dl className="offering-capacity"><div><dt>Maximum</dt><dd>{slot.maxCapacity}</dd></div><div><dt>Assigned</dt><dd>{slot.assignedCount ?? 'Not provided'}</dd></div><div><dt>Remaining</dt><dd>{slot.remainingCapacity ?? (typeof slot.assignedCount === 'number' ? slot.maxCapacity - slot.assignedCount : 'Not provided')}</dd></div></dl> },
+    { key: 'actions', label: 'Actions', render: (slot) => <div className="offering-actions"><Link className="button button-secondary button-small" aria-label={`Edit ${slot.type} group ${slot.groupNumber}`} to={`/course-offerings/${encodeURIComponent(offeringId)}/groups/${encodeURIComponent(idOf(slot))}/edit?${new URLSearchParams({ returnTo: listPath })}`}><Pencil size={14} aria-hidden="true" />Edit</Link><button type="button" className="icon-button" disabled={busy} aria-label={`Delete ${slot.type} group ${slot.groupNumber}`} onClick={() => confirm('delete-group', slot)}><Trash2 size={16} aria-hidden="true" /></button></div> },
   ];
-
+  const action = confirmation?.action;
+  const isPublication = action === 'publish' || action === 'unpublish';
+  const titles = { publish: 'Publish offering?', unpublish: 'Unpublish offering?', 'delete-offering': 'Delete offering?', 'delete-group': 'Delete teaching group?' };
   return (
-    <section className="page-stack" aria-label="Course offering">
-      <PageHeading
-        eyebrow="Course offerings"
-        title={isCurrent ? `${offering.courseId.code} / ${offering.courseId.name}` : 'Course offering'}
-        description={isCurrent ? `${formatTerm(offering.termId)} term / ${offering.courseId.creditHours} credit hours` : undefined}
-        backTo={listPath}
-        backLabel="Back to course offerings"
-        actions={isCurrent && (
-          <>
-            <button type="button" className="button button-danger" disabled={busy} onClick={() => setConfirming('offering')}>
-              <Trash2 size={16} aria-hidden="true" />Delete offering
-            </button>
-            <button type="button" className={`button ${offering.isPublished ? 'button-secondary' : 'button-primary'}`} disabled={busy} onClick={togglePublication}>
-              {offering.isPublished ? 'Unpublish' : 'Publish'}
-            </button>
-          </>
-        )}
-      />
-      <Feedback feedback={feedback} area="page" />
-      <ResourceState status={status} error={error} onRetry={retry}>
-        {isCurrent && (
-          <>
-            {confirming === 'offering' && (
-              <div className="notice notice-warning offering-confirm" role="alert">
-                <p>Delete the {offering.courseId.code} offering for {formatTerm(offering.termId)}? Its {offering.slots.length} slot(s) are deleted too.</p>
-                <div className="offering-actions">
-                  <button type="button" className="button button-secondary button-small" disabled={busy} onClick={() => setConfirming(null)}>Keep offering</button>
-                  <button type="button" className="button button-danger-solid button-small" disabled={busy} onClick={removeOffering}>Yes, delete it</button>
-                </div>
-              </div>
-            )}
-            <section className="panel" aria-labelledby="offering-details-heading">
-              <div className="panel-header offering-panel-header">
-                <h2 id="offering-details-heading">Offering details</h2>
-                {!editingDetails && (
-                  <button
-                    type="button"
-                    className="button button-secondary button-small"
-                    disabled={busy || !setup}
-                    onClick={() => {
-                      setFeedback(null);
-                      setEditingDetails({
-                        instructorIds: offering.instructorIds.map((instructor) => instructor._id),
-                        eligibleGroups: offering.eligibleGroups.map(({ major, semester }) => ({ major, semester })),
-                      });
-                    }}
-                  >
-                    <Pencil size={15} aria-hidden="true" />Edit
-                  </button>
-                )}
-              </div>
-              <Feedback feedback={feedback} area="details" />
-              <dl className="detail-grid offering-details">
-                <div className="detail-item"><dt className="detail-label">Status</dt><dd className="detail-value"><Badge tone={offering.isPublished ? 'success' : 'neutral'}>{offering.isPublished ? 'Published' : 'Draft'}</Badge></dd></div>
-                <div className="detail-item"><dt className="detail-label">Instructors</dt><dd className="detail-value">{offering.instructorIds.map((instructor) => instructor.fullName).join(', ')}</dd></div>
-                <div className="detail-item"><dt className="detail-label">Eligible groups</dt><dd className="detail-value">{formatGroups(offering.eligibleGroups)}</dd></div>
-              </dl>
-              {editingDetails && (
-                <form className="offering-form offering-edit" onSubmit={saveDetails}>
-                  <InstructorPicker
-                    instructors={setup.instructors}
-                    value={editingDetails.instructorIds}
-                    disabled={busy}
-                    onChange={(value) => setEditingDetails((current) => ({ ...current, instructorIds: value }))}
-                  />
-                  <EligibleGroupsEditor
-                    value={editingDetails.eligibleGroups}
-                    disabled={busy}
-                    onChange={(value) => setEditingDetails((current) => ({ ...current, eligibleGroups: value }))}
-                  />
-                  <div className="offering-actions offering-actions-end">
-                    <button type="button" className="button button-secondary" disabled={busy} onClick={() => setEditingDetails(null)}>Cancel</button>
-                    <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving...' : 'Save changes'}</button>
-                  </div>
-                </form>
-              )}
-              {!editingDetails && <p className="muted">The course and term of an offering cannot change. Delete it and create a new one instead.</p>}
-            </section>
-            <section className="panel" aria-labelledby="offering-slots-heading">
-              <div className="panel-header offering-panel-header">
-                <div>
-                  <h2 id="offering-slots-heading">Lecture, tutorial and lab slots</h2>
-                  <p className="muted">Two slots cannot use the same room at overlapping times in this term.</p>
-                </div>
-                {!slotForm && (
-                  <button type="button" className="button button-primary button-small" disabled={busy} onClick={() => { setFeedback(null); setSlotForm({ slotId: null, values: emptySlot() }); }}>
-                    <Plus size={15} aria-hidden="true" />Add slot
-                  </button>
-                )}
-              </div>
-              <Feedback feedback={feedback} area="slots" />
-              <DataTable
-                columns={slotColumns}
-                rows={offering.slots}
-                rowKey="_id"
-                caption={`Slots for ${offering.courseId.code}`}
-                emptyTitle="No slots yet"
-                emptyDescription="Add at least one lecture, tutorial or lab before publishing this offering."
-              />
-              {slotForm && (
-                <form className="offering-slot-editor" onSubmit={saveSlot}>
-                  <h3>{slotForm.slotId ? 'Edit slot' : 'New slot'}</h3>
-                  <SlotFields
-                    label={slotForm.slotId ? 'Edit slot' : 'New slot'}
-                    value={slotForm.values}
-                    disabled={busy}
-                    onChange={(values) => setSlotForm((current) => ({ ...current, values }))}
-                  />
-                  <div className="offering-actions offering-actions-end">
-                    <button type="button" className="button button-secondary" disabled={busy} onClick={() => setSlotForm(null)}>Cancel</button>
-                    <button type="submit" className="button button-primary" disabled={busy}>{busy ? 'Saving...' : slotForm.slotId ? 'Save slot' : 'Add slot'}</button>
-                  </div>
-                </form>
-              )}
-            </section>
-          </>
-        )}
+    <section className="page-stack offering-workspace" aria-label="Course offering">
+      <PageHeading eyebrow="Course offerings" title={course ? `${course.code || idOf(offering.courseId)} / ${course.name || 'Course'}` : 'Course offering'} description={offering ? formatTerm(term || offering.termId) : undefined} backTo={listPath} backLabel="Back to course offerings" />
+      <ResourceState status={resource.status} error={resource.error} onRetry={resource.retry}>
+        {offering && <>
+          {notice && <p className="notice" role="status">{notice}</p>}
+          <section className="panel offering-publication">
+            <div className="offering-status-line"><Badge tone={offering.isPublished ? 'success' : 'neutral'}>{offering.isPublished ? 'Published' : 'Draft'}</Badge><span className="muted">{formatTerm(term || offering.termId)}</span></div>
+            <PublicationReadiness offering={offering} course={course} />
+            <div className="offering-actions">
+              <button type="button" className={`button ${offering.isPublished ? 'button-secondary' : 'button-primary'}`} disabled={busy} onClick={() => confirm(offering.isPublished ? 'unpublish' : 'publish')}>{offering.isPublished ? 'Unpublish' : 'Publish'} offering</button>
+              <button type="button" className="button button-danger" disabled={busy} onClick={() => confirm('delete-offering')}><Trash2 size={16} aria-hidden="true" />Delete offering</button>
+            </div>
+          </section>
+          <nav className="offering-tabs" aria-label="Offering sections">
+            {OFFERING_TABS.map((section, index) => <Link key={section} to={offeringDetailPath(offeringId, listPath, section)} aria-current={tab === section ? 'page' : undefined}>{section[0].toUpperCase() + section.slice(1)}{index > 0 && <span className="offering-tab-count">{offering.slots.filter((slot) => slot.type === SLOT_TYPES[index - 1]).length}</span>}</Link>)}
+          </nav>
+          {tab === 'overview' ? <section className="panel" aria-labelledby="offering-details-heading">
+            <div className="panel-header offering-panel-header"><h2 id="offering-details-heading">Offering overview</h2><Link className="button button-secondary button-small" to={`/course-offerings/${encodeURIComponent(offeringId)}/edit?${new URLSearchParams({ returnTo: listPath })}`}><Pencil size={15} aria-hidden="true" />Edit metadata</Link></div>
+            <dl className="detail-grid offering-details"><div><dt className="detail-label">Instructors</dt><dd>{instructors}</dd></div><div><dt className="detail-label">Eligible groups</dt><dd>{formatGroups(offering.eligibleGroups)}</dd></div></dl>
+            <ResourceState status={options.status} error={options.error} onRetry={options.retry}><CoursePreview course={course} /></ResourceState>
+            <p className="muted">Course and term are fixed. Add lecture, tutorial and lab groups in their sections. Editing does not automatically unpublish an offering; the server refuses changes that would break schedules.</p>
+          </section> : <section className="panel offering-groups" aria-labelledby="offering-groups-heading">
+            <div className="panel-header offering-panel-header"><div><h2 id="offering-groups-heading">{type} groups</h2><p className="muted">Capacity is shown for each group, not summed across different teaching components.</p></div><Link className="button button-primary button-small" to={`/course-offerings/${encodeURIComponent(offeringId)}/groups/new?${new URLSearchParams({ type, returnTo: listPath })}`}><Plus size={15} aria-hidden="true" />Add {type.toLowerCase()} group</Link></div>
+            <DataTable columns={columns} rows={groupRows} rowKey="_id" caption={`${type} groups for ${course.code || idOf(offering.courseId)}`} emptyTitle={`No ${type.toLowerCase()} groups yet`} emptyDescription={`Add a ${type.toLowerCase()} group and its weekly sessions. Course-specific required components appear under publication readiness.`} />
+          </section>}
+          <ConfirmationDialog open={Boolean(confirmation)} title={titles[action] || 'Confirm change'} confirmLabel={isPublication ? action === 'publish' ? 'Confirm publication' : 'Confirm unpublish' : action === 'delete-group' ? 'Delete group' : 'Delete offering'} onConfirm={performAction} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={action === 'publish' ? 'neutral' : 'danger'}>
+            <p>{course.code || idOf(offering.courseId)} / {course.name || 'Course'}, {formatTerm(term || offering.termId)}</p>
+            {isPublication ? <><p>Only this offering will be {action === 'publish' ? 'published for students' : 'returned to draft'}. No other offering in the term changes.</p>{action === 'publish' ? <PublicationReadiness offering={offering} course={course} /> : <p>The server refuses unpublishing when students, schedules or templates use these groups.</p>}</> : action === 'delete-group' ? <><p>Delete {confirmation.slot.type} group {confirmation.slot.groupNumber} and its {confirmation.slot.sessions.length} weekly session(s)?</p><p>Assigned students: {confirmation.slot.assignedCount}. Deletion is blocked if students, schedules, templates or dependent groups use it.</p></> : <><p>Delete this offering and its {offering.slots.length} teaching group(s)? This cannot be undone.</p><p>No assigned groups are removed. The server refuses the entire deletion if students, schedules or templates use the offering.</p></>}
+          </ConfirmationDialog>
+        </>}
       </ResourceState>
     </section>
   );
-}
-
-function Feedback({ feedback, area }) {
-  if (feedback?.area !== area) return null;
-  return feedback.type === 'success'
-    ? <p className="notice offering-feedback" role="status">{feedback.message}</p>
-    : <div className="offering-feedback"><RequestError error={feedback.error} /></div>;
 }

@@ -1,3 +1,60 @@
+export const sprintOneWorkflowStates = {
+  Normal: ['Not Assigned', 'Schedule Assigned'],
+  Advising: ['Not Started', 'Draft', 'Ready for Student Review', 'Processed'],
+};
+
+// Sprint 1 reads use only the unique current term's schedule, not action events.
+export function getSprintOneWorkflowStages(hasCurrentTerm) {
+  return [
+    { $set: {
+      workflowStatus: hasCurrentTerm ? { $switch: {
+        branches: [
+          { case: { $and: [
+            { $eq: ['$studentType', 'Normal'] },
+            { $eq: [{ $ifNull: ['$schedule', null] }, null] },
+          ] }, then: 'Not Assigned' },
+          { case: { $and: [
+            { $eq: ['$studentType', 'Advising'] },
+            { $eq: [{ $ifNull: ['$schedule', null] }, null] },
+          ] }, then: 'Not Started' },
+          { case: { $eq: ['$studentType', 'Advising'] }, then: { $switch: {
+            branches: sprintOneWorkflowStates.Advising.slice(1).map((status) => ({
+              case: { $eq: ['$schedule.status', status] }, then: status,
+            })),
+            default: null,
+          } } },
+          { case: { $and: [
+            { $eq: ['$studentType', 'Normal'] },
+            { $or: [
+              { $eq: ['$schedule.status', 'Processed'] },
+              { $and: [
+                { $eq: ['$schedule.status', 'Ready for Student Review'] },
+                { $ne: [{ $ifNull: ['$schedule.templateId', null] }, null] },
+                { $gt: [{ $size: { $ifNull: ['$schedule.slotIds', []] } }, 0] },
+              ] },
+            ] },
+          ] }, then: 'Schedule Assigned' },
+        ], default: null,
+      } } : null,
+      lastUpdated: { $max: ['$updatedAt', '$createdAt', ...(hasCurrentTerm ? ['$schedule.updatedAt'] : [])] },
+    } },
+    { $set: {
+      blockingStep: { $switch: {
+        branches: [
+          { case: { $eq: ['$workflowStatus', 'Not Assigned'] }, then: 'Coordinator must assign a group' },
+          { case: { $eq: ['$workflowStatus', 'Not Started'] }, then: { $cond: [
+            { $eq: [{ $ifNull: ['$advisorId', null] }, null] }, 'Advisor assignment', 'Advisor course selection',
+          ] } },
+          { case: { $eq: ['$workflowStatus', 'Draft'] }, then: 'Advisor course selection' },
+          { case: { $eq: ['$workflowStatus', 'Ready for Student Review'] }, then: 'Student review' },
+          { case: { $in: ['$workflowStatus', ['Processed', 'Schedule Assigned']] }, then: 'None' },
+        ], default: null,
+      } },
+    } },
+  ];
+}
+
+// Legacy full resolver awaits Sprint 2 sources; it is not used by directory reads.
 const swapWorkflowStatuses = {
   Open: {
     workflowStatus: 'Swap Request Open',

@@ -33,3 +33,23 @@ export async function login(email, password) {
 export function logout() {
   return request('/auth/logout', { method: 'POST', expireSession: false });
 }
+
+export async function forgotPassword(email) {
+  const response = await fetch('/api/auth/forgot-password', {
+    method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ email }),
+  });
+  const data = await response.json().catch(() => null);
+  if (!response.ok) {
+    const error = new ApiError(data?.message || 'The reset request could not be sent. Please try again.', response.status);
+    const header = response.headers?.get('Retry-After');
+    const seconds = Number(data?.retryAfterSeconds ?? header);
+    error.retryAfterSeconds = Number.isFinite(seconds) && seconds > 0 ? Math.ceil(seconds) : 60;
+    throw error;
+  }
+  if (!data) throw new ApiError('The server returned an invalid response.', 502);
+  return data;
+}
+
+export function resetPassword(email, otp, newPassword) {
+  return request('/auth/reset-password', { method: 'POST', body: { email, otp, newPassword }, expireSession: false });
+}

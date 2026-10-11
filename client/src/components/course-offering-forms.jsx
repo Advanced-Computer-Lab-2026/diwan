@@ -3,187 +3,227 @@ import { Plus, Trash2 } from 'lucide-react';
 import { MAJORS, SLOT_DAYS, SLOT_TYPES } from '../services/course-offering-service.js';
 
 const SEMESTERS = Array.from({ length: 10 }, (_, index) => index + 1);
-
-export const emptyGroup = () => ({ major: 'CS', semester: 1 });
-export const emptySession = () => ({ day: 'Saturday', startTime: '08:15', endTime: '09:45', room: '' });
-export const emptySlot = () => ({ type: 'Lecture', groupNumber: 1, lectureGroup: '', maxCapacity: 25, sessions: [emptySession()] });
-
-// Turns a saved slot into form values (inputs can't hold null, so a missing lecture group is '')
+export const OFFERING_TABS = ['overview', 'lectures', 'tutorials', 'labs'];
+export const idOf = (record) => typeof record === 'string' ? record : record?._id ?? record?.id ?? '';
+export const emptyGroup = () => ({ major: '', semester: '' });
+export const emptySession = () => ({ day: 'Saturday', startTime: '', endTime: '', room: '' });
+export const emptySlot = (type, slots = []) => ({
+  type, groupNumber: Math.max(0, ...slots.filter((slot) => slot.type === type).map((slot) => Number(slot.groupNumber))) + 1,
+  lectureGroup: '', maxCapacity: '', sessions: [emptySession()],
+});
 export const toSlotForm = (slot) => ({
-  type: slot.type,
-  groupNumber: slot.groupNumber,
-  lectureGroup: slot.lectureGroup ?? '',
-  maxCapacity: slot.maxCapacity,
+  type: slot.type, groupNumber: slot.groupNumber, lectureGroup: slot.lectureGroup ?? '', maxCapacity: slot.maxCapacity,
   sessions: slot.sessions.map(({ day, startTime, endTime, room }) => ({ day, startTime, endTime, room })),
 });
-
-export const formatTerm = (term) => (term ? `${term.season} ${term.academicYear}` : 'Unknown term');
-export const formatGroups = (groups) => groups.map((group) => `${group.major} semester ${group.semester}`).join(', ');
-
-// Shows a request error the way the server sends it: a message plus an optional list of reasons.
-export function RequestError({ error }) {
-  if (!error) return null;
-  return (
-    <div className="form-error" role="alert">
-      <p>{error.message}</p>
-      {error.errors?.length > 0 && <ul className="offering-error-list">{error.errors.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
-    </div>
-  );
-}
-
-export function InstructorPicker({ instructors, value, onChange, disabled }) {
-  function toggle(instructorId) {
-    onChange(value.includes(instructorId) ? value.filter((id) => id !== instructorId) : [...value, instructorId]);
-  }
-  return (
-    <fieldset className="offering-fieldset" disabled={disabled}>
-      <legend>Instructors</legend>
-      <div className="offering-checks">
-        {instructors.map((instructor) => (
-          <label className="offering-check" key={instructor._id}>
-            <input type="checkbox" checked={value.includes(instructor._id)} onChange={() => toggle(instructor._id)} />
-            {instructor.fullName}
-          </label>
-        ))}
-      </div>
-    </fieldset>
-  );
-}
-
-export function EligibleGroupsEditor({ value, onChange, disabled }) {
-  const id = useId();
-  const update = (index, field, fieldValue) =>
-    onChange(value.map((group, position) => (position === index ? { ...group, [field]: fieldValue } : group)));
-  return (
-    <fieldset className="offering-fieldset" disabled={disabled}>
-      <legend>Eligible groups</legend>
-      <div className="offering-rows">
-        {value.map((group, index) => (
-          <div className="offering-row offering-group-row" key={index}>
-            <div>
-              <label htmlFor={`${id}-major-${index}`}>Major</label>
-              <select id={`${id}-major-${index}`} value={group.major} onChange={(event) => update(index, 'major', event.target.value)}>
-                {MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor={`${id}-semester-${index}`}>Semester</label>
-              <select id={`${id}-semester-${index}`} value={group.semester} onChange={(event) => update(index, 'semester', Number(event.target.value))}>
-                {SEMESTERS.map((semester) => <option key={semester} value={semester}>Semester {semester}</option>)}
-              </select>
-            </div>
-            <button
-              type="button"
-              className="icon-button offering-remove"
-              aria-label={`Remove group ${index + 1}`}
-              title="Remove group"
-              disabled={value.length === 1}
-              onClick={() => onChange(value.filter((_, position) => position !== index))}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-      </div>
-      <button type="button" className="button button-quiet offering-add" onClick={() => onChange([...value, emptyGroup()])}>
-        <Plus size={15} aria-hidden="true" />Add group
-      </button>
-    </fieldset>
-  );
-}
-
-// One lecture, tutorial or lab group: type, group number, the lecture group it belongs to,
-// capacity, and its weekly sessions (2 hours = 1 session, so a group can meet more than once).
-export function SlotFields({ value, onChange, disabled, onRemove, label = 'Slot' }) {
-  const id = useId();
-  const update = (field, fieldValue) => onChange({ ...value, [field]: fieldValue });
-  const updateSession = (index, field, fieldValue) =>
-    update('sessions', value.sessions.map((session, position) => (position === index ? { ...session, [field]: fieldValue } : session)));
-  return (
-    <fieldset className="offering-fieldset offering-slot" disabled={disabled}>
-      <legend className="sr-only">{label}</legend>
-      <div className="offering-row offering-slot-row">
-        <div>
-          <label htmlFor={`${id}-type`}>Type</label>
-          <select id={`${id}-type`} value={value.type} onChange={(event) => update('type', event.target.value)}>
-            {SLOT_TYPES.map((type) => <option key={type} value={type}>{type}</option>)}
-          </select>
-        </div>
-        <div>
-          <label htmlFor={`${id}-group`}>Group</label>
-          <input id={`${id}-group`} type="number" min="1" value={value.groupNumber} onChange={(event) => update('groupNumber', event.target.value)} />
-        </div>
-        {value.type !== 'Lecture' ? (
-          <div>
-            <label htmlFor={`${id}-lecture-group`}>Lecture group</label>
-            <input
-              id={`${id}-lecture-group`}
-              type="number"
-              min="1"
-              value={value.lectureGroup}
-              placeholder="None"
-              title="The lecture group this group belongs to. Leave empty for courses without lectures."
-              onChange={(event) => update('lectureGroup', event.target.value)}
-            />
-          </div>
-        ) : <div aria-hidden="true" />}
-        <div>
-          <label htmlFor={`${id}-capacity`}>Capacity</label>
-          <input id={`${id}-capacity`} type="number" min="1" value={value.maxCapacity} onChange={(event) => update('maxCapacity', event.target.value)} />
-        </div>
-        {onRemove && (
-          <button type="button" className="icon-button offering-remove" aria-label={`Remove ${label.toLowerCase()}`} title="Remove slot" onClick={onRemove}>
-            <Trash2 size={16} aria-hidden="true" />
-          </button>
-        )}
-      </div>
-      <div className="offering-rows offering-sessions">
-        {value.sessions.map((session, index) => (
-          <div className="offering-row offering-session-row" key={index}>
-            <div>
-              <label htmlFor={`${id}-day-${index}`}>Day</label>
-              <select id={`${id}-day-${index}`} value={session.day} onChange={(event) => updateSession(index, 'day', event.target.value)}>
-                {SLOT_DAYS.map((day) => <option key={day} value={day}>{day}</option>)}
-              </select>
-            </div>
-            <div>
-              <label htmlFor={`${id}-start-${index}`}>Starts</label>
-              <input id={`${id}-start-${index}`} type="time" value={session.startTime} onChange={(event) => updateSession(index, 'startTime', event.target.value)} />
-            </div>
-            <div>
-              <label htmlFor={`${id}-end-${index}`}>Ends</label>
-              <input id={`${id}-end-${index}`} type="time" value={session.endTime} onChange={(event) => updateSession(index, 'endTime', event.target.value)} />
-            </div>
-            <div>
-              <label htmlFor={`${id}-room-${index}`}>Room</label>
-              <input id={`${id}-room-${index}`} value={session.room} placeholder="e.g. C7.02" onChange={(event) => updateSession(index, 'room', event.target.value)} />
-            </div>
-            <button
-              type="button"
-              className="icon-button offering-remove"
-              aria-label={`Remove session ${index + 1}`}
-              title="Remove session"
-              disabled={value.sessions.length === 1}
-              onClick={() => update('sessions', value.sessions.filter((_, position) => position !== index))}
-            >
-              <Trash2 size={16} aria-hidden="true" />
-            </button>
-          </div>
-        ))}
-      </div>
-      <button type="button" className="button button-quiet offering-add" onClick={() => update('sessions', [...value.sessions, emptySession()])}>
-        <Plus size={15} aria-hidden="true" />Add session
-      </button>
-    </fieldset>
-  );
-}
-
-// Turns form values into the numbers the API expects.
-// A lecture never belongs to a lecture group, and an empty lecture group means "none".
 export const toSlotBody = (slot) => ({
-  type: slot.type,
-  groupNumber: Number(slot.groupNumber),
+  type: slot.type, groupNumber: Number(slot.groupNumber),
   lectureGroup: slot.type === 'Lecture' || slot.lectureGroup === '' ? null : Number(slot.lectureGroup),
   maxCapacity: Number(slot.maxCapacity),
   sessions: slot.sessions.map((session) => ({ ...session, room: session.room.trim() })),
 });
+export const formatTerm = (term) => term?.season ? `${term.season} ${term.academicYear}` : idOf(term) || 'Unknown term';
+export const formatGroups = (groups = []) => groups.length ? groups.map((group) => `${group.major} semester ${group.semester}`).join(', ') : 'None selected';
+export const courseFor = (offering, setup) => ({
+  ...setup?.courses?.find((course) => idOf(course) === idOf(offering.courseId)),
+  ...(typeof offering.courseId === 'object' ? offering.courseId : { _id: offering.courseId }),
+});
+export const tabForType = (type) => OFFERING_TABS[SLOT_TYPES.indexOf(type) + 1] || 'overview';
+
+// Only local list URLs are valid return destinations; discard unrelated query parameters.
+export function offeringListPath(value, termId = '') {
+  const fallback = `/course-offerings${termId ? `?term=${encodeURIComponent(termId)}` : ''}`;
+  if (!value || value.includes('\\') || [...value].some((character) => character.charCodeAt(0) <= 32)) return fallback;
+  try {
+    const url = new URL(value, 'https://diwan.local');
+    if (!value.startsWith('/course-offerings') || url.origin !== 'https://diwan.local' || url.pathname !== '/course-offerings') return fallback;
+    const params = new URLSearchParams();
+    for (const key of ['term', 'search', 'status', 'major']) {
+      if (url.searchParams.get(key)) params.set(key, url.searchParams.get(key));
+    }
+    return `/course-offerings${params.size ? `?${params}` : ''}`;
+  } catch { return fallback; }
+}
+
+export function offeringDetailPath(offeringId, returnTo, tab = 'overview') {
+  const params = new URLSearchParams({ tab: OFFERING_TABS.includes(tab) ? tab : 'overview', returnTo: offeringListPath(returnTo) });
+  return `/course-offerings/${encodeURIComponent(offeringId)}?${params}`;
+}
+
+export function fieldErrorsFrom(error) {
+  const errors = {};
+  for (const detail of Array.isArray(error?.details) ? error.details : []) {
+    if (detail?.path && detail.message) errors[String(detail.path).replace(/^slots\.\d+\./, '')] = detail.message;
+  }
+  return errors;
+}
+
+export function RequestError({ error, role = 'alert' }) {
+  if (!error) return null;
+  const reasons = [...new Set([
+    ...(Array.isArray(error.errors) ? error.errors : []).map((reason) => typeof reason === 'string' ? reason : reason?.message).filter(Boolean),
+    ...(Array.isArray(error.details) ? error.details : []).map((detail) => detail?.message).filter(Boolean),
+  ])];
+  return <div className="form-error" role={role}><p>{error.message}</p>{reasons.length > 0 && <ul className="offering-error-list">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}</div>;
+}
+
+export function OfferingField({ id, label, error, children }) {
+  return <div className="offering-field"><label htmlFor={id}>{label}</label>{children}{error && <p className="offering-field-error" id={`${id}-error`}>{error}</p>}</div>;
+}
+
+export const fieldProps = (id, error) => ({ id, 'aria-invalid': Boolean(error), 'aria-describedby': error ? `${id}-error` : undefined });
+
+export function CoursePreview({ course }) {
+  if (!course) return null;
+  return (
+    <section className="offering-course-preview" aria-label="Course metadata">
+      <h3>{course.code || idOf(course)}{course.name ? ` / ${course.name}` : ''}</h3>
+      <dl className="offering-hour-grid">
+        {[['creditHours', 'Credit hours'], ['lectureHours', 'Lecture hours'], ['tutorialHours', 'Tutorial hours'], ['labHours', 'Lab hours']].map(([key, label]) => (
+          <div key={key}><dt className="detail-label">{label}</dt><dd>{course[key] ?? 'Not provided'}</dd></div>
+        ))}
+      </dl>
+      <p><span className="detail-label">Study plan: </span>{course.studyPlan?.length ? formatGroups(course.studyPlan) : 'Not provided'}</p>
+      <p><span className="detail-label">Offering seasons: </span>{course.offeringSeasons?.join(', ') || 'Not provided'}</p>
+    </section>
+  );
+}
+
+export function publicationReadiness(offering, course = offering.courseId) {
+  if (typeof offering.publicationReadiness?.ready === 'boolean') {
+    return { ...offering.publicationReadiness, blockers: offering.publicationReadiness.blockers ?? [], checked: true };
+  }
+  const blockers = [];
+  if (!offering.instructorIds?.length) blockers.push('Select at least one instructor.');
+  if (!offering.eligibleGroups?.length) blockers.push('Select eligible groups.');
+  if (!offering.slots?.length) blockers.push('Add teaching groups and their sessions.');
+  const hasHours = ['lectureHours', 'tutorialHours', 'labHours'].every((key) => typeof course?.[key] === 'number');
+  if (hasHours) {
+    SLOT_TYPES.forEach((type) => {
+      if (course[`${type.toLowerCase()}Hours`] > 0 && !offering.slots?.some((slot) => slot.type === type && slot.sessions?.length)) blockers.push(`Add at least one ${type.toLowerCase()} group with sessions (${course[`${type.toLowerCase()}Hours`]} course hours).`);
+    });
+  }
+  // Presence checks are useful guidance, not a substitute for server readiness validation.
+  return { ready: false, checked: false, blockers };
+}
+
+export function PublicationReadiness({ offering, course }) {
+  const readiness = publicationReadiness(offering, course);
+  return (
+    <section className={`offering-readiness${readiness.blockers.length ? ' offering-readiness-blocked' : ''}`} aria-label="Publication readiness">
+      <h3>Publication readiness: {readiness.checked ? readiness.ready ? 'Ready' : 'Blocked' : 'Not checked'}</h3>
+      {!readiness.checked && <p className="muted">The server checks readiness when you publish. Known missing information is listed below.</p>}
+      {readiness.blockers.length > 0 && <ul>{readiness.blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+    </section>
+  );
+}
+
+export function InstructorPicker({ instructors, value, onChange, disabled, errors = {} }) {
+  const id = useId();
+  const missing = value.filter((selected) => !instructors.some((instructor) => idOf(instructor) === selected));
+  return (
+    <fieldset className="offering-fieldset" disabled={disabled} aria-describedby={errors.instructorIds ? `${id}-error` : undefined}>
+      <legend>Instructors</legend>
+      <div className="offering-checks">
+        {[...instructors, ...missing.map((_id) => ({ _id, fullName: `Unavailable instructor (${_id})` }))].map((instructor) => (
+          <label className="offering-check" key={idOf(instructor)}>
+            <input type="checkbox" checked={value.includes(idOf(instructor))} aria-invalid={Boolean(errors.instructorIds)} onChange={() => onChange(value.includes(idOf(instructor)) ? value.filter((selected) => selected !== idOf(instructor)) : [...value, idOf(instructor)])} />
+            {instructor.fullName}
+          </label>
+        ))}
+      </div>
+      {!instructors.length && <p className="muted">No instructors are available. Add an instructor before saving an offering.</p>}
+      {errors.instructorIds && <p className="offering-field-error" id={`${id}-error`}>{errors.instructorIds}</p>}
+    </fieldset>
+  );
+}
+
+export function EligibleGroupsEditor({ value, onChange, disabled, course, errors = {} }) {
+  const id = useId();
+  const update = (index, field, fieldValue) => onChange(value.map((group, position) => position === index ? { ...group, [field]: fieldValue } : group));
+  return (
+    <fieldset className="offering-fieldset" disabled={disabled}>
+      <legend>Eligible groups</legend>
+      <p className="muted">Defaults follow the course study plan. Adjust the major and semester if needed.</p>
+      <div className="offering-rows">
+        {value.map((group, index) => (
+          <div className="offering-row offering-group-row" key={index}>
+            <OfferingField id={`${id}-major-${index}`} label={`Major ${index + 1}`} error={errors[`eligibleGroups.${index}.major`]}>
+              <select {...fieldProps(`${id}-major-${index}`, errors[`eligibleGroups.${index}.major`])} required value={group.major} onChange={(event) => update(index, 'major', event.target.value)}>
+                <option value="">Choose major</option>{MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}
+              </select>
+            </OfferingField>
+            <OfferingField id={`${id}-semester-${index}`} label={`Semester ${index + 1}`} error={errors[`eligibleGroups.${index}.semester`]}>
+              <select {...fieldProps(`${id}-semester-${index}`, errors[`eligibleGroups.${index}.semester`])} required value={group.semester} onChange={(event) => update(index, 'semester', Number(event.target.value))}>
+                <option value="">Choose semester</option>{SEMESTERS.map((semester) => <option key={semester} value={semester}>Semester {semester}</option>)}
+              </select>
+            </OfferingField>
+            <button type="button" className="icon-button offering-remove" aria-label={`Remove eligible group ${index + 1}`} onClick={() => onChange(value.filter((_, position) => position !== index))}><Trash2 size={16} aria-hidden="true" /></button>
+          </div>
+        ))}
+      </div>
+      {errors.eligibleGroups && <p className="offering-field-error">{errors.eligibleGroups}</p>}
+      <div className="offering-actions">
+        <button type="button" className="button button-quiet offering-add" onClick={() => onChange([...value, emptyGroup()])}><Plus size={15} aria-hidden="true" />Add eligible group</button>
+        {course?.studyPlan?.length > 0 && <button type="button" className="button button-quiet offering-add" onClick={() => onChange(course.studyPlan.map(({ major, semester }) => ({ major, semester })))}>Use course study plan</button>}
+      </div>
+    </fieldset>
+  );
+}
+
+export function SlotFields({ value, onChange, disabled, lectures = [], requiresParentLecture = false, assignedCount = 0, errors = {} }) {
+  const id = useId();
+  const update = (field, fieldValue) => onChange({ ...value, [field]: fieldValue });
+  const updateSession = (index, field, fieldValue) => update('sessions', value.sessions.map((session, position) => position === index ? { ...session, [field]: fieldValue } : session));
+  return (
+    <>
+      <fieldset className="offering-fieldset" disabled={disabled}>
+        <legend>{value.type} group</legend>
+        <div className="offering-form-grid">
+          <OfferingField id={`${id}-group`} label={`${value.type} group number`} error={errors.groupNumber}>
+            <input {...fieldProps(`${id}-group`, errors.groupNumber)} type="number" min="1" step="1" required value={value.groupNumber} onChange={(event) => update('groupNumber', event.target.value)} />
+          </OfferingField>
+          <OfferingField id={`${id}-capacity`} label="Maximum capacity" error={errors.maxCapacity}>
+            <input {...fieldProps(`${id}-capacity`, errors.maxCapacity)} type="number" min={Math.max(1, assignedCount)} step="1" required value={value.maxCapacity} onChange={(event) => update('maxCapacity', event.target.value)} />
+          </OfferingField>
+          {value.type !== 'Lecture' && lectures.length > 0 && (
+            <OfferingField id={`${id}-parent`} label={requiresParentLecture ? 'Parent lecture group (required)' : 'Parent lecture group (optional)'} error={errors.lectureGroup}>
+              <select {...fieldProps(`${id}-parent`, errors.lectureGroup)} required={requiresParentLecture} value={value.lectureGroup} onChange={(event) => update('lectureGroup', event.target.value)}>
+                <option value="">{requiresParentLecture ? 'Choose a lecture group' : 'No parent lecture group'}</option>
+                {lectures.map((lecture) => <option key={idOf(lecture)} value={lecture.groupNumber}>Lecture group {lecture.groupNumber}</option>)}
+              </select>
+            </OfferingField>
+          )}
+        </div>
+        {value.type !== 'Lecture' && !lectures.length && !requiresParentLecture && <p className="muted">No lecture groups exist. This {value.type.toLowerCase()} group can be saved without a parent lecture.</p>}
+        <p className="muted">Assigned students: {assignedCount} (read-only). Capacity cannot be lower than the assigned count.</p>
+      </fieldset>
+      <fieldset className="offering-fieldset" disabled={disabled}>
+        <legend>{value.type} sessions</legend>
+        <p className="muted">Add each weekly meeting. Sessions must end after they start; rooms cannot overlap in the same term.</p>
+        <div className="offering-rows offering-sessions">
+          {value.sessions.map((session, index) => (
+            <fieldset className="offering-session" key={index}>
+              <legend>{value.type} session {index + 1}</legend>
+              <div className="offering-row offering-session-row">
+                {['day', 'startTime', 'endTime', 'room'].map((field) => {
+                  const inputId = `${id}-${field}-${index}`;
+                  const error = errors[`sessions.${index}.${field}`];
+                  const props = { ...fieldProps(inputId, error), required: true, value: session[field], onChange: (event) => updateSession(index, field, event.target.value) };
+                  return (
+                    <OfferingField key={field} id={inputId} label={{ day: 'Day', startTime: 'Start time', endTime: 'End time', room: 'Room' }[field]} error={error}>
+                      {field === 'day' ? <select {...props}>{SLOT_DAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select> : <input {...props} type={field === 'room' ? 'text' : 'time'} />}
+                    </OfferingField>
+                  );
+                })}
+                <button type="button" className="icon-button offering-remove" aria-label={`Remove ${value.type.toLowerCase()} session ${index + 1}`} disabled={value.sessions.length === 1} onClick={() => update('sessions', value.sessions.filter((_, position) => position !== index))}><Trash2 size={16} aria-hidden="true" /></button>
+              </div>
+              {errors[`sessions.${index}`] && <p className="offering-field-error">{errors[`sessions.${index}`]}</p>}
+            </fieldset>
+          ))}
+        </div>
+        {errors.sessions && <p className="offering-field-error">{errors.sessions}</p>}
+        <button type="button" className="button button-quiet offering-add" onClick={() => update('sessions', [...value.sessions, emptySession()])}><Plus size={15} aria-hidden="true" />Add {value.type.toLowerCase()} session</button>
+      </fieldset>
+    </>
+  );
+}
