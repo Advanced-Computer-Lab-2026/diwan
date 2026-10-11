@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { Mail, UserMinus, UserPlus } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
-import { DatabaseSignIn } from '../components/database-sign-in.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { addAdvisor, listAdvisors, lookupAdvisor, removeAdvisor } from '../services/advisor-service.js';
@@ -181,15 +180,6 @@ export default function AdvisorsPage() {
       ),
     },
   ];
-
-  if (state.error?.status === 401) {
-    return (
-      <div className="page-stack">
-        <PageHeading eyebrow="Advising system" title="Advisors" />
-        <DatabaseSignIn defaultEmail="tarek.hosny@guc.edu.eg" roleLabel="Coordinator" onSignedIn={loadAdvisors} />
-      </div>
-    );
-  }
 
   return (
     <div className="page-stack">

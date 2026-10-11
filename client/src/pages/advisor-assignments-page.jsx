@@ -2,7 +2,6 @@ import { useCallback, useEffect, useState } from 'react';
 import { TriangleAlert, UserCheck, X } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
-import { DatabaseSignIn } from '../components/database-sign-in.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -222,15 +221,6 @@ export default function AdvisorAssignmentsPage() {
       ),
     },
   ];
-
-  if (state.error?.status === 401) {
-    return (
-      <div className="page-stack">
-        <PageHeading eyebrow="Advising system" title="Advisor assignments" />
-        <DatabaseSignIn defaultEmail="tarek.hosny@guc.edu.eg" roleLabel="Coordinator" onSignedIn={loadStudents} />
-      </div>
-    );
-  }
 
   return (
     <div className="page-stack">
