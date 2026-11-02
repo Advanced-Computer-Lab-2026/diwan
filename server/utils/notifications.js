@@ -156,6 +156,20 @@ export const notifyMandatoryRemovalRequested = ({ student, advisor, courseCode, 
 export const notifyExtraHoursRequested = ({ student, advisor, hours, link }) =>
   toCoordinators(student, (studentUser, advisorUser) => MESSAGES.extraHoursRequested({ student: studentUser, advisor: advisorUser, hours }), link, advisor);
 
+// Req 121: advising-deadline reminders, sent by services/advising-reminders.js
+
+export const notifyAdvisorOfOpenSchedules = async ({ advisor, term, days, deadline, students, link = '/students?advisor=me' }) => {
+  const user = await loadUser(advisor);
+  if (user?.role !== 'advisor' || !user.inAdvisingSystem || students.length === 0) return 0;
+  return send(user, MESSAGES.advisingDeadlineForAdvisor({ term, days, deadline, students }), link);
+};
+
+export const notifyCoordinatorOfOpenSchedules = async ({ coordinator, term, days, deadline, openCount, unassignedCount, link = '/students?studentType=Advising' }) => {
+  const user = await loadUser(coordinator);
+  if (user?.role !== 'coordinator' || openCount === 0) return 0;
+  return send(user, MESSAGES.advisingDeadlineForCoordinator({ term, days, deadline, openCount, unassignedCount }), link);
+};
+
 // kind: 'refund' (a paid charge) or 'cancellation' (an unpaid deferred charge), req 102
 export const notifyFinancialReversalRequested = ({ student, kind, amount, link }) =>
   toCoordinators(student, (studentUser) => MESSAGES.financialReversalRequested({ student: studentUser, kind, amount }), link);

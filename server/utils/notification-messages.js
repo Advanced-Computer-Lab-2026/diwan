@@ -2,12 +2,22 @@
 // returns the email subject and one plain sentence or two for the message.
 
 const moneyFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'Africa/Cairo' });
+const LISTED_STUDENTS = 5;
 
 export const formatEgp = (amount) => `EGP ${moneyFormat.format(amount)}`;
+export const formatDate = (date) => dateFormat.format(new Date(date));
 export const formatHours = (hours) => `${hours} credit ${hours === 1 ? 'hour' : 'hours'}`;
 export const formatGroup = ({ major, semester, studyGroup }) => `${major} semester ${semester}, study group ${studyGroup}`;
 export const formatStudent = ({ fullName, studentId }) => `${fullName} (${studentId})`;
 const withNote = (message, note) => (note ? `${message} Note: ${note}` : message);
+const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
+const deadlineIn = ({ term, days, deadline }) =>
+  `The advising deadline for ${term.season} ${term.academicYear} is ${days === 1 ? 'tomorrow' : `in ${days} days`} (${formatDate(deadline)}).`;
+const listStudents = (students) => {
+  const names = students.slice(0, LISTED_STUDENTS).map(formatStudent).join(', ');
+  return students.length > LISTED_STUDENTS ? `${names}, and ${students.length - LISTED_STUDENTS} more` : names;
+};
 
 export const MESSAGES = Object.freeze({
   // Req 117: normal students
@@ -126,6 +136,16 @@ export const MESSAGES = Object.freeze({
     subject: 'A Diwan extra-hours request needs your decision',
     message: `${advisor.fullName} requested ${formatHours(hours)} of extra hours for ${formatStudent(student)}.`,
   }),
+  // Req 121: reminders before the advising deadline
+  advisingDeadlineForAdvisor: ({ term, days, deadline, students }) => ({
+    subject: `Diwan reminder: the advising deadline is ${days === 1 ? 'tomorrow' : `in ${days} days`}`,
+    message: `${deadlineIn({ term, days, deadline })} ${students.length === 1 ? '1 of your assigned students still has an open schedule' : `${students.length} of your assigned students still have open schedules`}: ${listStudents(students)}.`,
+  }),
+  advisingDeadlineForCoordinator: ({ term, days, deadline, openCount, unassignedCount }) => ({
+    subject: `Diwan reminder: the advising deadline is ${days === 1 ? 'tomorrow' : `in ${days} days`}`,
+    message: `${deadlineIn({ term, days, deadline })} ${plural(openCount, 'advising schedule is', 'advising schedules are')} still open${unassignedCount > 0 ? `, and ${plural(unassignedCount, 'advising student has', 'advising students have')} no advisor` : ''}.`,
+  }),
+
   financialReversalRequested: ({ student, kind, amount }) => ({
     subject: 'A Diwan financial reversal needs your action',
     message: kind === 'refund'

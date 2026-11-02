@@ -4,6 +4,9 @@ import { emailText, formatEgp, formatGroup, formatHours, MESSAGES } from './noti
 
 const student = { fullName: 'Sara Ali', studentId: '64-12345' };
 const advisor = { fullName: 'Rania Fouad' };
+const term = { season: 'Winter', academicYear: '2026/2027' };
+// Cairo midnight of 10 Nov 2026
+const deadline = new Date('2026-11-09T22:00:00.000Z');
 
 test('formats money, hours and study groups', () => {
   assert.equal(formatEgp(4800), 'EGP 4,800.00');
@@ -26,6 +29,8 @@ test('every message has a subject naming Diwan and a non-empty sentence', () => 
     graduationPlanSubmitted: { student, advisor }, exitExamRequested: { student, advisor, courseCode: 'MATH 401' },
     mandatoryRemovalRequested: { student, advisor, courseCode: 'PHYS 101' }, extraHoursRequested: { student, advisor, hours: 3 },
     financialReversalRequested: { student, kind: 'refund', amount: 800 },
+    advisingDeadlineForAdvisor: { term, days: 3, deadline, students: [student] },
+    advisingDeadlineForCoordinator: { term, days: 3, deadline, openCount: 4, unassignedCount: 1 },
   };
   assert.deepEqual(Object.keys(samples).sort(), Object.keys(MESSAGES).sort());
   for (const [name, input] of Object.entries(samples)) {
@@ -64,6 +69,26 @@ test('staff messages name the student with their ID', () => {
     'Rania Fouad requested 3 credit hours of extra hours for Sara Ali (64-12345).',
   );
   assert.match(MESSAGES.financialReversalRequested({ student, kind: 'cancellation', amount: 800 }).message, /^Cancelling the deferred charge of EGP 800\.00/);
+});
+
+test('deadline reminders name the term, the days left and the open schedules', () => {
+  const students = Array.from({ length: 7 }, (_, i) => ({ fullName: `Student ${i + 1}`, studentId: `64-1000${i + 1}` }));
+  assert.equal(
+    MESSAGES.advisingDeadlineForAdvisor({ term, days: 3, deadline, students: students.slice(0, 2) }).message,
+    'The advising deadline for Winter 2026/2027 is in 3 days (10 Nov 2026). 2 of your assigned students still have open schedules: Student 1 (64-10001), Student 2 (64-10002).',
+  );
+  const one = MESSAGES.advisingDeadlineForAdvisor({ term, days: 1, deadline, students: students.slice(0, 1) });
+  assert.equal(one.subject, 'Diwan reminder: the advising deadline is tomorrow');
+  assert.equal(one.message, 'The advising deadline for Winter 2026/2027 is tomorrow (10 Nov 2026). 1 of your assigned students still has an open schedule: Student 1 (64-10001).');
+  assert.match(MESSAGES.advisingDeadlineForAdvisor({ term, days: 7, deadline, students }).message, /Student 5 \(64-10005\), and 2 more\.$/);
+  assert.equal(
+    MESSAGES.advisingDeadlineForCoordinator({ term, days: 7, deadline, openCount: 12, unassignedCount: 2 }).message,
+    'The advising deadline for Winter 2026/2027 is in 7 days (10 Nov 2026). 12 advising schedules are still open, and 2 advising students have no advisor.',
+  );
+  assert.equal(
+    MESSAGES.advisingDeadlineForCoordinator({ term, days: 3, deadline, openCount: 1, unassignedCount: 0 }).message,
+    'The advising deadline for Winter 2026/2027 is in 3 days (10 Nov 2026). 1 advising schedule is still open.',
+  );
 });
 
 test('the study-group message keeps the existing wording', () => {
