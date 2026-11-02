@@ -9,6 +9,8 @@ const studentScheduleSchema = new mongoose.Schema(
     // Normal students: the group they're in. Advising students: null
     templateId: { type: ObjectId, ref: 'ScheduleTemplate', default: null },
     slotIds: [{ type: ObjectId, ref: 'Slot' }],
+    // Req 63: courses chosen for an advising draft, before their slots are assigned
+    courseIds: [{ type: ObjectId, ref: 'Course' }],
     // Stored schedule state. The wider workflow status (req 6) is calculated, not stored here
     status: {
       type: String,
