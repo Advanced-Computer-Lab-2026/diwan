@@ -94,7 +94,9 @@ Use these paths and file names. "New" means not yet created; if it exists when y
 | 98–102, 127 | Financial records, refunds, export | `/api/financial-records` | new route, controller | new `financial-records-page.jsx` |
 | 103–115 | Graduation plans, exit exams | `/api/graduation-plans`, `/api/exit-exam-requests` | new `models/graduation-plan.js`, `models/exit-exam-request.js` | new pages |
 | 116 | Calendar sync (OAuth) | `/api/calendar` | new route, controller, `utils/calendar-events.js` | button on `weekly-schedule-page.jsx` |
-| 117–121 | Notifications, reminders | none | call `notify()` / `sendEmail()` from each feature | `notifications-page.jsx` |
+| 117, 119–120 | Notifications | none | call the `notify<Event>` functions in `utils/notifications.js` (exist) | `notifications-page.jsx` |
+| 118 | Probation warning | `/api/semester-gpas` (exists) | `semester-gpa-*`, `utils/probation.js` | `semester-gpa-panel.jsx` on student details |
+| 121 | Advising-deadline reminders | none | `services/advising-reminders.js` (exists, runs hourly) | `notifications-page.jsx` |
 | 122 | Pending-work dashboard | `/api/workflow-dashboard` | reads `services/student-workflow.js` | new `workflow-dashboard-page.jsx` |
 | 123–126 | Schedule activity history | `/api/schedule-activity` | new `models/schedule-activity.js` | new `schedule-activity-page.jsx` |
 
@@ -114,8 +116,11 @@ with a unit test beside it:
 | Extra-hours limit and price (new) | `server/utils/extra-hours-pricing.js` | `getExtraHoursLimit`, `priceExtraHours` |
 | Bachelor eligibility (new) | `server/utils/bachelor-eligibility.js` | `isBachelorEligible(records, courses)` |
 | Course eligibility for a term (new) | `server/utils/course-eligibility.js` | `getEligibleCourses` |
-| In-app notification | `server/utils/notify.js` | `notify(userId, message)` |
-| Email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
+| Notifications for reqs 117–121 (in-app and email) | `server/utils/notifications.js` | `notifySwapRequestOpened`, `notifySlotChangeDecided`, `notifyExtraHoursRequested`, ... |
+| Notification wording | `server/utils/notification-messages.js` | `MESSAGES` |
+| Probation and semester order | `server/utils/probation.js` | `isProbationGpa`, `probationStreak`, `isProbationWarningDue` |
+| Low-level in-app notification | `server/utils/notify.js` | `notify(userId, message, { link })` |
+| Low-level email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
 | Client formats | `client/src/utils/format.js` | `formatDate`, `formatDateTime`, `formatEgp`, `formatCreditHours` |
 | Client status badge | `client/src/components/status-badge.jsx` | `StatusBadge` |
 
@@ -190,10 +195,14 @@ with a unit test beside it:
   `'Advisor'`) only when an Advisor creates them.
 - **Handler names:** `list<Things>`, `getMy<Things>`, `get<Thing>`, `create<Thing>`,
   `update<Thing>`, `delete<Thing>`, `decide<Thing>`, `withdraw<Thing>`. Clients use the same verbs.
-- **Notify** after the write succeeds, one sentence: to students `Your ...`; to staff
-  `Sara Ali (64-12345) ...`. **Email** only where a requirement says so; templates in
-  `utils/<feature>-emails.js` like `utils/advisor-emails.js` (subject names Diwan, text starts
-  `Hello <name>,`); a failed email is `console.error`-logged and never fails the request.
+- **Notify** after the write succeeds by calling the matching function in `utils/notifications.js`
+  (for example `await notifySlotChangeDecided({ student, decision, courseCode, responseNote })`).
+  It sends in-app and email, loads and checks the recipients itself (active, right student type,
+  assigned advisor, every coordinator), and logs a failed email without failing the request. Never
+  call `notify()` or `sendEmail()` directly for a 117–121 event. A missing event gets one new
+  `MESSAGES` entry (subject names Diwan; one sentence: to students `Your ...`, to staff
+  `Sara Ali (64-12345) ...`) and one `notify<Event>` function, both with tests. Pass `link` for your
+  own page; links must be in-app paths.
 - **Style:** ES modules, async/await, 2 spaces, single quotes, semicolons, trailing commas.
   Controllers stay thin; any rule longer than a few lines is a pure function in `utils/` with a test.
   Comments: one short line of *why* or `// Req N`; never narrate. No `console.log` outside

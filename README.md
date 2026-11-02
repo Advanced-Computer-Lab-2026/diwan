@@ -61,6 +61,26 @@ targets, and course-aware readiness checks.
 
 See [scope, checks, and remaining limitations](docs/sprint-one-admin-updates.md).
 
+## Notifications (Requirements 117-121)
+
+Every notification is shown in-app (Notifications page, with an **Open** link to the related page)
+and emailed to the user's GUC address; without SMTP the email is printed in the server terminal.
+Events are sent through `server/utils/notifications.js`, so features only call one function.
+
+- **121 reminders:** the server checks at startup and every hour. 7, 3 and 1 Cairo days before a
+  term's advising deadline, each Advisor is reminded of their assigned students whose schedule is not
+  Processed, and each Coordinator gets the totals. A missed reminder is caught up once; no reminder
+  is sent twice. After `npm run seed` the Spring advising deadline is 3 days away, so `npm run dev`
+  sends the 3-day reminders immediately.
+- **118 probation warning:** as an Administrator, open a student's details and record a semester's
+  cumulative GPA under **Semester GPAs**. The second probation semester in a row (GPA 3.70 or above;
+  Winter, Spring and Summer count) emails an advising student a warning, once. Demo: record
+  Summer of last academic year with 3.80 for Hussein Elrayes (61-18102), whose Spring was his first
+  probation semester.
+- **117, 119, 120:** advisor-assignment and study-group messages already send; the other events
+  (swaps, slot changes, extra hours, payments, graduation plans, exit exams) are ready for their
+  features to call.
+
 ## Checks
 
 From `server/`, run `npm test`. API tests use a disposable in-memory MongoDB
