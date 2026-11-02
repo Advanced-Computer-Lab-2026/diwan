@@ -11,6 +11,7 @@ export const formatHours = (hours) => `${hours} credit ${hours === 1 ? 'hour' : 
 export const formatGroup = ({ major, semester, studyGroup }) => `${major} semester ${semester}, study group ${studyGroup}`;
 export const formatStudent = ({ fullName, studentId }) => `${fullName} (${studentId})`;
 const withNote = (message, note) => (note ? `${message} Note: ${note}` : message);
+const formatSemester = ({ season, academicYear, gpa }) => `${season} ${academicYear} (GPA ${gpa.toFixed(2)})`;
 const plural = (count, one, many) => `${count} ${count === 1 ? one : many}`;
 const deadlineIn = ({ term, days, deadline }) =>
   `The advising deadline for ${term.season} ${term.academicYear} is ${days === 1 ? 'tomorrow' : `in ${days} days`} (${formatDate(deadline)}).`;
@@ -103,6 +104,12 @@ export const MESSAGES = Object.freeze({
         : `The exit-exam request for ${courseCode} was rejected. Your advisor will place the course in a term instead.`,
       responseNote,
     ),
+  }),
+
+  // Req 118: emailed after the second probation semester in a row
+  probationWarning: ({ previous, current }) => ({
+    subject: 'Diwan warning: two consecutive semesters on academic probation',
+    message: `You have been on academic probation for two consecutive semesters: ${formatSemester(previous)} and ${formatSemester(current)}. If you do not leave probation in the following semester, you may be exposed to termination from the university. Please contact your academic advisor.`,
   }),
 
   // Req 119: advisors

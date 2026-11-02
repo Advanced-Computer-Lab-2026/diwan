@@ -17,3 +17,4 @@ import './scheduling-preference.js';
 import './wallet-transaction.js';
 import './notification.js';
 import './advising-reminder.js';
+import './semester-gpa.js';

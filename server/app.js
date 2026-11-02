@@ -18,6 +18,7 @@ import termRoutes from './routes/term-routes.js';
 import mandatoryCourseRoutes from './routes/mandatory-course-routes.js';
 import academicHistoryRoutes from './routes/academic-history-routes.js';
 import swapRoutes from './routes/swap-routes.js';
+import semesterGpaRoutes from './routes/semester-gpa-routes.js';
 
 const app = express();
 
@@ -49,4 +50,5 @@ app.use('/api/terms', termRoutes);
 app.use('/api/mandatory-courses', mandatoryCourseRoutes);
 app.use('/api/academic-history', academicHistoryRoutes);
 app.use('/api/swaps', swapRoutes);
+app.use('/api/semester-gpas', semesterGpaRoutes);
 export default app;

@@ -29,6 +29,7 @@ test('every message has a subject naming Diwan and a non-empty sentence', () => 
     graduationPlanSubmitted: { student, advisor }, exitExamRequested: { student, advisor, courseCode: 'MATH 401' },
     mandatoryRemovalRequested: { student, advisor, courseCode: 'PHYS 101' }, extraHoursRequested: { student, advisor, hours: 3 },
     financialReversalRequested: { student, kind: 'refund', amount: 800 },
+    probationWarning: { previous: { season: 'Winter', academicYear: '2025/2026', gpa: 3.8 }, current: { season: 'Spring', academicYear: '2025/2026', gpa: 3.9 } },
     advisingDeadlineForAdvisor: { term, days: 3, deadline, students: [student] },
     advisingDeadlineForCoordinator: { term, days: 3, deadline, openCount: 4, unassignedCount: 1 },
   };
@@ -88,6 +89,18 @@ test('deadline reminders name the term, the days left and the open schedules', (
   assert.equal(
     MESSAGES.advisingDeadlineForCoordinator({ term, days: 3, deadline, openCount: 1, unassignedCount: 0 }).message,
     'The advising deadline for Winter 2026/2027 is in 3 days (10 Nov 2026). 1 advising schedule is still open.',
+  );
+});
+
+test('the probation warning names both semesters and the termination risk', () => {
+  const { subject, message } = MESSAGES.probationWarning({
+    previous: { season: 'Spring', academicYear: '2025/2026', gpa: 3.8 },
+    current: { season: 'Summer', academicYear: '2025/2026', gpa: 3.75 },
+  });
+  assert.equal(subject, 'Diwan warning: two consecutive semesters on academic probation');
+  assert.equal(
+    message,
+    'You have been on academic probation for two consecutive semesters: Spring 2025/2026 (GPA 3.80) and Summer 2025/2026 (GPA 3.75). If you do not leave probation in the following semester, you may be exposed to termination from the university. Please contact your academic advisor.',
   );
 });
 

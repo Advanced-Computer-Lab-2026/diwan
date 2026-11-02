@@ -128,6 +128,13 @@ export const notifyGraduationPlanAccepted = ({ student, link = null }) =>
 export const notifyExitExamDecided = ({ student, decision, courseCode, responseNote, link = null }) =>
   toAdvisingStudent(student, MESSAGES.exitExamDecided({ decision, courseCode, responseNote }), link);
 
+// Req 118: the probation warning, in-app and to the student's GUC email
+export const notifyProbationWarning = async ({ student, previous, current, link }) => {
+  const studentUser = await loadStudent(student, 'Advising');
+  if (!studentUser) return 0;
+  return send(studentUser, MESSAGES.probationWarning({ previous, current }), pick(link, `/academic-history/${encodeURIComponent(studentUser.studentId)}`));
+};
+
 // Req 119: advisors
 
 export const notifyAdvisorAssigned = async ({ advisor, student, link }) => {

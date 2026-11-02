@@ -8,6 +8,7 @@ import { advisorLabel, cairoTimestamp, getStudent, safeResultsUrl, withResultsUr
 import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { updateAccountStatus } from '../services/user-account-service.js';
+import SemesterGpaPanel from '../components/semester-gpa-panel.jsx';
 
 const ADVISING_REASON_LABELS = {
   probation: 'Probation', failedCourses: 'Failed courses', unattendedCourses: 'Unattended courses',
@@ -24,7 +25,13 @@ export default function StudentDetailsPage() {
   const [saving, setSaving] = useState(false);
   const [statusChange, setStatusChange] = useState(null);
   const [dialogError, setDialogError] = useState(null);
-  const student = data?.student && { ...data.student, ...(statusChange?.resource === data ? { accountStatus: statusChange.accountStatus } : {}) };
+  // Req 118: a saved semester GPA can change the standing without reloading the page
+  const [standingChange, setStandingChange] = useState(null);
+  const student = data?.student && {
+    ...data.student,
+    ...(statusChange?.resource === data ? { accountStatus: statusChange.accountStatus } : {}),
+    ...(standingChange?.resource === data ? { academicStanding: standingChange.academicStanding } : {}),
+  };
   const isActive = student?.accountStatus === 'Active';
   async function changeStatus() {
     if (saving || user.role !== 'administrator' || !student?.id) return;
@@ -61,6 +68,7 @@ export default function StudentDetailsPage() {
     <ResourceState status={status} error={error} onRetry={retry}>
       {student && <><section className="panel"><h2>{student.fullName}</h2><dl className="detail-grid student-details">{Object.entries(details).map(([label, value]) => <div className="detail-item" key={label}><dt className="detail-label">{label}</dt><dd className="detail-value">{value}</dd></div>)}</dl></section>
         {['advisor', 'coordinator'].includes(user.role) && student.studentType === 'Advising' && <SchedulingPreferencesPanel studentId={student.studentId} />}
+        {user.role === 'administrator' && <SemesterGpaPanel studentId={student.studentId} onSaved={(result) => setStandingChange({ resource: data, academicStanding: result.student.academicStanding })} />}
       </>}
     </ResourceState>
   </section>;
