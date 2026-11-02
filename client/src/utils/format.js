@@ -1,0 +1,19 @@
+// Display formats shared by every page. Dates are always shown in Cairo time.
+const TIME_ZONE = 'Africa/Cairo';
+const dateFormat = new Intl.DateTimeFormat('en-GB', { day: 'numeric', month: 'short', year: 'numeric', timeZone: TIME_ZONE });
+const dateTimeFormat = new Intl.DateTimeFormat('en-GB', { dateStyle: 'medium', timeStyle: 'short', timeZone: TIME_ZONE });
+const moneyFormat = new Intl.NumberFormat('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+const isValidDate = (value) => value != null && value !== '' && Number.isFinite(new Date(value).getTime());
+
+// "3 Nov 2026"
+export const formatDate = (value) => (isValidDate(value) ? dateFormat.format(new Date(value)) : 'Not available');
+
+// "3 Nov 2026, 14:05"
+export const formatDateTime = (value) => (isValidDate(value) ? dateTimeFormat.format(new Date(value)) : 'Not available');
+
+// "EGP 1,000.00"
+export const formatEgp = (amount) => (Number.isFinite(Number(amount)) && amount !== null && amount !== '' ? `EGP ${moneyFormat.format(Number(amount))}` : 'Not available');
+
+// "1 credit hour", "6 credit hours"
+export const formatCreditHours = (hours) => `${hours} credit ${hours === 1 ? 'hour' : 'hours'}`;

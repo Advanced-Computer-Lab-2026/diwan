@@ -11,7 +11,7 @@ export const plannedModules = [
 
 // The sidebar prints a heading whenever the section changes, so each section is
 // listed here once, in the order it should appear.
-const SECTION_ORDER = ['Workspace', 'Academic', 'Advising system', 'Scheduling', 'Administration', 'Planned modules'];
+const SECTION_ORDER = ['Workspace', 'Academic', 'Advising system', 'Scheduling', 'Requests', 'Finance', 'Graduation', 'Administration', 'Planned modules'];
 
 export function getNavigation(user) {
   const navigation = [
