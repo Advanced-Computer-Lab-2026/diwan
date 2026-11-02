@@ -7,7 +7,7 @@ import StudentSchedule from '../models/student-schedule.js';
 import '../models/course.js';
 import { releaseSeats, takeSeats } from '../utils/seats.js';
 import { buildStudyGroupSchedule } from '../utils/template-rules.js';
-import { notify } from '../utils/notify.js';
+import { notifyStudyGroupAssigned } from '../utils/notifications.js';
 
 const COURSE_FIELDS = 'code name lectureHours tutorialHours labHours';
 
@@ -288,10 +288,7 @@ const assignStudent = async (student, template) => {
       status: 'Processed',
     });
   }
-  const where = `${template.major} semester ${template.semester}, study group ${template.studyGroup}`;
-  await notify(student._id, from
-    ? `You were moved from study group ${from} to ${where}. Your new weekly schedule is ready.`
-    : `You were assigned to ${where}. Your weekly schedule is ready.`);
+  await notifyStudyGroupAssigned({ student, group: template, fromGroup: from });
   return { ok: true, message: from ? `${student.fullName} moved from study group ${from} to ${template.studyGroup}` : `${student.fullName} assigned to ${group}` };
 };
 
