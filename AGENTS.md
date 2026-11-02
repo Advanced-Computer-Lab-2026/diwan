@@ -23,7 +23,8 @@ conflicts, correct the first time.
    UI, 409 on the server).
 
 Sources: `functional_requirements.md` (what to build), `non-functional_requirements.md` (UI/UX
-grading), `MET_and_DMET_curriculum.md` (courses, hours, prerequisites), `ACL Course
+grading), `server/seed/data/courses.js` (the curriculum: courses, hours, prerequisites; the raw
+`MET_and_DMET_curriculum.md` is a huge, garbled conversion, so only grep it), `ACL Course
 Information.md` (deadlines, Git rules), `student-directory.md` and `sprint-one-admin-updates.md`
 (Sprint 1 decisions).
 
@@ -325,4 +326,3 @@ URL filters `student-directory-page.jsx`; form `term-form-page.jsx`; confirmatio
 - The directory shows missing-GPA standing as `Not available`; the model virtual returns `Good`.
 - Older pages format dates and color badges locally; new pages use `format.js` and `StatusBadge`.
 - `.button-danger` is duplicated in `catalogue.css` and `advisors.css`.
-- `AI_CONTEXT.md` is outdated; this file replaces it.

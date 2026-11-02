@@ -26,7 +26,13 @@ Open the frontend URL printed by Vite, normally `http://127.0.0.1:5173`.
 Login uses accounts in MongoDB, not browser fixtures. For disposable development
 databases, `npm run seed` in `server/` creates accounts using `SEED_PASSWORD`.
 **Seeding clears existing application collections. Do not run it on real data.**
-Seed staff identities are defined in `server/seed/data/users.js`.
+Seed staff identities are defined in `server/seed/data/users.js`. The last entries of its
+student lists use the team's real GUC inboxes, so password-reset codes can be demoed to a real
+email.
+
+Authentication (`/api/auth`): `POST /login` sets an httpOnly `token` cookie (JWT, one day);
+`POST /logout` clears it; `GET /me` restores the session; `POST /forgot-password` and
+`POST /reset-password` handle the six-digit email code.
 
 ## Student Directory
 

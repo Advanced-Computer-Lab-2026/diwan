@@ -3,10 +3,11 @@
 This document outlines the technical and collaborative standards for the Diwan project. Adhering to these conventions is critical for project maintainability and to ensure all team members meet the course's GitHub contribution requirements.
 
 ## 🛠 Technical Stack
-- **Frontend**: React.js (Next.js/TypeScript optional)
+- **Frontend**: React.js with Vite, JavaScript, plain CSS design tokens (no UI library)
 - **Backend**: Node.js & Express.js
 - **Database**: MongoDB
-- **API Testing**: Postman
+- **API Testing**: automated tests (`node:test`, Vitest) plus Postman collections in `postman/`
+- **AI-written code**: follows `AGENTS.md` and starts from `docs/ai-templates.md`
 
 ---
 
@@ -59,7 +60,7 @@ To avoid merge conflicts and satisfy course grading criteria, we follow a strict
 ### 3. Quality & Security
 - **No Secrets**: Never commit `.env` files. Use `.env.example` to share required keys.
 - **Validation**: All incoming API data must be validated before processing.
-- **Consistency**: Use the agreed-upon UI library/palette to ensure a unified look and feel.
+- **Consistency**: Use the shared design tokens and components (`client/src/styles/tokens.css`, `client/src/components/`) to ensure a unified look and feel.
 
 ---
 
