@@ -1,0 +1,5 @@
+/* Mandatory-course removals (pages/mandatory-course-removals-page.jsx, pages/mandatory-course-removal-detail-page.jsx, components/mandatory-courses-panel.jsx) */
+.mandatory-course-removal-note { width: 100%; min-height: 96px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; resize: vertical; }
+.mandatory-course-removal-dates { display: grid; grid-template-columns: repeat(2, minmax(0, 220px)); gap: var(--space-4); margin-bottom: var(--space-4); }
+.mandatory-course-removal-dates input { width: 100%; }
+@media (max-width: 600px) { .mandatory-course-removal-dates { grid-template-columns: 1fr; } }

@@ -31,6 +31,7 @@ import { walletTransactions } from './data/wallet.js';
 import { schedulingPreferences } from './data/scheduling-preferences.js';
 import { seedSchedules } from './schedules-seed.js';
 import { seedAdvisingSchedules } from './advising-schedules-seed.js';
+import { seedMandatoryCourseRemovals } from './mandatory-course-removals-seed.js';
 
 dotenv.config();
 
@@ -188,6 +189,7 @@ const seed = async () => {
   // 7. Schedule views (reqs 31-33): CS semester 5 offerings in the Winter term from step 3, a template and student schedules
   console.log(await seedSchedules({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
   console.log(await seedAdvisingSchedules({ adminId: adminDoc._id }));
+  console.log(await seedMandatoryCourseRemovals({ coordinatorId: coordinatorDoc._id }));
 };
 
 seed()

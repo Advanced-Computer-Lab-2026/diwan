@@ -39,6 +39,7 @@ export function getNavigation(user) {
       { to: '/advisors', title: 'Advisors', icon: BriefcaseBusiness, section: 'Advising system' },
       { to: '/advisor-assignments', title: 'Advisor assignments', icon: UserRoundCheck, section: 'Advising system' },
       { to: '/schedule-templates', title: 'Schedule templates', icon: CalendarRange, section: 'Scheduling' },
+      { to: '/mandatory-course-removals', title: 'Mandatory-course removals', icon: ListChecks, section: 'Requests' },
     );
   }
   if (user.role === 'administrator') {

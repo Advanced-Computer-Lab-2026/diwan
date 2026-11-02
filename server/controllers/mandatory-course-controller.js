@@ -1,6 +1,8 @@
 import Student from '../models/student.js';
 import AcademicRecord from '../models/academic-record.js';
 import { candidateDto, mandatoryCandidates } from '../utils/mandatory-courses.js';
+import { loadRemovedCourseIds } from '../utils/mandatory-course-removals.js';
+import { advisingTerm } from '../utils/scheduling-preferences.js';
 
 export const getMandatoryCourses = async (req, res) => {
   if (!/^\d+-\d+$/.test(req.params.studentId)) {
@@ -16,11 +18,13 @@ export const getMandatoryCourses = async (req, res) => {
     const records = await AcademicRecord.find({ studentId: student._id })
       .populate('courseId')
       .lean();
+    // Req 69: an approved removal takes the course off the list for its term
+    const approvedRemovals = await loadRemovedCourseIds(student._id, await advisingTerm());
     const courses = mandatoryCandidates(records.filter((record) => record.courseId))
       .map((record) => candidateDto(record, student.major))
+      .filter(({ course }) => !approvedRemovals.includes(course.id))
       .sort((left, right) => left.course.code.localeCompare(right.course.code));
 
-    // TODO: mandatory unless an approved removal applies is not built yet.
     return res.status(200).json({
       student: {
         id: String(student._id),
@@ -28,7 +32,7 @@ export const getMandatoryCourses = async (req, res) => {
         fullName: student.fullName,
       },
       courses,
-      approvedRemovals: [],
+      approvedRemovals,
     });
   } catch {
     return res.status(500).json({ message: 'Could not load mandatory courses' });
