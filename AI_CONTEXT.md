@@ -1,5 +1,7 @@
 # AI Developer Context
 
+> **Superseded by [`AGENTS.md`](AGENTS.md).** For any AI tool that does not read `AGENTS.md` automatically, paste `AGENTS.md` instead of the text below.
+
 This file is designed to be copied and pasted into any LLM (Claude, GPT, Gemini) to ensure the AI generates code that is consistent with the Diwan project's standards.
 
 ## Instructions for the AI

@@ -2,6 +2,8 @@
 
 This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
 
+**Read `AGENTS.md` before writing any code.** It is the full contract for AI-written code: file ownership, merge-conflict rules, backend and frontend patterns, domain rules, and the definition of done. New files start from the templates in `docs/ai-templates.md`.
+
 ## Project Overview
 Diwan is a university scheduling and advising system. It manages course catalogues, course offerings, and student schedules. The system supports two primary student workflows:
 - **Normal Students**: Assigned to standard schedule templates with a mechanism for whole-schedule swaps.
