@@ -4,6 +4,7 @@ import bcrypt from 'bcryptjs';
 import connectDB from '../config/db.js';
 
 // Importing every model registers its collection, so the wipe below clears all of them
+import '../models/index.js';
 import '../models/academic-term.js';
 import AcademicRecord from '../models/academic-record.js';
 import '../models/course-offering.js';
@@ -30,6 +31,7 @@ import { academicRecords } from './data/academic-records.js';
 import { walletTransactions } from './data/wallet.js';
 import { schedulingPreferences } from './data/scheduling-preferences.js';
 import { seedSchedules } from './schedules-seed.js';
+import { seedSemesterGpas } from './semester-gpas-seed.js';
 
 dotenv.config();
 
@@ -57,8 +59,8 @@ const seed = async () => {
 
   if (!(await AcademicTerm.countDocuments())) {
     const now = new Date();
-    const springDeadline = new Date(now);
-    springDeadline.setMonth(springDeadline.getMonth() + 3);
+    // Req 121: 3 days away, so the first server start after seeding sends the advising-deadline reminders
+    const springDeadline = new Date(now.getTime() + 3 * 86400000);
     const winterStart = new Date(now.getFullYear(), 10, 1);
     const winterEnd = new Date(now.getFullYear() + 1, 0, 31);
     const springStart = new Date(now.getFullYear() + 1, 1, 1);
@@ -186,6 +188,10 @@ const seed = async () => {
 
   // 7. Schedule views (reqs 31-33): CS semester 5 offerings in the Winter term from step 3, a template and student schedules
   console.log(await seedSchedules({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
+
+  // 8. Semester GPA history (req 118), the year before the seeded Winter term
+  const winterTerm = await AcademicTerm.findOne({ season: 'Winter' }).sort({ termStart: -1 }).lean();
+  console.log(await seedSemesterGpas({ adminId: adminDoc._id, firstYear: Number(winterTerm.academicYear.slice(0, 4)) }));
 };
 
 seed()
