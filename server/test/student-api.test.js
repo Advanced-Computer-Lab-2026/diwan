@@ -82,8 +82,8 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     const now = Date.now() + offset;
     return {
       season: 'Winter', academicYear, termStart: new Date(now - 86400000),
-      termEnd: new Date(now + 86400000), teachingStart: new Date(now - 3600000),
-      teachingEnd: new Date(now + 3600000), advisingDeadline: new Date(now),
+      termEnd: new Date(now + 86400000), teachingStart: new Date(now - 86400000),
+      teachingEnd: new Date(now + 86400000), advisingDeadline: new Date(now),
       swapDeadline: new Date(now), createdBy: admin._id,
     };
   };
