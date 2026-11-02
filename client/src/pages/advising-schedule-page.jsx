@@ -92,12 +92,15 @@ export default function AdvisingSchedulePage() {
         description="Mandatory courses are selected first and use the student's allowed credit hours."
         backTo={withResultsUrl(`/students/${encodeURIComponent(studentId)}`, params.get('returnTo'))}
         backLabel="Back to student details"
-        actions={canEdit && user.role === 'advisor' ? (
-          <Link className="button button-secondary" to={`/students/${encodeURIComponent(studentId)}/extra-hours-requests/new`}>Request extra hours</Link>
-        ) : canCreate && (
-          <button type="button" className="button button-primary" disabled={saving} onClick={() => run(() => createAdvisingSchedule(user, studentId), 'The draft schedule was created. Select the mandatory courses next.')}>
-            <Plus size={16} aria-hidden="true" />{saving ? 'Creating...' : 'Create draft schedule'}
-          </button>
+        actions={draft?.term && (
+          <>
+            {user.role === 'advisor' && <Link className="button button-secondary" to={`/students/${encodeURIComponent(studentId)}/extra-hours-requests/new`}>Request extra hours</Link>}
+            {canCreate && (
+              <button type="button" className="button button-primary" disabled={saving} onClick={() => run(() => createAdvisingSchedule(user, studentId), 'The draft schedule was created. Select the mandatory courses next.')}>
+                <Plus size={16} aria-hidden="true" />{saving ? 'Creating...' : 'Create draft schedule'}
+              </button>
+            )}
+          </>
         )}
       />
       {message && <div className="notice" role="status">{message}</div>}

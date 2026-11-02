@@ -108,9 +108,12 @@ test('extra-hours request API', async (t) => {
     assert.match((await send(advisor, probation, [fresh])).body.message, /Probation/);
   });
 
-  await t.test('a draft schedule must exist first', async () => {
+  await t.test('a draft schedule is not required', async () => {
     const noDraft = await makeStudent({}, null);
-    assert.match((await send(advisor, noDraft, [fresh])).body.message, /draft schedule/);
+    const created = await send(advisor, noDraft, [fresh]);
+    assert.equal(created.status, 201);
+    assert.equal((await decide(created.body.request.id, 'Approved')).status, 200);
+    await ExtraHoursRequest.deleteOne({ _id: created.body.request.id });
   });
 
   await t.test('a request needs a requestable course', async () => {

@@ -16,9 +16,6 @@ import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 const PAGE_SIZE = 25;
 const STUDENT_FIELDS = 'studentId fullName email major currentSemester gpa advisorId';
 
-// Req 83: the accepted graduation plan (req 113) will decide this once it exists. Until then the stricter limit applies.
-const isGraduatingWithinYear = () => false;
-
 const populateRequest = (query) => query
   .populate('studentId', STUDENT_FIELDS)
   .populate('termId', 'season academicYear')
@@ -49,7 +46,7 @@ const extraHoursRequestDto = (request) => {
     eligibility: {
       isProbation: isProbation(student),
       standardAllowance: getStandardAllowance(student.currentSemester),
-      maximumHours: getExtraHoursLimit(student, { graduatingWithinYear: isGraduatingWithinYear(student) }),
+      maximumHours: getExtraHoursLimit(student),
     },
     note: request.note,
     status: request.status,
@@ -80,11 +77,10 @@ const loadOpenTerm = async () => {
   return term;
 };
 
-// Req 83: extra hours are requested on top of an existing draft
-const loadDraft = async (student, term) => {
-  const draft = await StudentSchedule.findOne({ studentId: student._id, termId: term._id, status: 'Draft' }).select('courseIds').lean();
-  if (!draft) throw new AppError(409, 'Create a draft schedule for this student first');
-  return draft;
+// Req 83: courses already in the student's schedule for this term count toward the total, if there is one
+const loadScheduleCourseIds = async (student, term) => {
+  const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).select('courseIds').lean();
+  return schedule?.courseIds ?? [];
 };
 
 const sumCourseHours = async (courseIds) => {
@@ -92,8 +88,8 @@ const sumCourseHours = async (courseIds) => {
   return courses.reduce((total, course) => total + course.creditHours, 0);
 };
 
-// Hours already asked for and still active, not counting courses that have reached the draft
-const activeRequestedHours = async (student, term, draft, excludedId = null) => {
+// Hours already asked for and still active, not counting courses that have reached the schedule
+const activeRequestedHours = async (student, term, scheduleCourseIds, excludedId = null) => {
   const requests = await ExtraHoursRequest.find({
     studentId: student._id,
     termId: term._id,
@@ -101,27 +97,28 @@ const activeRequestedHours = async (student, term, draft, excludedId = null) => 
     settlementStatus: { $nin: ['Cancelled', 'Refunded'] },
     ...(excludedId && { _id: { $ne: excludedId } }),
   }).select('courses').lean();
-  const inDraft = new Set(draft.courseIds.map(String));
+  const inDraft = new Set(scheduleCourseIds.map(String));
   return requests.flatMap(({ courses }) => courses)
     .filter(({ courseId }) => !inDraft.has(String(courseId)))
     .reduce((total, { creditHours }) => total + creditHours, 0);
 };
 
 // Req 83: revalidated when the request is created and again when it is approved
-const assertEligible = async (student, term, draft, requestedHours, excludedId) => {
+const assertEligible = async (student, term, scheduleCourseIds, requestedHours, excludedId) => {
   if (isProbation(student)) throw new AppError(409, 'Probation students cannot receive extra hours');
-  const limit = getExtraHoursLimit(student, { graduatingWithinYear: isGraduatingWithinYear(student) });
+  // Req 83: graduating within one year is left to the graduation-plan feature, so the +3 limit applies for now
+  const limit = getExtraHoursLimit(student);
   if (limit == null) throw new AppError(409, 'This student has no credit-hour allowance in their current semester');
-  const total = await sumCourseHours(draft.courseIds)
-    + await activeRequestedHours(student, term, draft, excludedId)
+  const total = await sumCourseHours(scheduleCourseIds)
+    + await activeRequestedHours(student, term, scheduleCourseIds, excludedId)
     + requestedHours;
   if (total > limit) {
     throw new AppError(409, `This would bring the student to ${total} credit hours, above their limit of ${limit}`);
   }
 };
 
-// Courses with a published offering in the term, not yet passed and not already in the draft
-const loadRequestableCourses = async (student, term, draft) => {
+// Courses with a published offering in the term, not yet passed and not already in the schedule
+const loadRequestableCourses = async (student, term, scheduleCourseIds) => {
   const offerings = await CourseOffering.find({ termId: term._id, isPublished: true })
     .populate('courseId', 'code name creditHours')
     .lean();
@@ -129,7 +126,7 @@ const loadRequestableCourses = async (student, term, draft) => {
   const withResult = (results) => new Set(records.filter(({ result }) => results.includes(result)).map(({ courseId }) => String(courseId)));
   const passed = withResult(['passed']);
   const repeated = withResult(['failed', 'unattended']);
-  const inDraft = new Set(draft.courseIds.map(String));
+  const inDraft = new Set(scheduleCourseIds.map(String));
   return offerings
     .map(({ courseId: course }) => course)
     .filter((course) => course && !passed.has(String(course._id)) && !inDraft.has(String(course._id)))
@@ -144,17 +141,17 @@ const loadRequestableCourses = async (student, term, draft) => {
 export const getExtraHoursOptions = async (req, res) => {
   const student = await loadAssignedStudent(req.user, req.params.studentId);
   const term = await loadOpenTerm();
-  const draft = await loadDraft(student, term);
+  const scheduleCourseIds = await loadScheduleCourseIds(student, term);
   return res.json({
     options: {
       student: { studentId: student.studentId, fullName: student.fullName },
       term: { season: term.season, academicYear: term.academicYear },
       isProbation: isProbation(student),
       allowedHours: getAllowance(student),
-      maximumHours: getExtraHoursLimit(student, { graduatingWithinYear: isGraduatingWithinYear(student) }),
-      selectedHours: await sumCourseHours(draft.courseIds),
-      activeRequestedHours: await activeRequestedHours(student, term, draft),
-      courses: await loadRequestableCourses(student, term, draft),
+      maximumHours: getExtraHoursLimit(student),
+      selectedHours: await sumCourseHours(scheduleCourseIds),
+      activeRequestedHours: await activeRequestedHours(student, term, scheduleCourseIds),
+      courses: await loadRequestableCourses(student, term, scheduleCourseIds),
     },
   });
 };
@@ -164,17 +161,17 @@ export const createExtraHoursRequest = async (req, res) => {
   const { studentId, courseIds, note = '' } = req.body;
   const student = await loadAssignedStudent(req.user, studentId);
   const term = await loadOpenTerm();
-  const draft = await loadDraft(student, term);
-  const requestable = await loadRequestableCourses(student, term, draft);
+  const scheduleCourseIds = await loadScheduleCourseIds(student, term);
+  const requestable = await loadRequestableCourses(student, term, scheduleCourseIds);
   const chosen = courseIds.map((id) => requestable.find((course) => course.id === id));
   if (chosen.includes(undefined)) {
-    throw new AppError(409, 'A selected course is already completed, already in the draft, or has no published offering in this term');
+    throw new AppError(409, 'A selected course is already completed, already in the schedule, or has no published offering in this term');
   }
   if (await ExtraHoursRequest.exists({ studentId: student._id, termId: term._id, status: 'Pending' })) {
     throw new AppError(409, 'This student already has a pending extra-hours request');
   }
   const { totalHours } = priceExtraHours(chosen);
-  await assertEligible(student, term, draft, totalHours);
+  await assertEligible(student, term, scheduleCourseIds, totalHours);
 
   let request;
   try {
@@ -260,8 +257,8 @@ export const decideExtraHoursRequest = async (req, res) => {
   const isApproved = decision === 'Approved';
   if (isApproved) {
     const student = await Student.findById(existing.studentId).select(STUDENT_FIELDS).lean();
-    const draft = await loadDraft(student, term);
-    await assertEligible(student, term, draft, priceExtraHours(existing.courses).totalHours, existing._id);
+    const scheduleCourseIds = await loadScheduleCourseIds(student, term);
+    await assertEligible(student, term, scheduleCourseIds, priceExtraHours(existing.courses).totalHours, existing._id);
   }
 
   const now = new Date();
