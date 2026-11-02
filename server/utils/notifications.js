@@ -1,0 +1,161 @@
+import Coordinator from '../models/coordinator.js';
+import User from '../models/user.js';
+import '../models/advisor.js';
+import '../models/student.js';
+import sendEmail from './send-email.js';
+import { emailText, MESSAGES } from './notification-messages.js';
+import { notify } from './notify.js';
+
+// Every notification of reqs 117-121 goes through this file. Each function takes the records it is
+// about (a document or its _id) and returns how many people were notified. Recipients are always
+// loaded here, so a caller cannot send someone else's event or reach a deactivated account.
+// `link` overrides the in-app page the notification opens; pass null for none.
+
+const RECIPIENT_FIELDS = 'fullName email isActive role studentType studentId advisorId inAdvisingSystem';
+const idOf = (value) => value?._id ?? value;
+const pick = (link, fallback) => (link === undefined ? fallback : link);
+const studentPage = (student) => `/students/${encodeURIComponent(student.studentId)}`;
+const appUrl = (link) => (link ? `${(process.env.CLIENT_URL || 'http://127.0.0.1:5173').replace(/\/$/, '')}${link}` : null);
+
+const loadUser = (value) => User.findById(idOf(value)).select(RECIPIENT_FIELDS).lean();
+
+// Saves the in-app notification and emails the same message. The action that caused it is already
+// saved, so a failed email is logged instead of failing the request.
+const send = async (user, { subject, message }, link) => {
+  if (!user?.isActive) return 0;
+  await notify(user._id, message, { link });
+  try {
+    await sendEmail({ to: user.email, subject, text: emailText({ fullName: user.fullName, message, url: appUrl(link) }) });
+  } catch (error) {
+    console.error(`Notification email to ${user.email} failed: ${error.message}`);
+  }
+  return 1;
+};
+
+// Req 117: a student only receives events for their own student type and their own requests
+const loadStudent = async (student, studentType) => {
+  const user = await loadUser(student);
+  if (user?.role !== 'student' || user.studentType !== studentType) {
+    console.error(`Skipped a ${studentType}-student notification for user ${idOf(student)}`);
+    return null;
+  }
+  return user;
+};
+
+const toStudent = (studentType) => async (student, content, link) => send(await loadStudent(student, studentType), content, link);
+const toNormalStudent = toStudent('Normal');
+const toAdvisingStudent = toStudent('Advising');
+
+// Req 119: the advisor currently assigned to the student, if they are still in the advising system
+const toAssignedAdvisor = async (student, buildContent, link) => {
+  const studentUser = await loadStudent(student, 'Advising');
+  if (!studentUser?.advisorId) return 0;
+  const advisor = await loadUser(studentUser.advisorId);
+  if (advisor?.role !== 'advisor' || !advisor.inAdvisingSystem) return 0;
+  return send(advisor, buildContent(studentUser), pick(link, studentPage(studentUser)));
+};
+
+// Req 120: every active coordinator
+const toCoordinators = async (student, buildContent, link, advisor) => {
+  const studentUser = await loadUser(student);
+  if (studentUser?.role !== 'student') return 0;
+  const advisorUser = advisor ? await loadUser(advisor) : null;
+  const content = buildContent(studentUser, advisorUser ?? { fullName: 'An advisor' });
+  const coordinators = await Coordinator.find({ isActive: true }).select(RECIPIENT_FIELDS).lean();
+  let sent = 0;
+  for (const coordinator of coordinators) sent += await send(coordinator, content, pick(link, studentPage(studentUser)));
+  return sent;
+};
+
+// Req 117: normal students
+
+// The requester gets a confirmation; students who can complete it are told without the requester's identity
+export const notifySwapRequestOpened = async ({ requester, eligibleStudents = [], link }) => {
+  let sent = await toNormalStudent(requester, MESSAGES.swapRequestOpened(), pick(link, '/swaps'));
+  for (const student of eligibleStudents) {
+    if (String(idOf(student)) !== String(idOf(requester))) {
+      sent += await toNormalStudent(student, MESSAGES.swapIntoYourGroupOpened(), pick(link, '/swaps'));
+    }
+  }
+  return sent;
+};
+
+// Both students learn their own new group only
+export const notifySwapCompleted = async ({ requester, requesterNewGroup, completer, completerNewGroup, link }) =>
+  (await toNormalStudent(requester, MESSAGES.swapCompleted({ newGroup: requesterNewGroup }), pick(link, '/schedule')))
+  + (await toNormalStudent(completer, MESSAGES.swapCompleted({ newGroup: completerNewGroup }), pick(link, '/schedule')));
+
+// Req 30: a normal student was assigned to, or moved between, study groups
+export const notifyStudyGroupAssigned = ({ student, group, fromGroup = null, link }) =>
+  toNormalStudent(student, MESSAGES.studyGroupAssigned({ group, fromGroup }), pick(link, '/schedule'));
+
+// Req 117: advising students
+
+export const notifyScheduleReadyForReview = ({ student, link }) =>
+  toAdvisingStudent(student, MESSAGES.scheduleReadyForReview(), pick(link, '/schedule'));
+
+export const notifySlotChangeDecided = ({ student, decision, courseCode, replacement, responseNote, link }) =>
+  toAdvisingStudent(student, MESSAGES.slotChangeDecided({ decision, courseCode, replacement, responseNote }), pick(link, '/schedule'));
+
+export const notifyScheduleProcessed = ({ student, link }) =>
+  toAdvisingStudent(student, MESSAGES.scheduleProcessed(), pick(link, '/schedule'));
+
+export const notifyScheduleReopened = ({ student, reason, link }) =>
+  toAdvisingStudent(student, MESSAGES.scheduleReopened({ reason }), pick(link, '/schedule'));
+
+export const notifyExtraHoursDecided = ({ student, decision, hours, total, responseNote, link }) =>
+  toAdvisingStudent(student, MESSAGES.extraHoursDecided({ decision, hours, total, responseNote }), pick(link, '/wallet'));
+
+export const notifyPaymentSucceeded = ({ student, amount, method, link }) =>
+  toAdvisingStudent(student, MESSAGES.paymentSucceeded({ amount, method }), pick(link, '/wallet'));
+
+export const notifyPaymentFailed = ({ student, amount, link }) =>
+  toAdvisingStudent(student, MESSAGES.paymentFailed({ amount }), pick(link, '/wallet'));
+
+export const notifyDeferredChargeConfirmed = ({ student, amount, installment, link }) =>
+  toAdvisingStudent(student, MESSAGES.deferredChargeConfirmed({ amount, installment }), pick(link, '/wallet'));
+
+export const notifyDeferredChargeCancelled = ({ student, amount, link }) =>
+  toAdvisingStudent(student, MESSAGES.deferredChargeCancelled({ amount }), pick(link, '/wallet'));
+
+export const notifyRefundIssued = ({ student, amount, link }) =>
+  toAdvisingStudent(student, MESSAGES.refundIssued({ amount }), pick(link, '/wallet'));
+
+// Only acceptance: a rejected plan goes back to the advisor as a private draft the student never sees
+export const notifyGraduationPlanAccepted = ({ student, link = null }) =>
+  toAdvisingStudent(student, MESSAGES.graduationPlanAccepted(), link);
+
+export const notifyExitExamDecided = ({ student, decision, courseCode, responseNote, link = null }) =>
+  toAdvisingStudent(student, MESSAGES.exitExamDecided({ decision, courseCode, responseNote }), link);
+
+// Req 119: advisors
+
+export const notifyAdvisorAssigned = async ({ advisor, student, link }) => {
+  const [advisorUser, studentUser] = await Promise.all([loadUser(advisor), loadStudent(student, 'Advising')]);
+  if (advisorUser?.role !== 'advisor' || !studentUser) return 0;
+  return send(advisorUser, MESSAGES.advisorAssigned({ student: studentUser }), pick(link, studentPage(studentUser)));
+};
+
+export const notifySlotChangeSubmitted = ({ student, courseCode, link }) =>
+  toAssignedAdvisor(student, (studentUser) => MESSAGES.slotChangeSubmitted({ student: studentUser, courseCode }), link);
+
+export const notifySlotChangeWithdrawn = ({ student, courseCode, link }) =>
+  toAssignedAdvisor(student, (studentUser) => MESSAGES.slotChangeWithdrawn({ student: studentUser, courseCode }), link);
+
+// Req 120: coordinators
+
+export const notifyGraduationPlanSubmitted = ({ student, advisor, link }) =>
+  toCoordinators(student, (studentUser, advisorUser) => MESSAGES.graduationPlanSubmitted({ student: studentUser, advisor: advisorUser }), link, advisor);
+
+export const notifyExitExamRequested = ({ student, advisor, courseCode, link }) =>
+  toCoordinators(student, (studentUser, advisorUser) => MESSAGES.exitExamRequested({ student: studentUser, advisor: advisorUser, courseCode }), link, advisor);
+
+export const notifyMandatoryRemovalRequested = ({ student, advisor, courseCode, link }) =>
+  toCoordinators(student, (studentUser, advisorUser) => MESSAGES.mandatoryRemovalRequested({ student: studentUser, advisor: advisorUser, courseCode }), link, advisor);
+
+export const notifyExtraHoursRequested = ({ student, advisor, hours, link }) =>
+  toCoordinators(student, (studentUser, advisorUser) => MESSAGES.extraHoursRequested({ student: studentUser, advisor: advisorUser, hours }), link, advisor);
+
+// kind: 'refund' (a paid charge) or 'cancellation' (an unpaid deferred charge), req 102
+export const notifyFinancialReversalRequested = ({ student, kind, amount, link }) =>
+  toCoordinators(student, (studentUser) => MESSAGES.financialReversalRequested({ student: studentUser, kind, amount }), link);
