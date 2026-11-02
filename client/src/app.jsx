@@ -38,6 +38,10 @@ import TermFormPage from './pages/term-form-page.jsx';
 import AdvisingSchedulePage from './pages/advising-schedule-page.jsx';
 import MandatoryCourseRemovalsPage from './pages/mandatory-course-removals-page.jsx';
 import MandatoryCourseRemovalDetailPage from './pages/mandatory-course-removal-detail-page.jsx';
+import ExtraHoursRequestsPage from './pages/extra-hours-requests-page.jsx';
+import ExtraHoursRequestDetailPage from './pages/extra-hours-request-detail-page.jsx';
+import ExtraHoursRequestFormPage from './pages/extra-hours-request-form-page.jsx';
+import MyExtraHoursRequestsPage from './pages/my-extra-hours-requests-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -119,6 +123,7 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
+              <Route path="my-extra-hours-requests" element={<MyExtraHoursRequestsPage />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />
@@ -146,6 +151,11 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['advisor', 'coordinator']} />}>
               <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
+              <Route path="extra-hours-requests" element={<ExtraHoursRequestsPage />} />
+              <Route path="extra-hours-requests/:requestId" element={<ExtraHoursRequestDetailPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advisor']} />}>
+              <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

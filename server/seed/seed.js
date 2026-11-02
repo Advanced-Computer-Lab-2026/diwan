@@ -32,6 +32,7 @@ import { schedulingPreferences } from './data/scheduling-preferences.js';
 import { seedSchedules } from './schedules-seed.js';
 import { seedAdvisingSchedules } from './advising-schedules-seed.js';
 import { seedMandatoryCourseRemovals } from './mandatory-course-removals-seed.js';
+import { seedExtraHoursRequests } from './extra-hours-requests-seed.js';
 
 dotenv.config();
 
@@ -190,6 +191,7 @@ const seed = async () => {
   console.log(await seedSchedules({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
   console.log(await seedAdvisingSchedules({ adminId: adminDoc._id }));
   console.log(await seedMandatoryCourseRemovals({ coordinatorId: coordinatorDoc._id }));
+  console.log(await seedExtraHoursRequests({ coordinatorId: coordinatorDoc._id }));
 };
 
 seed()

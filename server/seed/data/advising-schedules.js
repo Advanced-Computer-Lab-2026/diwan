@@ -13,4 +13,6 @@ export const offerings = [
 
 export const drafts = [
   { studentId: '58-18103', courses: ['CSEN 401'] },
+  // Req 87: the seeded pending extra-hours request needs a draft before it can be approved
+  { studentId: '64-14421', courses: [] },
 ];

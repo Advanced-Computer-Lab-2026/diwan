@@ -33,5 +33,5 @@ export const seedAdvisingSchedules = async ({ adminId }) => {
       studentId: student._id, termId: term._id, courseIds: courses.map((code) => courseIdByCode.get(code)),
     });
   }
-  return `Seeded ${offerings.length} Spring offering and ${drafts.length} draft schedule`;
+  return `Seeded ${offerings.length} Spring offering and ${drafts.length} draft schedules`;
 };
