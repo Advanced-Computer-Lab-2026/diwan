@@ -1,0 +1,116 @@
+import { ArrowRight } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
+import { DataTable } from '../components/data-table.jsx';
+import { FilterBar } from '../components/filter-bar.jsx';
+import { PageHeading } from '../components/page-heading.jsx';
+import { ResourceState } from '../components/resource-state.jsx';
+import { StatusBadge } from '../components/status-badge.jsx';
+import { useAuth } from '../context/auth-context.jsx';
+import { useResource } from '../hooks/use-resource.js';
+import { listSlotChangeRequests } from '../services/slot-change-request-service.js';
+import { formatDateTime } from '../utils/format.js';
+import '../styles/slot-change-requests.css';
+
+const STATUSES = ['Pending', 'Approved', 'Rejected', 'Withdrawn'];
+const EMPTY_FILTERS = { q: '', status: '', advisor: '', course: '', from: '', to: '', page: '1' };
+
+export default function SlotChangeRequestsStaffPage() {
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const filters = Object.fromEntries(Object.keys(EMPTY_FILTERS).map((key) => [key, params.get(key) ?? EMPTY_FILTERS[key]]));
+  const { data, status, error, retry } = useResource(listSlotChangeRequests, [filters]);
+  const hasFilters = Object.entries(filters).some(([key, value]) => key !== 'page' && value !== '');
+  const advisorOptions = data?.filterOptions?.advisor ?? [{ value: '', label: 'All advisors' }];
+  const courseOptions = data?.filterOptions?.course ?? [{ value: '', label: 'All courses' }];
+  const statusOptions = [{ value: '', label: 'All statuses' }, ...STATUSES.map((value) => ({ value, label: value }))];
+
+  function change(key, value) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== 'page') next.set('page', '1');
+    setParams(next, { replace: key === 'q' });
+  }
+
+  function clearFilters() {
+    setParams({ page: '1' });
+  }
+
+  const columns = [
+    {
+      key: 'student',
+      label: 'Student',
+      render: (row) => <><strong>{row.student.fullName}</strong><div className="muted">{row.student.studentId}</div></>,
+    },
+    { key: 'course', label: 'Course', render: (row) => <span className="course-code">{row.currentSlot?.course?.code ?? 'Not available'}</span> },
+    { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
+    { key: 'advisor', label: 'Advisor', render: (row) => row.advisor?.fullName ?? 'Not available' },
+    { key: 'createdAt', label: 'Submitted', render: (row) => <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time> },
+    {
+      key: 'open',
+      label: <span className="sr-only">Open</span>,
+      render: (row) => (
+        <Link
+          className="button button-quiet"
+          to={`/slot-change-requests/${encodeURIComponent(row.id)}`}
+          aria-label={`Open ${row.student.fullName}'s ${row.currentSlot?.course?.code ?? 'course'} request`}
+        >
+          Open<ArrowRight size={15} aria-hidden="true" />
+        </Link>
+      ),
+    },
+  ];
+  const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+  return (
+    <section className="page-stack" aria-label="Slot-change requests">
+      <PageHeading
+        eyebrow="Requests"
+        title="Slot-change requests"
+        description={user.role === 'advisor'
+          ? 'Review requests from students currently assigned to you.'
+          : 'Review slot-change requests from advising students.'}
+        backTo="/"
+        backLabel="Back to overview"
+      />
+      <section className="panel">
+        <FilterBar
+          search={filters.q}
+          onSearch={(value) => change('q', value)}
+          searchLabel="Search requests"
+          placeholder="Student ID, name or course code"
+          filters={[
+            { key: 'status', label: 'Status', value: filters.status, options: statusOptions },
+            { key: 'advisor', label: 'Advisor', value: filters.advisor, options: advisorOptions },
+            { key: 'course', label: 'Course', value: filters.course, options: courseOptions },
+          ]}
+          onFilterChange={change}
+          onClear={hasFilters ? clearFilters : undefined}
+        />
+        <div className="slot-change-request-date-filters">
+          <div><label htmlFor="request-from">Submitted from</label><input id="request-from" type="date" value={filters.from} onChange={(event) => change('from', event.target.value)} /></div>
+          <div><label htmlFor="request-to">Submitted to</label><input id="request-to" type="date" value={filters.to} onChange={(event) => change('to', event.target.value)} /></div>
+        </div>
+        <ResourceState status={status} error={error} onRetry={retry}>
+          {data && <>
+            <p className="muted" role="status">Showing {data.items.length} of {data.total} requests.</p>
+            <DataTable
+              columns={columns}
+              rows={data.items}
+              caption="Slot-change requests"
+              emptyTitle={hasFilters ? 'No requests match these filters' : 'No slot-change requests yet'}
+              emptyDescription={hasFilters ? 'Try a different search or clear the filters.' : 'Requests appear here after advising students submit them.'}
+            />
+            <nav className="pagination" aria-label="Slot-change request pages">
+              <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
+              <span>Page {data.page} of {pageCount}</span>
+              <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
+            </nav>
+          </>}
+        </ResourceState>
+      </section>
+    </section>
+  );
+}
+
+export { default as SlotChangeRequestDetailPage } from './slot-change-request-detail-page.jsx';

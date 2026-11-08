@@ -14,3 +14,22 @@ export function getMySlotChangeRequests(user, options) {
 export function withdrawSlotChangeRequest(user, requestId) {
   return request(`/slot-change-requests/me/${encodeURIComponent(requestId)}/withdraw`, { method: 'PATCH' });
 }
+
+const toQuery = (filters) => new URLSearchParams(
+  Object.entries(filters).filter(([, value]) => value !== '' && value != null),
+);
+
+// Reqs 43-45
+export function listSlotChangeRequests(user, filters, options) {
+  return request(`/slot-change-requests?${toQuery(filters)}`, options);
+}
+
+// Reqs 46-47
+export function getSlotChangeRequest(user, requestId, options) {
+  return request(`/slot-change-requests/${encodeURIComponent(requestId)}`, options);
+}
+
+// Req 48
+export function decideSlotChangeRequest(user, requestId, body) {
+  return request(`/slot-change-requests/${encodeURIComponent(requestId)}/decision`, { method: 'PATCH', body });
+}

@@ -2,5 +2,11 @@
 .slot-change-request-field textarea { min-height: 96px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; resize: vertical; }
 .slot-change-request-slot ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); color: var(--muted); }
 .slot-change-request-slot li { margin-top: var(--space-1); }
+.slot-change-request-date-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
+.slot-change-request-date-filters > div { display: grid; gap: var(--space-2); }
+.slot-change-request-date-filters input, .slot-change-request-field select { min-height: 36px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
+.slot-change-request-clashes { margin: 0; padding-left: var(--space-4); color: var(--danger); }
 @media (max-width: 850px) { .slot-change-request-field { min-width: 0; } }
+@media (max-width: 850px) { .slot-change-request-date-filters { gap: var(--space-2); } }
 @media (max-width: 600px) { .slot-change-request-field textarea { width: 100%; } }
+@media (max-width: 600px) { .slot-change-request-date-filters { display: grid; grid-template-columns: 1fr; } }

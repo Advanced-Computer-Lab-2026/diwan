@@ -37,6 +37,7 @@ import TermsPage from './pages/terms-page.jsx';
 import TermFormPage from './pages/term-form-page.jsx';
 import SlotChangeRequestFormPage from './pages/slot-change-request-form-page.jsx';
 import SlotChangeRequestsPage from './pages/slot-change-requests-page.jsx';
+import SlotChangeRequestsStaffPage, { SlotChangeRequestDetailPage } from './pages/slot-change-requests-staff-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -90,6 +91,13 @@ function AdminGuard() {
   return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
 }
 
+function SlotChangeRequestsRoute() {
+  const { user } = useAuth();
+  return user.role === 'advising-student'
+    ? <SlotChangeRequestsPage />
+    : <SlotChangeRequestsStaffPage />;
+}
+
 export default function App() {
   return (
       <Routes>
@@ -116,8 +124,13 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
-              <Route path="slot-change-requests" element={<SlotChangeRequestsPage />} />
               <Route path="slot-change-requests/new" element={<SlotChangeRequestFormPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advising-student', 'advisor', 'coordinator']} />}>
+              <Route path="slot-change-requests" element={<SlotChangeRequestsRoute />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advisor', 'coordinator']} />}>
+              <Route path="slot-change-requests/:requestId" element={<SlotChangeRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />

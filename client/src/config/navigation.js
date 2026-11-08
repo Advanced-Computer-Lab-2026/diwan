@@ -22,6 +22,9 @@ export function getNavigation(user) {
   if ([...academicStaff, 'administrator'].includes(user.role)) {
     navigation.push({ to: '/students', title: user.role === 'advisor' ? 'Advising students' : 'Students', icon: UsersRound, section: 'Workspace' });
   }
+  if (academicStaff.includes(user.role)) {
+    navigation.push({ to: '/slot-change-requests', title: 'Slot-change requests', icon: ListChecks, section: 'Requests' });
+  }
   if (user.role === 'advising-student') {
     navigation.push(
       { to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' },
