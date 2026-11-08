@@ -34,6 +34,12 @@ Authentication (`/api/auth`): `POST /login` sets an httpOnly `token` cookie (JWT
 `POST /logout` clears it; `GET /me` restores the session; `POST /forgot-password` and
 `POST /reset-password` handle the six-digit email code.
 
+Course removal works on standalone MongoDB for slotless selections. Removing a
+course with assigned teaching slots requires replica-set transactions so that
+schedule changes and seat releases commit together. An optional isolated local
+setup is provided in `compose.mongo-rs.yml`; it does not convert the existing
+database. See [requirement 72 and setup](docs/draft-course-removal.md).
+
 ## Student Directory
 
 Requirements 6-9 now use authenticated student list/detail APIs, search, all eight

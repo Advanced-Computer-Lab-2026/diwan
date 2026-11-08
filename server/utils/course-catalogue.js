@@ -1,6 +1,7 @@
 import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
 import AcademicRecord from '../models/academic-record.js';
+import StudentSchedule from '../models/student-schedule.js';
 
 // "csen301" -> "CSEN 301", "DMET603" -> "DMET 603". Mixed-case prefixes such as CHEMp stay as typed.
 export function normalizeCourseCode(raw) {
@@ -78,10 +79,12 @@ export async function findPrerequisiteCycle(changes) {
 // Records that would dangle if this course were deleted. Offerings and academic history
 // store `courseId` (staging's field name), and other courses store this id in `prerequisites`.
 export async function findCourseUsage(courseId) {
-  const [dependents, offerings, records] = await Promise.all([
+  const [dependents, offerings, records, schedules] = await Promise.all([
     Course.find({ prerequisites: courseId }).select('code name').sort({ code: 1 }),
     CourseOffering.find({ courseId }).populate('termId', 'season academicYear'),
     AcademicRecord.find({ courseId }).populate('studentId', 'fullName studentId'),
+    StudentSchedule.find({ selectedCourseIds: courseId })
+      .populate('studentId', 'fullName studentId').populate('termId', 'season academicYear'),
   ]);
 
   return [
@@ -101,6 +104,11 @@ export async function findCourseUsage(courseId) {
       source: 'academic-record',
       id: record._id,
       label: `${record.studentId?.fullName || 'Student'} · ${record.season} ${record.academicYear}`,
+    })),
+    ...schedules.map((schedule) => ({
+      source: 'student-schedule',
+      id: schedule._id,
+      label: `${schedule.studentId?.fullName || 'Student'} schedule${schedule.termId ? ` · ${schedule.termId.season} ${schedule.termId.academicYear}` : ''}`,
     })),
   ];
 }

@@ -10,6 +10,7 @@ import Admin from '../models/admin.js';
 import Student from '../models/student.js';
 import AcademicTerm from '../models/academic-term.js';
 import Course from '../models/course.js';
+import StudentSchedule from '../models/student-schedule.js';
 
 test('catalogue and term API', async (t) => {
   process.env.JWT_SECRET = 'isolated-test-signing-key-not-a-production-credential';
@@ -163,5 +164,18 @@ test('catalogue and term API', async (t) => {
     const tooLarge = await upload(`${header}\n${'x'.repeat(1024 * 1024)}`);
     assert.equal(tooLarge.status, 413);
     assert.equal(tooLarge.body.code, 'FILE_TOO_LARGE');
+  });
+
+  await t.test('slotless draft selections prevent catalogue deletion', async () => {
+    const course = await Course.create({
+      code: 'CSEN 901', name: 'Selected draft course', creditHours: 4, type: 'core',
+      studyPlan: [{ major: 'CS', semester: 9 }], offeringSeasons: ['Winter'], createdBy: admin._id,
+    });
+    const term = await AcademicTerm.findOne();
+    await StudentSchedule.create({ studentId: student._id, termId: term._id, selectedCourseIds: [course._id] });
+    const result = await request(`/api/courses/${course._id}`, admin, { method: 'DELETE' });
+    assert.equal(result.status, 409);
+    assert.ok(result.body.details.some(({ source }) => source === 'student-schedule'));
+    assert.ok(await Course.exists({ _id: course._id }));
   });
 });

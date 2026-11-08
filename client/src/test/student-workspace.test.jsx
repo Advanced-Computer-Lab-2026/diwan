@@ -44,6 +44,9 @@ function mockApi(user = account, overrides = {}) {
     }
     if (path === '/api/academic-history/PUBLIC-N') return response({ message: 'Academic access is limited to advising students.' }, 403);
     if (path.startsWith('/api/academic-history/')) return response(history);
+    if (path === '/api/bachelor-projects/students/PUBLIC-A') {
+      return response({ student: { studentId: advising.studentId, fullName: advising.fullName }, eligibility: { eligible: true, reasons: [], failedCourses: [], incompleteCourses: [], englishIncomplete: [] }, terms: [] });
+    }
     return response({ message: 'Student not found' }, 404);
   });
   vi.stubGlobal('fetch', fetch);
