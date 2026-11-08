@@ -36,6 +36,7 @@ import CourseImportPage from './pages/course-import-page.jsx';
 import TermsPage from './pages/terms-page.jsx';
 import TermFormPage from './pages/term-form-page.jsx';
 import SlotChangeRequestFormPage from './pages/slot-change-request-form-page.jsx';
+import SlotChangeRequestsPage from './pages/slot-change-requests-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -115,6 +116,7 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
+              <Route path="slot-change-requests" element={<SlotChangeRequestsPage />} />
               <Route path="slot-change-requests/new" element={<SlotChangeRequestFormPage />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>

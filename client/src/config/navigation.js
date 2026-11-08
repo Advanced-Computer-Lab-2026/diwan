@@ -29,6 +29,7 @@ export function getNavigation(user) {
       { to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' },
       { to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' },
     );
+    navigation.push({ to: '/slot-change-requests', title: 'My slot-change requests', icon: ListChecks, section: 'Requests' });
     navigation.push({ to: '/slot-change-requests/new', title: 'Request a slot change', icon: ListChecks, section: 'Requests' });
   }
   if (user.role === 'normal-student') {
