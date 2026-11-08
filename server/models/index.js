@@ -16,3 +16,4 @@ import './academic-record.js';
 import './scheduling-preference.js';
 import './wallet-transaction.js';
 import './notification.js';
+import './slot-change-request.js';

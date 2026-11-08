@@ -33,6 +33,7 @@ export function buildScheduleView({ student, term, schedule, slots }) {
 
     const sessions = [...slot.sessions].sort(byDayThenTime);
     coursesById.get(key).groups.push({
+      slotId: String(slot._id),
       type: slot.type,
       groupNumber: slot.groupNumber,
       lectureGroup: slot.lectureGroup ?? null,

@@ -3,7 +3,6 @@ import { ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, Calend
 const academicStaff = ['advisor', 'coordinator'];
 
 export const plannedModules = [
-  { id: 'requests', title: 'Advising requests', icon: ListChecks, roles: ['advising-student', ...academicStaff], description: 'Slot changes and advising approval flows will be implemented by their assigned owners.' },
   { id: 'finance', title: 'Extra hours & wallet', icon: CreditCard, roles: ['advising-student', 'coordinator', 'administrator'], description: 'Extra-hours requests, wallet transactions and payment settlement will be connected here.' },
   { id: 'graduation', title: 'Graduation plans', icon: GraduationCap, roles: ['advising-student', ...academicStaff], description: 'Private draft plans, coordinator decisions and accepted student plans will be added by the graduation-planning team.' },
   { id: 'workflow', title: 'Pending work', icon: LayoutDashboard, roles: ['coordinator'], description: 'The coordinator workflow dashboard will show system-derived blocking steps and requests awaiting action.' },
@@ -30,6 +29,7 @@ export function getNavigation(user) {
       { to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' },
       { to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' },
     );
+    navigation.push({ to: '/slot-change-requests/new', title: 'Request a slot change', icon: ListChecks, section: 'Requests' });
   }
   if (user.role === 'normal-student') {
     navigation.push({ to: '/swaps', title: 'Schedule swaps', icon: ArrowLeftRight, section: 'Scheduling' });
