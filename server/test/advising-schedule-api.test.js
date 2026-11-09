@@ -183,15 +183,28 @@ test('advising schedule API', async (t) => {
 
   await t.test('two saves at once: the second cannot overwrite the first', async () => {
     await call('POST', '/api/advising-schedules', coordinator, { studentId: raced.studentId });
-    const results = await Promise.all([select(coordinator, [small], raced), select(advisor, [], raced)]);
-    assert.ok(results.some(({ status }) => status === 200));
-    assert.ok(results.every(({ status }) => [200, 409].includes(status)));
+    let refused = 0;
+    for (let round = 0; round < 10; round += 1) {
+      const results = await Promise.all([select(coordinator, [small], raced), select(advisor, [], raced)]);
+      const statuses = results.map(({ status }) => status);
+      assert.ok(statuses.every((status) => [200, 409].includes(status)));
+      if (statuses.includes(409)) refused += 1;
+    }
+    assert.ok(refused > 0, 'no save was ever refused, so the overwrite protection is not working');
   });
 
   await t.test('only a draft can be edited', async () => {
     await StudentSchedule.updateOne({ studentId: student._id }, { $set: { status: 'Processed' } });
     assert.equal((await select(advisor, [small])).status, 409);
     await StudentSchedule.updateOne({ studentId: student._id }, { $set: { status: 'Draft' } });
+  });
+
+  await t.test('advising stays open on the deadline day itself (Cairo)', async () => {
+    const lastDay = await makeStudent(6);
+    // One second ago: already "past" as a timestamp, but still today's date in Cairo
+    await AcademicTerm.updateOne({ _id: term._id }, { $set: { advisingDeadline: new Date(Date.now() - 1000) } });
+    const created = await call('POST', '/api/advising-schedules', coordinator, { studentId: lastDay.studentId });
+    assert.equal(created.status, 201);
   });
 
   await t.test('everything is refused after the advising deadline day', async () => {
