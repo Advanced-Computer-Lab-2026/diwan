@@ -21,6 +21,7 @@ import swapRoutes from './routes/swap-routes.js';
 import bachelorProjectRoutes from './routes/bachelor-project-routes.js';
 import eligibleCourseRoutes from './routes/eligible-course-routes.js';
 import savedDraftRoutes from './routes/saved-draft-routes.js';
+import slotAssignmentRoutes from './routes/slot-assignment-routes.js';
 
 const app = express();
 
@@ -55,4 +56,5 @@ app.use('/api/swaps', swapRoutes);
 app.use('/api/bachelor-projects', bachelorProjectRoutes);
 app.use('/api/eligible-courses', eligibleCourseRoutes);
 app.use('/api/saved-drafts', savedDraftRoutes);
+app.use('/api/slot-assignments', slotAssignmentRoutes);
 export default app;
