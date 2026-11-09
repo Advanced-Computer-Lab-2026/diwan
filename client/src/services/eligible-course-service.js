@@ -23,6 +23,11 @@ function validateEligibleCourses(data, studentId, termId) {
     || !isReasons(data.selectionIssues)
     || ((student.major === null || student.currentSemester === null) && data.unavailableReasons.length === 0)
     || !draft || ![null, 'Draft', 'Ready for Student Review', 'Processed'].includes(draft.status)
+    || !(draft.id === null || (typeof draft.id === 'string' && draft.id.trim()))
+    || !(draft.lastSavedAt === null || (typeof draft.lastSavedAt === 'string'
+      && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{3})?Z$/.test(draft.lastSavedAt) && Number.isFinite(Date.parse(draft.lastSavedAt))))
+    || ['extraCreditHoursRequired', 'activatedExtraCreditHours'].some((key) => !(draft[key] === null || (Number.isFinite(draft[key]) && draft[key] >= 0)))
+    || !(draft.extraHoursUnavailableReason === null || (typeof draft.extraHoursUnavailableReason === 'string' && draft.extraHoursUnavailableReason.trim()))
     || typeof draft.canAdd !== 'boolean' || !isReasons(draft.blockingReasons)
     || !(draft.version === null || (Number.isSafeInteger(draft.version) && draft.version >= 0))
     || (draft.canAdd && (draft.status !== 'Draft' || draft.version === null || draft.blockingReasons.length > 0))

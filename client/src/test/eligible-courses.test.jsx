@@ -11,6 +11,7 @@ const OLD = '671000000000000000000001';
 const WINTER = '671000000000000000000002';
 const SPRING = '671000000000000000000003';
 const SUMMER = '671000000000000000000004';
+const DRAFT_METADATA = { id: null, lastSavedAt: null, extraCreditHoursRequired: null, activatedExtraCreditHours: null, extraHoursUnavailableReason: 'Extra-hours activation is not integrated.' };
 const student = { studentId: 'PUBLIC-A', fullName: 'Eligible Student', major: 'CS', currentSemester: 7 };
 const course = {
   id: 'course-core', offeringId: 'offering-core', code: 'CSEN 701', name: 'Advanced Computing', creditHours: 6,
@@ -36,7 +37,7 @@ function eligibleData(termId = WINTER, studentId = student.studentId, overrides 
     student: { ...student, studentId, ...(studentId === 'PUBLIC-B' ? { fullName: 'Next Eligible Student' } : {}) },
     term: { id: termId, season: selectedTerm?.season ?? 'Winter', academicYear: selectedTerm?.academicYear ?? '2026/2027' },
     bachelorProjectSelected: false, unavailableReasons: [], selectionIssues: [], selectedCourses: [], courses: [course],
-    draft: { status: null, version: null, canAdd: false, blockingReasons: ['No existing draft schedule.'], canRemove: false, removalBlockingReasons: ['No existing draft schedule.'], selectedCreditHours: null, allowedCreditHours: null, remainingCreditHours: null },
+    draft: { ...DRAFT_METADATA, status: null, version: null, canAdd: false, blockingReasons: ['No existing draft schedule.'], canRemove: false, removalBlockingReasons: ['No existing draft schedule.'], selectedCreditHours: null, allowedCreditHours: null, remainingCreditHours: null },
     ...overrides,
   };
 }
@@ -57,6 +58,7 @@ function mockApi({ role = 'advisor', studentType = 'Advising', getTerms, getElig
       ...student, id: 'mongo-a', email: 'student@example.com', studentType, accountStatus: 'Active',
     }, term: null });
     if (path === '/api/scheduling-preferences/students/PUBLIC-A') return response({ preferences: { priorityOrder: [], note: '' } });
+    if (path === '/api/saved-drafts/students/PUBLIC-A') return response({ student, items: [] });
     if (path === '/api/bachelor-projects/students/PUBLIC-A') return response({
       student, eligibility: { eligible: true, reasons: [], failedCourses: [], incompleteCourses: [], englishIncomplete: [] }, terms: [],
     });
@@ -339,7 +341,7 @@ describe('requirement 70 read-only eligible courses', () => {
     expect(screen.getByText('The student has no declared major.')).toBeInTheDocument();
     expect(screen.getByText('The current semester is not recorded.')).toBeInTheDocument();
     expect(screen.getByText('Undeclared')).toBeInTheDocument();
-    expect(screen.getByText('Not available', { selector: 'dd' })).toBeInTheDocument();
+    expect(screen.getByText('Recorded semester').parentElement).toHaveTextContent('Not available');
     expect(screen.queryByText('No eligible courses')).not.toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });

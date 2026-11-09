@@ -1,3 +1,4 @@
+import { getAllowance, getAllowanceIssues, getExtraHoursRequirement } from './credit-hours.js';
 import { mandatoryCandidates } from './mandatory-courses.js';
 import { isAdvisingOpen } from './scheduling-preferences.js';
 
@@ -28,20 +29,8 @@ export const getDraftCoursePolicy = ({
     blockingReasons.push('The advising period is closed.');
   }
 
-  const semester = student?.currentSemester;
-  const gpa = student?.gpa;
-  let baseAllowance = null;
-  if (!Number.isInteger(semester) || semester < 1) {
-    blockingReasons.push('A positive integer current semester is required.');
-  } else if (semester <= 2) {
-    blockingReasons.push('The credit-hour allowance for semesters 1-2 is not specified.');
-  } else {
-    baseAllowance = semester <= 4 ? 34 : semester <= 6 ? 30 : semester === 7 ? 28 : 24;
-  }
-  const validGpa = Number.isFinite(gpa) && gpa >= 0.7 && gpa <= 5;
-  if (!validGpa) blockingReasons.push('A finite GPA between 0.7 and 5 is required to determine the credit-hour allowance.');
-  const allowedCreditHours = baseAllowance !== null && validGpa
-    ? gpa >= 3.7 ? Math.ceil(baseAllowance * 0.75) : baseAllowance : null;
+  blockingReasons.push(...getAllowanceIssues(student));
+  const allowedCreditHours = getAllowance(student);
 
   const catalogue = new Map(courses.filter((course) => idOf(course?._id))
     .map((course) => [idOf(course._id), course]));
@@ -87,6 +76,11 @@ export const getDraftCoursePolicy = ({
       status, version, canAdd, blockingReasons: reasons, selectedCreditHours, allowedCreditHours,
       remainingCreditHours: selectedCreditHours !== null && allowedCreditHours !== null
         ? Math.max(0, allowedCreditHours - selectedCreditHours) : null,
+      extraCreditHoursRequired: getExtraHoursRequirement({
+        selectedCreditHours, allowedCreditHours, bachelorProjectSelected: Boolean(schedule?.bachelorProject),
+      }),
+      activatedExtraCreditHours: null,
+      extraHoursUnavailableReason: 'Extra-hours activation is not integrated.',
     },
     courses: eligibility.courses.map((course) => {
       const courseReasons = [...reasons];

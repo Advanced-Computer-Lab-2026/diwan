@@ -33,6 +33,8 @@ const context = (courses = [course()], overrides = {}) => {
 };
 const assertBlocked = (actual, pattern) => {
   assert.equal(actual.draft.canAdd, false);
+  assert.equal(actual.draft.activatedExtraCreditHours, null);
+  assert.equal(actual.draft.extraHoursUnavailableReason, 'Extra-hours activation is not integrated.');
   assert.ok(actual.draft.blockingReasons.some((reason) => pattern.test(reason)));
   for (const candidate of actual.courses) {
     assert.equal(candidate.canAdd, false);
@@ -48,6 +50,8 @@ test('returns the exact draft DTO and preserves every eligibility field and list
     draft: {
       status: 'Draft', version: 0, canAdd: true, blockingReasons: [],
       selectedCreditHours: 0, allowedCreditHours: 34, remainingCreditHours: 34,
+      extraCreditHoursRequired: 0, activatedExtraCreditHours: null,
+      extraHoursUnavailableReason: 'Extra-hours activation is not integrated.',
     },
     courses: input.eligibility.courses.map((candidate) => ({ ...candidate, canAdd: true, blockingReasons: [] })),
   });
@@ -63,6 +67,8 @@ test('all standard allowances and probation rounding use the GPA boundary, not s
       const actual = getDraftCoursePolicy(input);
       assert.equal(actual.draft.allowedCreditHours, expected, `semester ${currentSemester}, GPA ${gpa}`);
       assert.equal(actual.draft.remainingCreditHours, expected);
+      assert.equal(actual.draft.extraCreditHoursRequired, 0);
+      assert.equal(actual.draft.activatedExtraCreditHours, null);
       assert.equal(actual.draft.canAdd, true);
     }
   }
@@ -75,6 +81,7 @@ test('missing, nonnumeric, nonfinite and out-of-range GPAs fail closed without a
     assertBlocked(actual, /GPA/);
     assert.equal(actual.draft.allowedCreditHours, null);
     assert.equal(actual.draft.remainingCreditHours, null);
+    assert.equal(actual.draft.extraCreditHoursRequired, null);
     assert.equal(actual.courses.length, input.eligibility.courses.length);
   }
 });
@@ -86,6 +93,7 @@ test('semesters 1-2 have no specified allowance and invalid semesters cannot gra
     assertBlocked(actual, /semester/i);
     assert.equal(actual.draft.allowedCreditHours, null);
     assert.equal(actual.draft.remainingCreditHours, null);
+    assert.equal(actual.draft.extraCreditHoursRequired, null);
     assert.equal(actual.draft.selectedCreditHours, 0);
   }
 });
@@ -194,6 +202,7 @@ test('deduplicates raw ObjectIds across explicit, mandatory and slot-only select
   const actual = getDraftCoursePolicy(input);
   assert.equal(actual.draft.selectedCreditHours, 8);
   assert.equal(actual.draft.remainingCreditHours, 26);
+  assert.equal(actual.draft.extraCreditHoursRequired, 0);
   assert.equal(actual.draft.canAdd, true);
   const selected = actual.courses.find(({ id }) => id === String(slotOnly._id));
   assert.equal(selected.selected, true);
@@ -211,6 +220,7 @@ test('unresolved selections and invalid selected credit hours produce null total
     assertBlocked(actual, /Selected courses.*unknown or unresolved/);
     assert.equal(actual.draft.selectedCreditHours, null);
     assert.equal(actual.draft.remainingCreditHours, null);
+    assert.equal(actual.draft.extraCreditHoursRequired, null);
   }
   for (const creditHours of [undefined, null, '4', -1, NaN, Infinity]) {
     const invalid = course('CSEN 302', { creditHours });
@@ -220,11 +230,13 @@ test('unresolved selections and invalid selected credit hours produce null total
     assertBlocked(actual, /Selected courses.*invalid credit hours/);
     assert.equal(actual.draft.selectedCreditHours, null);
     assert.equal(actual.draft.remainingCreditHours, null);
+    assert.equal(actual.draft.extraCreditHoursRequired, null);
   }
   const huge = [course('CSEN 302', { creditHours: 1e308 }), course('CSEN 303', { creditHours: 1e308 })];
   const overflow = getDraftCoursePolicy({ ...input, courses: huge, selectedCourseIds: huge.map(({ _id }) => _id) });
   assertBlocked(overflow, /invalid credit hours/);
   assert.equal(overflow.draft.selectedCreditHours, null);
+  assert.equal(overflow.draft.extraCreditHoursRequired, null);
 });
 
 test('mandatory selections at or above the allowance globally block even zero-hour new courses', () => {
@@ -237,6 +249,7 @@ test('mandatory selections at or above the allowance globally block even zero-ho
     assertBlocked(actual, /consume all allowed credit hours/);
     assert.equal(actual.draft.selectedCreditHours, creditHours);
     assert.equal(actual.draft.remainingCreditHours, 0);
+    assert.equal(actual.draft.extraCreditHoursRequired, Math.max(0, creditHours - 34));
     assert.equal(actual.courses.length, 1);
   }
 });
@@ -292,10 +305,55 @@ test('a selected project always blocks activation while the existing eligibility
     const actual = getDraftCoursePolicy(input);
     assertBlocked(actual, /extra hours.*financial settlement/i);
     assert.ok(actual.draft.remainingCreditHours > 0);
+    assert.equal(actual.draft.extraCreditHoursRequired, selectedCourseIds.length === 0 ? 0 : 4);
     assert.deepEqual(actual.courses.map(({ id }) => id), candidates.slice(0, 2).map(({ _id }) => String(_id)));
     assert.ok(actual.courses.every(({ requiresExtraHours }) => requiresExtraHours));
     assert.equal(actual.courses.length, input.eligibility.courses.length);
   }
+});
+
+test('normal overage uses the effective standard allowance without granting extra-hour authority', () => {
+  for (const [currentSemester, gpa, allowedCreditHours, expected] of [[5, 2, 30, 2], [3, 3.7, 26, 6]]) {
+    const selected = course('CSEN 300', { creditHours: 32 });
+    const input = context([selected, course()], {
+      selectedCourseIds: [selected._id, new Types.ObjectId(String(selected._id))],
+      student: { major: 'CS', currentSemester, gpa, walletBalance: 1e6, activatedExtraCreditHours: 100 },
+      schedule: { status: 'Draft', __v: 0, extraHoursApproved: true, extraHoursPaid: true, activatedExtraCreditHours: 100 },
+    });
+    const actual = getDraftCoursePolicy(input);
+    assertBlocked(actual, /consume all allowed credit hours/);
+    assert.equal(actual.draft.selectedCreditHours, 32);
+    assert.equal(actual.draft.allowedCreditHours, allowedCreditHours);
+    assert.equal(actual.draft.remainingCreditHours, 0);
+    assert.equal(actual.draft.extraCreditHoursRequired, expected);
+  }
+});
+
+test('bachelor requirements count all unique companion hours even with unknown GPA, but never invent project hours', () => {
+  const companions = [course('CSEN 301', { creditHours: 4 }), course('DE 101', { type: 'huma', creditHours: 3 })];
+  for (const gpa of [2, 3.7, null]) {
+    for (const selectedCourseIds of [[], [companions[0]._id, new Types.ObjectId(String(companions[0]._id)), companions[1]._id]]) {
+      const input = context(companions, {
+        selectedCourseIds,
+        student: { major: 'CS', currentSemester: 3, gpa },
+        schedule: { status: 'Draft', __v: 0, bachelorProject: { selectedBy: new Types.ObjectId(), selectedAt: new Date() } },
+      });
+      const actual = getDraftCoursePolicy(input);
+      const expected = selectedCourseIds.length === 0 ? 0 : 7;
+      assertBlocked(actual, /extra hours.*financial settlement/i);
+      assert.equal(actual.draft.selectedCreditHours, expected);
+      assert.equal(actual.draft.extraCreditHoursRequired, expected);
+      assert.equal(actual.draft.allowedCreditHours, gpa === null ? null : gpa >= 3.7 ? 26 : 34);
+      assert.equal(actual.draft.remainingCreditHours, gpa === null ? null : actual.draft.allowedCreditHours - expected);
+    }
+  }
+  const input = context(companions, {
+    selectedCourseIds: [companions[0]._id, new Types.ObjectId()],
+    schedule: { status: 'Draft', __v: 0, bachelorProject: {} },
+  });
+  const actual = getDraftCoursePolicy(input);
+  assertBlocked(actual, /Selected courses.*unknown or unresolved/);
+  assert.equal(actual.draft.extraCreditHoursRequired, null);
 });
 
 test('does not mutate frozen inputs or share mutable annotation reason arrays', () => {

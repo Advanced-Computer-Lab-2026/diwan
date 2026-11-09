@@ -5,7 +5,7 @@ import { getStudentBachelorProject, saveStudentBachelorProject } from '../servic
 import { cairoTimestamp } from '../services/student-service.js';
 import { ResourceState } from './resource-state.jsx';
 
-export default function BachelorProjectPanel({ studentId }) {
+export default function BachelorProjectPanel({ studentId, onSaved }) {
   const { user } = useAuth();
   const { data: resource, status, error, retry } = useResource(getStudentBachelorProject, [studentId]);
   const [savedData, setSavedData] = useState(null);
@@ -38,6 +38,7 @@ export default function BachelorProjectPanel({ studentId }) {
       if (!controller.signal.aborted) {
         setSavedData({ resource, data: updated });
         setSuccess(`Bachelor project ${term.selected ? 'removed from' : 'added to'} ${term.season} ${term.academicYear}.`);
+        onSaved?.();
       }
     } catch (failure) {
       if (!controller.signal.aborted && failure.name !== 'AbortError') setSaveError(failure.message);

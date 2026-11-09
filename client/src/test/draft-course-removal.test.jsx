@@ -4,9 +4,11 @@ import { createMemoryRouter, Link, RouterProvider, useLocation } from 'react-rou
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
 import { addStudentDraftCourse, getStudentEligibleCourses, removeStudentDraftCourse } from '../services/eligible-course-service.js';
+import { formatCreditHours } from '../utils/format.js';
 
 const WINTER = '671000000000000000000002';
 const SUMMER = '671000000000000000000004';
+const DRAFT_METADATA = { id: 'draft-a', lastSavedAt: '2026-11-08T10:00:00.000Z', extraCreditHoursRequired: 0, activatedExtraCreditHours: null, extraHoursUnavailableReason: 'Extra-hours activation is not integrated.' };
 const student = { studentId: 'PUBLIC-A', fullName: 'Removal Student', major: 'CS', currentSemester: 7 };
 const terms = [
   { id: WINTER, season: 'Winter', academicYear: '2026/2027', termStart: '2026-09-01T00:00:00Z', termEnd: '2027-01-31T23:59:59Z' },
@@ -20,7 +22,7 @@ function eligibleData({ studentId = student.studentId, termId = WINTER, version 
   return {
     student: { ...student, studentId }, term: { id: termId, season: term.season, academicYear: term.academicYear },
     bachelorProjectSelected: false, unavailableReasons: [], selectionIssues: [], selectedCourses: [{ ...selectedCourse }],
-    draft: { status: 'Draft', version, canAdd: true, blockingReasons: [], canRemove: true, removalBlockingReasons: [], selectedCreditHours: 18, allowedCreditHours: 30, remainingCreditHours: 12 },
+    draft: { ...DRAFT_METADATA, status: 'Draft', version, canAdd: true, blockingReasons: [], canRemove: true, removalBlockingReasons: [], selectedCreditHours: 18, allowedCreditHours: 30, remainingCreditHours: 12 },
     courses: [{ ...eligibleCourse }], ...overrides,
   };
 }
@@ -75,7 +77,7 @@ async function confirmRemoval(code) {
 function expectHours(selected, allowed, remaining) {
   const panel = screen.getByRole('region', { name: 'Draft course addition' });
   for (const [label, value] of [['Selected credit hours', selected], ['Allowed standard credit hours', allowed], ['Remaining standard credit hours', remaining]]) {
-    expect(within(panel).getByText(label).parentElement).toHaveTextContent(`${label}${value}`);
+    expect(within(panel).getByText(label).parentElement).toHaveTextContent(`${label}${typeof value === 'number' ? formatCreditHours(value) : value}`);
   }
 }
 
@@ -245,7 +247,7 @@ describe('requirement 72 draft-course removal', () => {
     updated.draft = { ...updated.draft, selectedCreditHours: null, allowedCreditHours: 27, remainingCreditHours: null, canAdd: false, blockingReasons: ['Review remaining selections before adding.'] };
     await act(async () => pending.resolve(response(updated)));
     expect(screen.queryByRole('dialog', { name: 'Remove course from draft?' })).not.toBeInTheDocument();
-    expectHours('Unavailable', 27, 'Unavailable');
+    expectHours('Not available', 27, 'Not available');
     expect(addButton()).toBeDisabled();
     expect(screen.getByText('A remaining selection still needs review.')).toBeInTheDocument();
     expect(screen.getByRole('status')).not.toHaveTextContent(/payment|refund|freed/i);

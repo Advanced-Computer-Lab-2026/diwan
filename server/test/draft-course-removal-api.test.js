@@ -202,6 +202,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
 
   await t.test('GET and DELETE return the exact full DTO without changing academic or addition rules', async () => {
     const before = await f.snapshot();
+    const original = await f.stored();
     const previous = expect(await f.get(), 200);
     const courseRow = {
       id: String(f.course._id), offeringId: String(f.offering._id), code: f.course.code, name: f.course.name,
@@ -218,16 +219,20 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
         explicitlySelected: true, assignedSlotCount: 0, mandatory: false, canRemove: true, blockingReasons: [],
       }],
       draft: {
+        id: String(original._id), lastSavedAt: original.updatedAt.toISOString(),
         status: 'Draft', version: 0, canAdd: true, blockingReasons: [], selectedCreditHours: 3,
         allowedCreditHours: 24, remainingCreditHours: 21, canRemove: true, removalBlockingReasons: [],
+        extraCreditHoursRequired: 0, activatedExtraCreditHours: null,
+        extraHoursUnavailableReason: 'Extra-hours activation is not integrated.',
       },
     });
     assert.deepEqual(await f.snapshot(), before);
     const dto = expect(await f.remove(), 200);
+    const saved = await f.stored();
     assert.deepEqual(dto, {
       ...previous, selectedCourses: [],
       courses: [{ ...courseRow, selected: false, canAdd: true, blockingReasons: [] }],
-      draft: { ...previous.draft, version: 1, selectedCreditHours: 0, remainingCreditHours: 24 },
+      draft: { ...previous.draft, lastSavedAt: saved.updatedAt.toISOString(), version: 1, selectedCreditHours: 0, remainingCreditHours: 24 },
     });
     assert.deepEqual(expect(await f.get(), 200), dto);
     await f.assertRemoved(before);
@@ -893,9 +898,10 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     expect(await f.add(), 409);
     assert.deepEqual(await f.snapshot(), afterRemoval);
     const added = expect(await f.add({ version: removed.draft.version }), 200);
+    const saved = await f.stored();
     assert.deepEqual(added, {
       ...removed,
-      draft: { ...removed.draft, version: 2, selectedCreditHours: 3, remainingCreditHours: 21 },
+      draft: { ...removed.draft, lastSavedAt: saved.updatedAt.toISOString(), version: 2, selectedCreditHours: 3, remainingCreditHours: 21 },
       courses: removed.courses.map((row) => ({ ...row, selected: true, canAdd: false, blockingReasons: ['The course is already selected.'] })),
       selectedCourses: [{
         id: String(f.course._id), code: f.course.code, name: f.course.name, creditHours: 3,
@@ -904,7 +910,6 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     });
     assert.deepEqual(expect(await f.get(), 200), added);
     const after = await f.snapshot();
-    const saved = await f.stored();
     const expected = documents(afterRemoval, StudentSchedule).find(({ _id }) => String(_id) === String(f.schedule._id));
     Object.assign(expected, { selectedCourseIds: [f.course._id], __v: 2, updatedAt: saved.updatedAt });
     assert.deepEqual(after, afterRemoval);

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
+import { formatCreditHours, formatDateTime } from '../utils/format.js';
 
 // Run from client: DOTENV_CONFIG_PATH=/dev/null node src/test/draft-course-addition.browser.js
 // Actual Express, Vite and isolated MongoDB; no .env, application seeder or API mocks.
@@ -251,8 +252,12 @@ try {
     const data = await response.json();
     expect(Object.keys(data).sort()).toEqual(['bachelorProjectSelected', 'courses', 'draft', 'selectedCourses', 'selectionIssues', 'student', 'term', 'unavailableReasons']);
     expect(Object.keys(data.draft).sort()).toEqual([
-      'allowedCreditHours', 'blockingReasons', 'canAdd', 'canRemove', 'remainingCreditHours', 'removalBlockingReasons', 'selectedCreditHours', 'status', 'version',
+      'activatedExtraCreditHours', 'allowedCreditHours', 'blockingReasons', 'canAdd', 'canRemove', 'extraCreditHoursRequired',
+      'extraHoursUnavailableReason', 'id', 'lastSavedAt', 'remainingCreditHours', 'removalBlockingReasons', 'selectedCreditHours', 'status', 'version',
     ]);
+    const stored = await StudentSchedule.findOne({ studentId: actor._id, termId: term._id }).lean();
+    expect(data.draft).toMatchObject({ id: stored ? String(stored._id) : null, lastSavedAt: stored?.updatedAt.toISOString() ?? null,
+      version: stored?.__v ?? null, activatedExtraCreditHours: null, extraHoursUnavailableReason: 'Extra-hours activation is not integrated.' });
     expect(typeof data.draft.canRemove).toBe('boolean');
     expect(Array.isArray(data.draft.removalBlockingReasons)).toBe(true);
     expect(data.selectionIssues).toEqual([]);
@@ -275,13 +280,15 @@ try {
     return data;
   }
 
-  function expectedView(target, version, added = []) {
+  async function expectedView(target, version, added = []) {
     const selectedCreditHours = 12 + added.reduce((sum, key) => sum + courses[key].creditHours, 0);
+    const stored = await StudentSchedule.findOne({ studentId: target._id, termId: winter._id }).lean();
     return {
       student: { studentId: target.studentId, fullName: target.fullName, major: 'CS', currentSemester: 7 },
       term: { id: String(winter._id), season: 'Winter', academicYear }, bachelorProjectSelected: false, unavailableReasons: [],
       draft: { status: 'Draft', version, canAdd: true, blockingReasons: [], canRemove: true, removalBlockingReasons: [], selectedCreditHours,
-        allowedCreditHours: 28, remainingCreditHours: 28 - selectedCreditHours },
+        allowedCreditHours: 28, remainingCreditHours: 28 - selectedCreditHours, id: String(stored._id), lastSavedAt: stored.updatedAt.toISOString(),
+        extraCreditHoursRequired: 0, activatedExtraCreditHours: null, extraHoursUnavailableReason: 'Extra-hours activation is not integrated.' },
       selectionIssues: [],
       selectedCourses: ['mandatory', 'slotOnly', 'base', ...added].map((key) => {
         const course = courses[key];
@@ -313,7 +320,8 @@ try {
   async function expectHours(target, selected, allowed, remaining) {
     const panel = target.getByRole('region', { name: 'Draft course addition', exact: true });
     for (const [label, value] of [['Selected credit hours', selected], ['Allowed standard credit hours', allowed], ['Remaining standard credit hours', remaining]]) {
-      await expect(panel.locator('.detail-item').filter({ has: target.getByText(label, { exact: true }) }).locator('dd')).toHaveText(String(value));
+      await expect(panel.locator('.detail-item').filter({ has: target.getByText(label, { exact: true }) }).locator('dd'))
+        .toHaveText(value === null ? 'Not available' : formatCreditHours(value));
     }
   }
 
@@ -331,6 +339,7 @@ try {
     next[collection][index] = expected;
     expect(after).toEqual(next);
     expect(dto.draft.version).toBe(current.__v);
+    expect(dto.draft.lastSavedAt).toBe(current.updatedAt);
     expectedDb = next;
   }
 
@@ -344,7 +353,7 @@ try {
     expect(response.request().postDataJSON()).toEqual({ termId: String(winter._id), courseId: String(courses[key]._id), version });
     expect(response.status(), await response.text()).toBe(200);
     const dto = await response.json();
-    expect(dto).toEqual(expectedView(actor, version + 1, selected));
+    expect(dto).toEqual(await expectedView(actor, version + 1, selected));
     await expect(target.getByRole('status')).toHaveText(`${courses[key].code} added to the draft.`);
     for (const selectedKey of selected) {
       await expect(row(target, selectedKey).getByRole('cell', { name: 'Already selected', exact: true })).toBeVisible();
@@ -355,6 +364,9 @@ try {
     expect(reads(actor)).toHaveLength(readsBefore);
     expect(writes()).toHaveLength(writesBefore + 1);
     await expectAdditionOnly(actor, key, dto);
+    const indicator = target.getByText(/Changes are saved automatically/);
+    await expect(indicator).toContainText(`Saved. Last saved: ${formatDateTime(dto.draft.lastSavedAt)}. Revision: ${dto.draft.version}.`);
+    await expect(indicator.locator('time')).toHaveAttribute('datetime', dto.draft.lastSavedAt);
     return dto;
   }
 
@@ -407,7 +419,7 @@ try {
   await scenario('Advisor signs in through the actual UI with an httpOnly cookie', () => login(page, advisor));
   await scenario('Persisted Draft deduplicates explicit and slot-only mandatory selections into 12 hours; latest passed prerequisite unlocks A', async () => {
     const dto = await readCourses(page, student);
-    expect(dto).toEqual(expectedView(student, 4));
+    expect(dto).toEqual(await expectedView(student, 4));
     await expectHours(page, 12, 28, 16);
     await expect(row(page, 'base').getByRole('cell', { name: 'Already selected', exact: true })).toBeVisible();
     for (const key of ['mandatory', 'slotOnly', 'recovered']) await expect(row(page, key)).toHaveCount(0);
@@ -478,7 +490,7 @@ try {
   });
   await scenario('Reload persists A and B without assigning any new slots or consuming full seats; completed navigation is unlocked', async () => {
     const dto = await readCourses(page, student, winter, () => page.reload());
-    expect(dto).toEqual(expectedView(student, 6, ['a', 'b']));
+    expect(dto).toEqual(await expectedView(student, 6, ['a', 'b']));
     for (const key of ['a', 'b']) await expect(row(page, key).getByRole('cell', { name: 'Already selected', exact: true })).toBeVisible();
     const stored = await StudentSchedule.findOne({ studentId: student._id, termId: winter._id }).lean();
     expect(stored.slotIds.map(String)).toEqual([mandatorySlot, unattendedSlot, tutorial].map(({ _id }) => String(_id)));
@@ -521,7 +533,7 @@ try {
   await scenario('Unknown GPA blocks UI with unavailable allowance, not a fabricated numeric budget', async () => {
     const dto = await expectBlocked(page, students.unknownGpa, winter, 'A finite GPA between 0.7 and 5 is required to determine the credit-hour allowance.');
     expect(dto.draft).toMatchObject({ selectedCreditHours: 12, allowedCreditHours: null, remainingCreditHours: null });
-    await expectHours(page, 12, 'Unavailable', 'Unavailable');
+    await expectHours(page, 12, null, null);
   });
   await scenario('Closed Cairo deadline and Processed status each keep courses readable but separately block additions', async () => {
     const closedDto = await expectBlocked(page, student, closed, 'The advising period is closed.');
@@ -541,21 +553,21 @@ try {
   });
   await scenario('Coordinator authenticates through a separate real UI session and adds A then B using returned versions 10 and 11', async () => {
     await login(coordinatorPage, coordinator);
-    expect(await readCourses(coordinatorPage, students.coordinator)).toEqual(expectedView(students.coordinator, 9));
+    expect(await readCourses(coordinatorPage, students.coordinator)).toEqual(await expectedView(students.coordinator, 9));
     await addCourse(coordinatorPage, students.coordinator, 'a', 9, ['a']);
     await addCourse(coordinatorPage, students.coordinator, 'b', 10, ['a', 'b']);
     expect(await readCourses(coordinatorPage, students.coordinator, winter, () => coordinatorPage.reload()))
-      .toEqual(expectedView(students.coordinator, 11, ['a', 'b']));
+      .toEqual(await expectedView(students.coordinator, 11, ['a', 'b']));
   });
   await scenario('Other staff live API write creates stale UI; real 409 locks every Add with explicit reload and no replay', async () => {
     const actor = students.stale;
-    expect(await readCourses(page, actor)).toEqual(expectedView(actor, 4));
+    expect(await readCourses(page, actor)).toEqual(await expectedView(actor, 4));
     const response = await coordinatorPage.context().request.post(`${apiBase}${additionApi(actor)}`, {
       data: { termId: String(winter._id), courseId: String(courses.a._id), version: 4 },
     });
     expect(response.status(), await response.text()).toBe(200);
     const committed = await response.json();
-    expect(committed).toEqual(expectedView(actor, 5, ['a']));
+    expect(committed).toEqual(await expectedView(actor, 5, ['a']));
     await expectAdditionOnly(actor, 'a', committed);
     await expect(addButton(page)).toBeEnabled();
     await expectHours(page, 12, 28, 16);
@@ -586,7 +598,7 @@ try {
     const writesBefore = writes().length;
     const readsBefore = reads(actor).length;
     const dto = await readCourses(page, actor, winter, () => page.getByRole('button', { name: 'Reload courses', exact: true }).click());
-    expect(dto).toEqual(expectedView(actor, 5, ['a']));
+    expect(dto).toEqual(await expectedView(actor, 5, ['a']));
     await expect(page).toHaveURL(url);
     expect(new URL(page.url()).searchParams.get('returnTo')).toBe(returnTo);
     await expect(page.getByRole('alert')).toHaveCount(0);
@@ -602,7 +614,7 @@ try {
     await readCourses(page, student);
     await assertLayout(page, 1440);
     await page.setViewportSize({ width: 390, height: 960 });
-    expect(await readCourses(page, student, winter, () => page.reload())).toEqual(expectedView(student, 6, ['a', 'b']));
+    expect(await readCourses(page, student, winter, () => page.reload())).toEqual(await expectedView(student, 6, ['a', 'b']));
     await assertLayout(page, 390);
     await page.getByRole('region', { name: 'Other eligible courses', exact: true }).evaluate((element) => { element.scrollLeft = element.scrollWidth; });
     await expect(addButton(page, 'small')).toBeEnabled();

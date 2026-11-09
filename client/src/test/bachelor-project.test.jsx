@@ -4,6 +4,7 @@ import { Link, MemoryRouter } from 'react-router-dom';
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
 import { getStudentBachelorProject, saveStudentBachelorProject } from '../services/bachelor-project-service.js';
+import { formatDateTime } from '../utils/format.js';
 
 const student = { id: 'mongo-a', studentId: 'PUBLIC-A', fullName: 'Test Bachelor Student', email: 'bachelor@example.com', studentType: 'Advising', major: 'CS', accountStatus: 'Active' };
 const eligibility = { eligible: true, reasons: [], failedCourses: [], incompleteCourses: [], englishIncomplete: [] };
@@ -27,13 +28,25 @@ function mockApi({ data = projectData(), role = 'advisor', studentType = 'Advisi
     if (path === '/api/students/PUBLIC-A') return response({ student: { ...student, studentType }, term: null });
     if (path === '/api/students/PUBLIC-B') return response({ student: { ...student, studentId: 'PUBLIC-B', fullName: 'Next Bachelor Student' }, term: null });
     if (path.startsWith('/api/scheduling-preferences/students/')) return response({ preferences: { priorityOrder: [], note: '' } });
+    if (['/api/saved-drafts/students/PUBLIC-A', '/api/saved-drafts/students/PUBLIC-B'].includes(path)) {
+      const studentId = path.split('/').at(-1);
+      const record = studentId === 'PUBLIC-A' ? current : nextData;
+      return response({ student: { studentId, fullName: student.fullName }, items: (record?.terms ?? [])
+        .filter((candidate) => candidate.status === 'Draft').map((candidate) => ({
+          id: `draft-${candidate.id}`, status: 'Draft',
+          term: { id: candidate.id, season: candidate.season, academicYear: candidate.academicYear },
+          version: candidate.version, lastSavedAt: candidate.lastSavedAt ?? null, canEdit: candidate.canEdit,
+          editBlockingReasons: candidate.canEdit ? [] : ['This term is read-only.'],
+        })) });
+    }
     if (path === '/api/bachelor-projects/students/PUBLIC-B') return response(nextData ?? projectData({ student: { studentId: 'PUBLIC-B', fullName: 'Next Bachelor Student' } }));
     if (path === '/api/bachelor-projects/students/PUBLIC-A') {
       if (options.method !== 'PUT') return get ? get(options) : response(current);
       if (put) return put(options);
       const change = JSON.parse(options.body);
       current = { ...current, terms: current.terms.map((candidate) => candidate.id === change.termId
-        ? { ...candidate, selected: change.selected, selectedAt: change.selected ? selectedAt : null, status: 'Draft', version: (candidate.version ?? 0) + 1 } : candidate) };
+        ? { ...candidate, selected: change.selected, selectedAt: change.selected ? selectedAt : null, status: 'Draft', version: candidate.version === null ? 0 : candidate.version + 1,
+          lastSavedAt: candidate.lastSavedAt ? new Date(Date.parse(candidate.lastSavedAt) + 60000).toISOString() : selectedAt } : candidate) };
       return response(current);
     }
     return response({ message: `Unexpected request: ${path}` }, 404);
@@ -49,6 +62,8 @@ function mount(path = '/students/PUBLIC-A') {
 function putPayloads(fetch) {
   return fetch.mock.calls.filter(([, options]) => options.method === 'PUT').map(([, options]) => JSON.parse(options.body));
 }
+
+function projectPanel() { return within(screen.getByRole('region', { name: 'Bachelor project', exact: true })); }
 
 beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
 afterEach(() => vi.unstubAllGlobals());
@@ -66,7 +81,7 @@ describe('requirement 60 bachelor-project selection', () => {
     fireEvent.change(picker, { target: { value: termId } });
     fireEvent.click(screen.getByRole('button', { name: 'Add bachelor project' }));
     const label = termId === 'winter' ? 'Winter 2026/2027' : 'Spring 2027/2028';
-    expect(await screen.findByRole('status')).toHaveTextContent(`Bachelor project added to ${label}.`);
+    expect(await projectPanel().findByRole('status')).toHaveTextContent(`Bachelor project added to ${label}.`);
     expect(putPayloads(fetch)).toEqual([{ termId, selected: true, version: null }]);
     expect(fetch).toHaveBeenCalledWith('/api/bachelor-projects/students/PUBLIC-A', expect.objectContaining({
       method: 'PUT', credentials: 'include', headers: { 'Content-Type': 'application/json' }, signal: expect.any(AbortSignal),
@@ -80,7 +95,7 @@ describe('requirement 60 bachelor-project selection', () => {
     mount();
     fireEvent.click(await screen.findByRole('button', { name: 'Add bachelor project' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Remove bachelor project' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Bachelor project removed from Winter 2026/2027.');
+    expect(await projectPanel().findByRole('status')).toHaveTextContent('Bachelor project removed from Winter 2026/2027.');
     expect(putPayloads(fetch)).toEqual([
       { termId: 'winter', selected: true, version },
       { termId: 'winter', selected: false, version: version + 1 },
@@ -98,7 +113,7 @@ describe('requirement 60 bachelor-project selection', () => {
     mount();
     expect(await screen.findByRole('combobox', { name: 'Bachelor-project term' })).toHaveValue('spring');
     expect(screen.getByText('Selected', { exact: true })).toBeInTheDocument();
-    expect(screen.getByText('Draft', { exact: true })).toBeInTheDocument();
+    expect(projectPanel().getByText('Draft', { exact: true })).toBeInTheDocument();
     expect(screen.getByText(/Selected at:/)).toHaveTextContent('Africa/Cairo');
     expect(screen.getByRole('button', { name: 'Remove bachelor project' })).toBeEnabled();
     expect(putPayloads(fetch)).toHaveLength(1);
@@ -108,6 +123,53 @@ describe('requirement 60 bachelor-project selection', () => {
     mockApi({ data: projectData({ terms: [term('winter', 'Winter', { canEdit: false }), term('spring', 'Spring')] }) });
     mount();
     expect(await screen.findByRole('combobox', { name: 'Bachelor-project term' })).toHaveValue('spring');
+  });
+
+  it('lists a newly created version-zero draft after bachelor selection without remounting its controls', async () => {
+    const fetch = mockApi();
+    mount();
+    await screen.findByRole('heading', { name: 'No saved drafts yet' });
+    const picker = screen.getByRole('combobox', { name: 'Bachelor-project term' });
+    fireEvent.change(picker, { target: { value: 'spring' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Add bachelor project' }));
+    const table = await screen.findByRole('table', { name: 'Saved drafts' });
+    const cells = within(table).getAllByRole('row')[1].querySelectorAll('td');
+    expect(cells[0]).toHaveTextContent('Spring 2026/2027');
+    expect(cells[2]).toHaveTextContent(/^0$/);
+    expect(cells[3].querySelector('time')).toHaveAttribute('datetime', selectedAt);
+    expect(cells[3]).toHaveTextContent(formatDateTime(selectedAt));
+    expect(within(table).getByRole('link', { name: 'Continue draft' })).toHaveAttribute('href', expect.stringContaining('termId=spring&'));
+    expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBe(picker);
+    expect(picker).toHaveValue('spring');
+    expect(projectPanel().getByRole('status')).toHaveTextContent('Bachelor project added to Spring 2026/2027.');
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(2);
+    expect(fetch.mock.calls.filter(([path, options]) => path === '/api/bachelor-projects/students/PUBLIC-A' && options.method !== 'PUT')).toHaveLength(1);
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/students/PUBLIC-A')).toHaveLength(1);
+  });
+
+  it('refreshes an existing draft revision and saved time on each same-page bachelor toggle', async () => {
+    const fetch = mockApi({ data: projectData({ terms: [term('winter', 'Winter'), term('spring', 'Spring', { status: 'Draft', version: 6, lastSavedAt: selectedAt })] }) });
+    mount();
+    const table = await screen.findByRole('table', { name: 'Saved drafts' });
+    expect(within(table).getAllByRole('row')[1].querySelectorAll('td')[2]).toHaveTextContent(/^6$/);
+    expect(table.querySelector('time')).toHaveAttribute('datetime', selectedAt);
+    const picker = screen.getByRole('combobox', { name: 'Bachelor-project term' });
+    fireEvent.change(picker, { target: { value: 'spring' } });
+    for (const [action, version, lastSavedAt] of [['Add', 7, '2026-11-08T10:01:00.000Z'], ['Remove', 8, '2026-11-08T10:02:00.000Z']]) {
+      fireEvent.click(screen.getByRole('button', { name: `${action} bachelor project` }));
+      await waitFor(() => {
+        const refreshed = screen.getByRole('table', { name: 'Saved drafts' });
+        expect(within(refreshed).getAllByRole('row')[1].querySelectorAll('td')[2]).toHaveTextContent(new RegExp(`^${version}$`));
+        expect(refreshed.querySelector('time')).toHaveAttribute('datetime', lastSavedAt);
+        expect(refreshed.querySelector('time')).toHaveTextContent(formatDateTime(lastSavedAt));
+      });
+      expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBe(picker);
+      expect(picker).toHaveValue('spring');
+    }
+    expect(putPayloads(fetch)).toEqual([{ termId: 'spring', selected: true, version: 6 }, { termId: 'spring', selected: false, version: 7 }]);
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(3);
+    expect(fetch.mock.calls.filter(([path, options]) => path === '/api/bachelor-projects/students/PUBLIC-A' && options.method !== 'PUT')).toHaveLength(1);
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/students/PUBLIC-A')).toHaveLength(1);
   });
 
   it('explains ineligibility, keeps course details collapsed, and never submits an add', async () => {
@@ -163,7 +225,7 @@ describe('requirement 60 bachelor-project selection', () => {
     const remove = await screen.findByRole('button', { name: 'Remove bachelor project' });
     expect(remove).toBeEnabled();
     fireEvent.click(remove);
-    expect(await screen.findByRole('status')).toHaveTextContent('Bachelor project removed from Spring 2026/2027.');
+    expect(await projectPanel().findByRole('status')).toHaveTextContent('Bachelor project removed from Spring 2026/2027.');
     expect(putPayloads(fetch)).toEqual([{ termId: 'spring', selected: false, version: 4 }]);
     expect(screen.getByRole('button', { name: 'Add bachelor project' })).toBeDisabled();
   });
@@ -191,7 +253,7 @@ describe('requirement 60 bachelor-project selection', () => {
     mount();
     const button = await screen.findByRole('button', { name: overrides.selected ? 'Remove bachelor project' : 'Add bachelor project' });
     expect(button).toBeDisabled();
-    expect(screen.getByText(/This term is read-only/)).toBeInTheDocument();
+    expect(projectPanel().getByText(/This term is read-only/)).toBeInTheDocument();
     fireEvent.click(button);
     expect(putPayloads(fetch)).toEqual([]);
   });
@@ -230,9 +292,10 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(picker).toHaveValue('spring');
     expect(screen.getByRole('button', { name: 'Add bachelor project' })).toBeEnabled();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(1);
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Add bachelor project' }));
-    expect(await screen.findByRole('status')).toHaveTextContent('Bachelor project added to Spring 2026/2027.');
+    expect(await projectPanel().findByRole('status')).toHaveTextContent('Bachelor project added to Spring 2026/2027.');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();
     expect(picker).toHaveValue('spring');
     expect(putPayloads(fetch)).toEqual(Array(2).fill({ termId: 'spring', selected: true, version: 6 }));
@@ -248,9 +311,11 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Saving...' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBeDisabled();
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(1);
     await act(async () => resolveSave(response(projectData({ terms: [term('winter', 'Winter', { selected: true, selectedAt, status: 'Draft', version: 1 }), term('spring', 'Spring')] }))));
     expect(screen.getByRole('button', { name: 'Remove bachelor project' })).toBeEnabled();
     expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBeEnabled();
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(2);
   });
 
   it('reloads the latest version after a conflicting edit without losing the chosen term', async () => {
@@ -271,7 +336,7 @@ describe('requirement 60 bachelor-project selection', () => {
   it('aborts a pending save on student navigation and never carries its term or result to the next student', async () => {
     let resolveSave;
     let saveSignal;
-    mockApi({ put: ({ signal }) => { saveSignal = signal; return new Promise((resolve) => { resolveSave = resolve; }); } });
+    const fetch = mockApi({ put: ({ signal }) => { saveSignal = signal; return new Promise((resolve) => { resolveSave = resolve; }); } });
     mount();
     fireEvent.change(await screen.findByRole('combobox', { name: 'Bachelor-project term' }), { target: { value: 'spring' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add bachelor project' }));
@@ -285,6 +350,7 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(screen.queryByRole('button', { name: 'Remove bachelor project' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Bachelor project added to/)).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toHaveValue('winter');
+    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-B')).toHaveLength(1);
   });
 });
 

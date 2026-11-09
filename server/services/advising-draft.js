@@ -8,6 +8,7 @@ import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import { getDraftCoursePolicy } from '../utils/draft-course-policy.js';
 import { getDraftCourseRemovalPolicy } from '../utils/draft-course-removal-policy.js';
+import { getDraftSaveMetadata } from '../utils/draft-save-metadata.js';
 import { getEligibleCourses } from '../utils/eligible-courses.js';
 
 export const loadAdvisingDraft = async (studentId, termId, { session = null, transactionsSupported: supported } = {}) => {
@@ -74,7 +75,10 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
       bachelorProjectSelected,
       unavailableReasons: eligibility.unavailableReasons,
       ...policy,
-      draft: { ...policy.draft, ...removal.draft },
+      draft: {
+        ...policy.draft, ...removal.draft,
+        ...getDraftSaveMetadata(schedule),
+      },
       selectedCourses: removal.selectedCourses,
       selectionIssues: removal.selectionIssues,
     },

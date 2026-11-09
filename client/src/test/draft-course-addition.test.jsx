@@ -4,9 +4,11 @@ import { createMemoryRouter, Link, RouterProvider, useLocation } from 'react-rou
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
 import { addStudentDraftCourse, getStudentEligibleCourses } from '../services/eligible-course-service.js';
+import { formatCreditHours } from '../utils/format.js';
 
 const WINTER = '671000000000000000000002';
 const SUMMER = '671000000000000000000004';
+const DRAFT_METADATA = { id: 'draft-a', lastSavedAt: '2026-11-08T10:00:00.000Z', extraCreditHoursRequired: 0, activatedExtraCreditHours: null, extraHoursUnavailableReason: 'Extra-hours activation is not integrated.' };
 const student = { studentId: 'PUBLIC-A', fullName: 'Draft Student', major: 'CS', currentSemester: 7 };
 const terms = [
   { id: WINTER, season: 'Winter', academicYear: '2026/2027', termStart: '2026-09-01T00:00:00Z', termEnd: '2027-01-31T23:59:59Z' },
@@ -24,7 +26,7 @@ function eligibleData({ termId = WINTER, studentId = student.studentId, version 
     student: { ...student, studentId }, term: { id: termId, season: term.season, academicYear: term.academicYear },
     bachelorProjectSelected: false, unavailableReasons: [], selectionIssues: [],
     selectedCourses: courses.filter(({ id }) => selected.includes(id)).map(({ id, code, name, creditHours }) => ({ id, code, name, creditHours, explicitlySelected: true, assignedSlotCount: 0, mandatory: false, canRemove: true, blockingReasons: [] })),
-    draft: { status: 'Draft', version, canAdd: true, blockingReasons: [], canRemove: true, removalBlockingReasons: [], selectedCreditHours: selectedHours, allowedCreditHours: 30, remainingCreditHours: 30 - selectedHours },
+    draft: { ...DRAFT_METADATA, status: 'Draft', version, canAdd: true, blockingReasons: [], canRemove: true, removalBlockingReasons: [], selectedCreditHours: selectedHours, allowedCreditHours: 30, remainingCreditHours: 30 - selectedHours },
     courses: courses.map((course) => ({ ...course, selected: selected.includes(course.id), canAdd: !selected.includes(course.id) })),
     ...overrides,
   };
@@ -75,7 +77,7 @@ function writes(fetch) { return fetch.mock.calls.filter(([, options]) => options
 function expectHours(selected, allowed, remaining) {
   const panel = screen.getByRole('region', { name: 'Draft course addition' });
   for (const [label, value] of [['Selected credit hours', selected], ['Allowed standard credit hours', allowed], ['Remaining standard credit hours', remaining]]) {
-    expect(within(panel).getByText(label).parentElement).toHaveTextContent(`${label}${value}`);
+    expect(within(panel).getByText(label).parentElement).toHaveTextContent(`${label}${typeof value === 'number' ? formatCreditHours(value) : value}`);
   }
 }
 
@@ -145,7 +147,7 @@ describe('requirement 71 draft-course addition', () => {
       expect(screen.getByRole('cell', { name: 'Advanced Computing' })).toBeInTheDocument();
       expect(addButton()).toBeDisabled();
       expect(addButton('CSEN 703')).toBeDisabled();
-      expectHours(12, 'Unavailable', 'Unavailable');
+      expectHours(12, 'Not available', 'Not available');
       fireEvent.click(addButton());
       expect(writes(fetch)).toHaveLength(0);
       view.unmount();

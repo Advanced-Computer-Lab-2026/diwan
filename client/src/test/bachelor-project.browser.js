@@ -167,6 +167,12 @@ try {
     await project.getByLabel('Bachelor-project term').selectOption(String(term._id));
     await expect(project.getByText(selected ? 'Selected' : 'Not selected', { exact: true })).toBeVisible();
     await expect(project.getByRole('button', { name: selected ? 'Remove bachelor project' : 'Add bachelor project', exact: true })).toBeEnabled();
+    const saved = target.getByRole('table', { name: 'Saved drafts', exact: true }).getByRole('row')
+      .filter({ has: target.getByRole('cell', { name: `${term.season} ${academicYear}`, exact: true }) });
+    await expect(saved.locator('time')).toHaveAttribute('datetime', stored.updatedAt.toISOString());
+    await expect(saved.getByRole('cell').nth(2)).toHaveText(String(stored.__v));
+    await expect(saved.getByRole('link', { name: 'Continue draft', exact: true }))
+      .toHaveAttribute('href', `/eligible-courses/${eligible.studentId}?${new URLSearchParams({ termId: String(term._id), returnTo: '/students?page=1' })}`);
   }
 
   await scenario('Advisor signs in through /login with a real httpOnly session cookie', () => login(page, advisor));

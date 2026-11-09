@@ -264,9 +264,12 @@ test('draft course API on isolated MongoDB', async (t) => {
     const before = await snapshot();
     const dto = expect(await get(), 200);
     assert.deepEqual(dto.draft, {
+      id: null, lastSavedAt: null,
       status: null, version: null, canAdd: false,
       blockingReasons: ['An existing Draft schedule is required. Create the draft before adding courses.'],
       selectedCreditHours: 0, allowedCreditHours: 24, remainingCreditHours: 24,
+      extraCreditHoursRequired: 0, activatedExtraCreditHours: null,
+      extraHoursUnavailableReason: 'Extra-hours activation is not integrated.',
       canRemove: false,
       removalBlockingReasons: ['An existing Draft schedule is required. Create the draft before removing courses.'],
     });
@@ -457,11 +460,15 @@ test('draft course API on isolated MongoDB', async (t) => {
     const before = await snapshot(schedule._id);
     const original = await stored();
     const dto = expect(await add(), 200);
+    const saved = await stored();
     assert.deepEqual(dto, {
       ...previous,
       draft: {
+        id: String(original._id), lastSavedAt: saved.updatedAt.toISOString(),
         status: 'Draft', version: 1, canAdd: true, blockingReasons: [], selectedCreditHours: 8,
         allowedCreditHours: 24, remainingCreditHours: 16, canRemove: true, removalBlockingReasons: [],
+        extraCreditHoursRequired: 0, activatedExtraCreditHours: null,
+        extraHoursUnavailableReason: 'Extra-hours activation is not integrated.',
       },
       selectedCourses: [{
         id: String(candidate._id), code: candidate.code, name: candidate.name, creditHours: candidate.creditHours,
@@ -470,7 +477,6 @@ test('draft course API on isolated MongoDB', async (t) => {
       courses: previous.courses.map((course) => ({ ...course, selected: true, canAdd: false, blockingReasons: ['The course is already selected.'] })),
     });
     assert.deepEqual(expect(await get(), 200), dto);
-    const saved = await stored();
     assert.deepEqual(saved.selectedCourseIds.map(String), [selected._id, candidate._id].map(String));
     assert.equal(saved.__v, original.__v + 1);
     assert.ok(saved.updatedAt >= original.updatedAt);

@@ -206,8 +206,11 @@ test('eligible course API on isolated MongoDB', async (t) => {
       bachelorProjectSelected: false, unavailableReasons: [],
       selectedCourses: [], selectionIssues: [],
       draft: {
+        id: null, lastSavedAt: null,
         status: null, version: null, canAdd: false, blockingReasons,
         selectedCreditHours: 0, allowedCreditHours: null, remainingCreditHours: null,
+        extraCreditHoursRequired: null, activatedExtraCreditHours: null,
+        extraHoursUnavailableReason: 'Extra-hours activation is not integrated.',
         canRemove: false,
         removalBlockingReasons: ['An existing Draft schedule is required. Create the draft before removing courses.'],
       },

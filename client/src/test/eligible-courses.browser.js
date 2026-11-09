@@ -242,8 +242,13 @@ try {
     expect(data.unavailableReasons).toEqual([]);
     expect(data.bachelorProjectSelected).toBe(false);
     expect(Object.keys(data.draft).sort()).toEqual([
-      'allowedCreditHours', 'blockingReasons', 'canAdd', 'canRemove', 'remainingCreditHours', 'removalBlockingReasons', 'selectedCreditHours', 'status', 'version',
+      'activatedExtraCreditHours', 'allowedCreditHours', 'blockingReasons', 'canAdd', 'canRemove', 'extraCreditHoursRequired',
+      'extraHoursUnavailableReason', 'id', 'lastSavedAt', 'remainingCreditHours', 'removalBlockingReasons', 'selectedCreditHours', 'status', 'version',
     ]);
+    const stored = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).lean();
+    expect(data.draft).toMatchObject({ id: stored ? String(stored._id) : null, lastSavedAt: stored?.updatedAt.toISOString() ?? null,
+      version: stored?.__v ?? null, extraCreditHoursRequired: 0, activatedExtraCreditHours: null,
+      extraHoursUnavailableReason: 'Extra-hours activation is not integrated.' });
     const isWinter = String(term._id) === String(winter._id);
     const isOldWinter = String(term._id) === String(oldWinter._id);
     const removalBlockingReasons = isWinter ? [] : isOldWinter

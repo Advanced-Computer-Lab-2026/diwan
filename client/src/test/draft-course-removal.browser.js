@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { chromium, expect } from '@playwright/test';
 import react from '@vitejs/plugin-react';
 import { createServer } from 'vite';
+import { formatCreditHours, formatDateTime } from '../utils/format.js';
 
 // Run from client: DOTENV_CONFIG_PATH=/dev/null node src/test/draft-course-removal.browser.js
 // Real Express/Vite/UI authentication and isolated transactional MongoDB, not API mocks or a dev database.
@@ -250,7 +251,8 @@ try {
     expect(Object.keys(data).sort()).toEqual(['bachelorProjectSelected', 'courses', 'draft', 'selectedCourses', 'selectionIssues', 'student', 'term', 'unavailableReasons']);
     expect(data.student).toEqual({ studentId: actor.studentId, fullName: actor.fullName, major: 'CS', currentSemester: 7 });
     expect(data.term).toEqual({ id: String(term._id), season: term.season, academicYear: term.academicYear });
-    expect(Object.keys(data.draft).sort()).toEqual(['allowedCreditHours', 'blockingReasons', 'canAdd', 'canRemove', 'remainingCreditHours', 'removalBlockingReasons', 'selectedCreditHours', 'status', 'version']);
+    expect(Object.keys(data.draft).sort()).toEqual(['activatedExtraCreditHours', 'allowedCreditHours', 'blockingReasons', 'canAdd', 'canRemove',
+      'extraCreditHoursRequired', 'extraHoursUnavailableReason', 'id', 'lastSavedAt', 'remainingCreditHours', 'removalBlockingReasons', 'selectedCreditHours', 'status', 'version']);
     expect(data.draft.canAdd).toBe(data.draft.blockingReasons.length === 0);
     expect(data.draft.canRemove).toBe(data.draft.removalBlockingReasons.length === 0);
     for (const reasons of [data.selectionIssues, data.unavailableReasons, data.draft.blockingReasons, data.draft.removalBlockingReasons]) {
@@ -258,6 +260,8 @@ try {
       for (const reason of reasons) expect(typeof reason === 'string' && reason.trim().length > 0).toBe(true);
     }
     const schedule = storedSchedule(actor, term);
+    expect(data.draft).toMatchObject({ id: schedule?._id ?? null, lastSavedAt: schedule?.updatedAt ?? null,
+      activatedExtraCreditHours: null, extraHoursUnavailableReason: 'Extra-hours activation is not integrated.' });
     expect(data.draft.version).toBe(schedule?.__v ?? null);
     expect(data.draft.status).toBe(schedule?.status ?? null);
     expect(data.bachelorProjectSelected).toBe(Boolean(schedule?.bachelorProject));
@@ -283,6 +287,8 @@ try {
       : expectedSelected.reduce((sum, { creditHours }) => sum + creditHours, 0);
     const allowance = actor.gpa === null ? null : 28;
     expect(data.draft).toMatchObject({ selectedCreditHours: selectedHours, allowedCreditHours: allowance,
+      extraCreditHoursRequired: selectedHours === null ? null : schedule?.bachelorProject ? selectedHours
+        : allowance === null ? null : Math.max(0, selectedHours - allowance),
       remainingCreditHours: selectedHours === null || allowance === null ? null : Math.max(0, allowance - selectedHours) });
     expect(data.selectionIssues).toEqual(selectedIds.has(String(orphanId)) ? [`Selected course ${orphanId} is missing from the catalogue.`] : []);
     for (const course of data.courses) {
@@ -297,7 +303,7 @@ try {
     const panel = target.getByRole('region', { name: 'Draft course addition', exact: true });
     for (const [key, label] of [['selectedCreditHours', 'Selected credit hours'], ['allowedCreditHours', 'Allowed standard credit hours'], ['remainingCreditHours', 'Remaining standard credit hours']]) {
       await expect(panel.locator('.detail-item').filter({ has: target.getByText(label, { exact: true }) }).locator('dd'))
-        .toHaveText(String(data.draft[key] ?? 'Unavailable'));
+        .toHaveText(data.draft[key] === null ? 'Not available' : formatCreditHours(data.draft[key]));
     }
   }
 
@@ -305,6 +311,10 @@ try {
     await expect(target.getByRole('heading', { name: data.student.fullName, exact: true })).toBeVisible();
     await expect(target.getByLabel('Academic term', { exact: true })).toHaveValue(data.term.id);
     await expectHours(target, data);
+    const indicator = target.getByText(/Changes are saved automatically/);
+    await expect(indicator).toContainText(data.draft.id === null ? 'No saved draft.'
+      : `Saved. Last saved: ${formatDateTime(data.draft.lastSavedAt)}. Revision: ${data.draft.version}.`);
+    if (data.draft.id !== null) await expect(indicator.locator('time')).toHaveAttribute('datetime', data.draft.lastSavedAt);
     if (data.selectedCourses.length) {
       await expect(selectedTable(target).locator('tbody tr')).toHaveCount(data.selectedCourses.length);
       await expect(selectedTable(target).locator('tbody tr td:first-child')).toHaveText(data.selectedCourses.map(({ code, id }) => code ?? id));

@@ -33,6 +33,7 @@ function mockApi(user = account, overrides = {}) {
     }
     if (path === '/api/students/PUBLIC-A') return response({ student: advising, term: null });
     if (path === '/api/students/PUBLIC-N') return response({ student: normal, term: null });
+    if (path === '/api/saved-drafts/students/PUBLIC-A') return response({ student: { studentId: advising.studentId, fullName: advising.fullName }, items: [] });
     if (path === '/api/scheduling-preferences/students/PUBLIC-A') {
       return response({ student: { id: advising.id, studentId: advising.studentId, fullName: advising.fullName }, preferences: {
         id: null, updatedAt: null, preferredDays: [], avoidedDays: [], daysOff: [], preferredTimes: [], avoidedTimes: [],

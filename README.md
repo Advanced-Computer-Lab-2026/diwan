@@ -76,3 +76,11 @@ may download a MongoDB test binary.
 From `client/`, run `npm test`, `npm run lint`, and `npm run build`.
 Production hosting must route `/api` to the backend and serve `index.html` for
 frontend deep links; the Vite development proxy is not a production proxy.
+
+## Advising Hours And Saved Drafts
+
+Requirements 73-74 add the credit-hour breakdown and resumption of existing,
+automatically persisted drafts. Required extra hours remain separate from
+unavailable financial activation. Draft creation and mandatory selection remain
+Group 3's responsibility; no development-data seeding command is included.
+See [behavior, ownership boundaries, and checks](docs/advising-hours-drafts.md).
