@@ -16,3 +16,5 @@ import './academic-record.js';
 import './scheduling-preference.js';
 import './wallet-transaction.js';
 import './notification.js';
+import './student-workflow-event.js';
+import './mandatory-course-removal.js';

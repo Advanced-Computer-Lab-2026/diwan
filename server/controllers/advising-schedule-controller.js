@@ -1,4 +1,3 @@
-import AcademicRecord from '../models/academic-record.js';
 import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
 import Slot from '../models/slot.js';
@@ -7,7 +6,7 @@ import StudentSchedule from '../models/student-schedule.js';
 import { mandatorySelectionIssue } from '../utils/advising-schedule.js';
 import AppError from '../utils/app-error.js';
 import { getAllowance } from '../utils/credit-hours.js';
-import { candidateDto, mandatoryCandidates } from '../utils/mandatory-courses.js';
+import { loadMandatoryCourses } from '../utils/mandatory-course-removals.js';
 import { advisingTerm } from '../utils/scheduling-preferences.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
@@ -30,15 +29,6 @@ const loadOpenTerm = async () => {
   return term;
 };
 
-const loadCandidates = async (student) => {
-  const records = await AcademicRecord.find({ studentId: student._id })
-    .populate('courseId', 'code name creditHours studyPlan')
-    .lean();
-  return mandatoryCandidates(records.filter((record) => record.courseId))
-    .map((record) => candidateDto(record, student.major))
-    .sort((left, right) => left.course.code.localeCompare(right.course.code));
-};
-
 const loadOfferedCourseIds = async (term, candidates) => {
   if (!term) return [];
   const ids = await CourseOffering.find({
@@ -50,7 +40,7 @@ const loadOfferedCourseIds = async (term, candidates) => {
 };
 
 const advisingScheduleDto = async (student, term, schedule) => {
-  const candidates = await loadCandidates(student);
+  const candidates = await loadMandatoryCourses(student, term);
   const offeredCourseIds = await loadOfferedCourseIds(term, candidates);
   const courseIds = (schedule?.courseIds ?? []).map(String);
   const courses = await Course.find({ _id: { $in: courseIds } }).select('creditHours').lean();
@@ -114,7 +104,7 @@ export const updateMandatoryCourses = async (req, res) => {
   const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id, status: 'Draft' }).lean();
   if (!schedule) throw new AppError(409, 'Create a draft schedule for this student first');
 
-  const candidates = await loadCandidates(student);
+  const candidates = await loadMandatoryCourses(student, term);
   const offeredCourseIds = await loadOfferedCourseIds(term, candidates);
   const selectedIds = req.body.courseIds;
   const issue = mandatorySelectionIssue({ candidates, offeredCourseIds, selectedIds, allowance: getAllowance(student) });

@@ -36,6 +36,8 @@ import CourseImportPage from './pages/course-import-page.jsx';
 import TermsPage from './pages/terms-page.jsx';
 import TermFormPage from './pages/term-form-page.jsx';
 import AdvisingSchedulePage from './pages/advising-schedule-page.jsx';
+import MandatoryCourseRemovalsPage from './pages/mandatory-course-removals-page.jsx';
+import MandatoryCourseRemovalDetailPage from './pages/mandatory-course-removal-detail-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -109,6 +111,8 @@ export default function App() {
               <Route path="advisors" element={<AdvisorsPage />} />
               <Route path="advisor-assignments" element={<AdvisorAssignmentsPage />} />
               <Route path="schedule-templates" element={<ScheduleTemplatesPage />} />
+              <Route path="mandatory-course-removals" element={<MandatoryCourseRemovalsPage />} />
+              <Route path="mandatory-course-removals/:removalId" element={<MandatoryCourseRemovalDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
