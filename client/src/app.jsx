@@ -35,6 +35,7 @@ import CourseFormPage from './pages/course-form-page.jsx';
 import CourseImportPage from './pages/course-import-page.jsx';
 import TermsPage from './pages/terms-page.jsx';
 import TermFormPage from './pages/term-form-page.jsx';
+import AdvisingSchedulePage from './pages/advising-schedule-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -138,6 +139,9 @@ export default function App() {
               <Route path="terms" element={<TermsPage />} />
               <Route path="terms/new" element={<TermFormPage />} />
               <Route path="terms/:termId/edit" element={<TermFormPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advisor', 'coordinator']} />}>
+              <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

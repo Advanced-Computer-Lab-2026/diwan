@@ -1,0 +1,139 @@
+import { useState } from 'react';
+import { Plus, Save } from 'lucide-react';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { DataTable } from '../components/data-table.jsx';
+import { PageHeading } from '../components/page-heading.jsx';
+import { ResourceState } from '../components/resource-state.jsx';
+import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
+import { StatusBadge } from '../components/status-badge.jsx';
+import { useAuth } from '../context/auth-context.jsx';
+import { useResource } from '../hooks/use-resource.js';
+import { createAdvisingSchedule, getAdvisingSchedule, updateMandatoryCourses } from '../services/advising-schedule-service.js';
+import { withResultsUrl } from '../services/student-service.js';
+import { formatCreditHours, formatDate } from '../utils/format.js';
+
+const REASON_LABELS = { failed: 'Failed', unattended: 'Unattended' };
+
+// /students/:studentId/advising-schedule (req 62-63)
+export default function AdvisingSchedulePage() {
+  const { studentId } = useParams();
+  const [params] = useSearchParams();
+  const { user } = useAuth();
+  const { data, status, error, retry } = useResource(getAdvisingSchedule, [studentId]);
+  const [selection, setSelection] = useState(null);
+  const [saving, setSaving] = useState(false);
+  const [message, setMessage] = useState(null);
+  const [failure, setFailure] = useState(null);
+
+  const draft = data?.advisingSchedule;
+  const mandatoryCourses = draft?.mandatoryCourses ?? [];
+  const savedIds = mandatoryCourses.filter(({ isSelected }) => isSelected).map(({ course }) => course.id);
+  const selectedIds = selection ?? savedIds;
+  const isDraft = draft?.schedule?.status === 'Draft';
+  const canEdit = isDraft && Boolean(draft.term);
+  const canCreate = Boolean(draft?.term) && !draft?.schedule;
+  const mandatoryHours = mandatoryCourses
+    .filter(({ course }) => selectedIds.includes(course.id))
+    .reduce((total, { course }) => total + course.creditHours, 0);
+  const savedHours = mandatoryCourses
+    .filter(({ isSelected }) => isSelected)
+    .reduce((total, { course }) => total + course.creditHours, 0);
+  const selectedHours = (draft?.creditHours.selected ?? 0) - savedHours + mandatoryHours;
+  const allowedHours = draft?.creditHours.allowed;
+
+  function toggle(courseId) {
+    setMessage(null);
+    setSelection(selectedIds.includes(courseId) ? selectedIds.filter((id) => id !== courseId) : [...selectedIds, courseId]);
+  }
+
+  async function run(action, success) {
+    if (saving) return;
+    setSaving(true);
+    setMessage(null);
+    setFailure(null);
+    try {
+      await action();
+      setSelection(null);
+      setMessage(success);
+      retry();
+    } catch (problem) {
+      setFailure(problem.message);
+    } finally {
+      setSaving(false);
+    }
+  }
+
+  const columns = [
+    {
+      key: 'include',
+      label: 'Include',
+      render: ({ course, isOffered }) => (
+        <input
+          type="checkbox"
+          aria-label={`Include ${course.code}`}
+          checked={selectedIds.includes(course.id)}
+          disabled={!canEdit || !isOffered || saving}
+          onChange={() => toggle(course.id)}
+        />
+      ),
+    },
+    { key: 'code', label: 'Code', render: ({ course }) => <span className="course-code">{course.code}</span> },
+    { key: 'name', label: 'Course', render: ({ course }) => course.name },
+    { key: 'hours', label: 'Credit hours', render: ({ course }) => formatCreditHours(course.creditHours) },
+    { key: 'reason', label: 'Reason', render: ({ reason }) => REASON_LABELS[reason] ?? reason },
+    { key: 'offered', label: 'This term', render: ({ isOffered }) => (isOffered ? 'Offered' : 'Not offered') },
+  ];
+
+  return (
+    <section className="page-stack" aria-label="Draft schedule">
+      <PageHeading
+        eyebrow="Advising system"
+        title={draft ? `Draft schedule for ${draft.student.fullName}` : 'Draft schedule'}
+        description="Mandatory courses are selected first and use the student's allowed credit hours."
+        backTo={withResultsUrl(`/students/${encodeURIComponent(studentId)}`, params.get('returnTo'))}
+        backLabel="Back to student details"
+        actions={canCreate && (
+          <button type="button" className="button button-primary" disabled={saving} onClick={() => run(() => createAdvisingSchedule(user, studentId), 'The draft schedule was created. Select the mandatory courses next.')}>
+            <Plus size={16} aria-hidden="true" />{saving ? 'Creating...' : 'Create draft schedule'}
+          </button>
+        )}
+      />
+      {message && <div className="notice" role="status">{message}</div>}
+      {failure && <div className="form-error" role="alert">{failure}</div>}
+      <ResourceState status={status} error={error} onRetry={retry}>
+        {draft && (
+          <>
+            <section className="panel">
+              <div className="panel-header"><h2>Schedule</h2><StatusBadge status={draft.schedule?.status ?? 'Not Started'} /></div>
+              {!draft.term && <p className="muted">The advising period is closed, so a draft schedule cannot be created or changed.</p>}
+              <dl className="metric-grid">
+                <div><dt className="detail-label">Term</dt><dd className="detail-value">{draft.term ? `${draft.term.season} ${draft.term.academicYear}` : 'Not available'}</dd></div>
+                <div><dt className="detail-label">Advising deadline</dt><dd className="detail-value">{draft.term ? <time dateTime={draft.term.advisingDeadline}>{formatDate(draft.term.advisingDeadline)}</time> : 'Not available'}</dd></div>
+                <div><dt className="detail-label">Selected hours</dt><dd className="detail-value">{formatCreditHours(selectedHours)}</dd></div>
+                <div><dt className="detail-label">Allowed hours</dt><dd className="detail-value">{allowedHours == null ? 'Not available' : formatCreditHours(allowedHours)}</dd></div>
+              </dl>
+            </section>
+            <section className="panel">
+              <div className="panel-header"><h2>Mandatory courses</h2></div>
+              <DataTable
+                caption="Mandatory courses"
+                columns={columns}
+                rows={mandatoryCourses.map((candidate) => ({ ...candidate, id: candidate.course.id }))}
+                emptyTitle="No mandatory courses yet"
+                emptyDescription="Failed and unattended courses appear here."
+              />
+              {mandatoryCourses.length > 0 && (
+                <div className="button-row">
+                  <button type="button" className="button button-primary" disabled={!canEdit || selection === null || saving} onClick={() => run(() => updateMandatoryCourses(user, studentId, selectedIds), 'The mandatory courses were saved in the draft.')}>
+                    <Save size={16} aria-hidden="true" />{saving ? 'Saving...' : 'Save mandatory courses'}
+                  </button>
+                </div>
+              )}
+            </section>
+            <SchedulingPreferencesPanel studentId={studentId} />
+          </>
+        )}
+      </ResourceState>
+    </section>
+  );
+}
