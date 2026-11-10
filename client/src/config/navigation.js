@@ -56,6 +56,12 @@ export function getNavigation(user) {
   if (academicStaff.includes(user.role)) {
     navigation.push({ to: '/extra-hours-requests', title: 'Extra-hours requests', icon: Clock, section: 'Requests' });
   }
+  if (user.role === 'advising-student') {
+    navigation.push({ to: '/my-exit-exam-requests', title: 'Exit-exam requests', icon: GraduationCap, section: 'Graduation' });
+  }
+  if (user.role === 'coordinator') {
+    navigation.push({ to: '/exit-exam-requests', title: 'Exit-exam requests', icon: GraduationCap, section: 'Graduation' });
+  }
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
   return navigation.sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section));
 }
