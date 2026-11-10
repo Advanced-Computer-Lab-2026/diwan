@@ -43,6 +43,7 @@ import ExtraHoursRequestDetailPage from './pages/extra-hours-request-detail-page
 import ExtraHoursRequestFormPage from './pages/extra-hours-request-form-page.jsx';
 import MyExtraHoursRequestsPage from './pages/my-extra-hours-requests-page.jsx';
 import MyExtraHoursRequestDetailPage from './pages/my-extra-hours-request-detail-page.jsx';
+import MyExitExamRequestsPage from './pages/my-exit-exam-requests-page.jsx';
 import ExitExamRequestFormPage from './pages/exit-exam-request-form-page.jsx';
 import ExitExamRequestsPage from './pages/exit-exam-requests-page.jsx';
 import ExitExamRequestDetailPage from './pages/exit-exam-request-detail-page.jsx';
@@ -130,6 +131,7 @@ export default function App() {
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
               <Route path="my-extra-hours-requests" element={<MyExtraHoursRequestsPage />} />
+              <Route path="my-exit-exam-requests" element={<MyExitExamRequestsPage />} />
               <Route path="my-extra-hours-requests/:requestId" element={<MyExtraHoursRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>

@@ -32,3 +32,8 @@ export function getExitExamRequest(user, requestId, options) {
 export function decideExitExamRequest(user, requestId, body) {
   return request(`/exit-exam-requests/${encodeURIComponent(requestId)}/decision`, { method: 'PATCH', body });
 }
+
+// Req 115: the logged-in advising student's own requests
+export function getMyExitExamRequests(user, options) {
+  return request('/exit-exam-requests/me', options);
+}

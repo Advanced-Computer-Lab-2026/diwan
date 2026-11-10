@@ -150,3 +150,10 @@ export const decideExitExamRequest = async (req, res) => {
   await notify(decided.studentId, `Your exit-exam request for ${request.course?.code ?? request.courseId.code} was ${decision.toLowerCase()}.`);
   return res.json({ request: exitExamRequestDto(request) });
 };
+
+// Req 115: the logged-in advising student's own requests, newest first
+export const getMyExitExamRequests = async (req, res) => {
+  if (req.user.studentType !== 'Advising') throw new AppError(403, 'Exit exams are only for advising students');
+  const items = await populateRequest(ExitExamRequest.find({ studentId: req.user._id }).sort({ createdAt: -1, _id: 1 })).lean();
+  return res.json({ items: items.map(exitExamRequestDto) });
+};

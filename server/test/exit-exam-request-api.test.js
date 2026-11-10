@@ -16,7 +16,7 @@ import Instructor from '../models/instructor.js';
 import Notification from '../models/notification.js';
 import Student from '../models/student.js';
 
-// Req 108: an Advisor requests an exit exam. Req 109: the Coordinator approves or rejects it
+// Req 108: an Advisor requests an exit exam. Req 109: the Coordinator approves or rejects it. Req 115: the student sees it
 test('exit-exam request API', async (t) => {
   // 1. Start the app on a throwaway in-memory database
   process.env.JWT_SECRET = 'isolated-test-signing-key-not-a-production-credential';
@@ -241,5 +241,25 @@ test('exit-exam request API', async (t) => {
     const { id } = await requestFor();
     const results = await Promise.all([decide(id, 'Approved'), decide(id, 'Rejected')]);
     assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
+  });
+  // Req 115
+  await t.test('an advising student sees only their own requests, with the status and the Coordinator note', async () => {
+    const { student, id } = await requestFor();
+    await requestFor(); // someone else's request
+    await decide(id, 'Rejected', coordinator, 'Place it in the Summer term.');
+    const mine = await call('GET', '/api/exit-exam-requests/me', student);
+    assert.equal(mine.status, 200);
+    assert.deepEqual(mine.body.items.map(({ id: itemId }) => itemId), [id]);
+    assert.equal(mine.body.items[0].status, 'Rejected');
+    assert.equal(mine.body.items[0].responseNote, 'Place it in the Summer term.');
+    assert.equal(mine.body.items[0].decidedBy, 'Coordinator');
+  });
+
+  await t.test('only advising students use /me', async () => {
+    const normal = await makeStudent([], { studentType: 'Normal' });
+    assert.equal((await call('GET', '/api/exit-exam-requests/me', normal)).status, 403);
+    assert.equal((await call('GET', '/api/exit-exam-requests/me', advisor)).status, 403);
+    assert.equal((await call('GET', '/api/exit-exam-requests/me', coordinator)).status, 403);
+    assert.equal((await call('GET', '/api/exit-exam-requests/me')).status, 401);
   });
 });

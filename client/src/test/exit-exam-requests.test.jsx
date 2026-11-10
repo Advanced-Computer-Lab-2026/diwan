@@ -5,6 +5,7 @@ import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
 
 const advisor = { _id: 'advisor-id', role: 'advisor', fullName: 'Sherif Galal', email: 'sherif.galal@guc.edu.eg', inAdvisingSystem: true };
+const student = { _id: 'student-id', role: 'student', studentType: 'Advising', studentId: '61-1234', fullName: 'Sara Ali', email: 'sara.ali@student.guc.edu.eg' };
 const coordinator = { _id: 'coordinator-id', role: 'coordinator', fullName: 'Tarek Hosny', email: 'tarek.hosny@guc.edu.eg' };
 const course = { id: 'course-1', code: 'MATH 301', name: 'Math III', creditHours: 4 };
 const options = { student: { studentId: '61-1234', fullName: 'Sara Ali' }, course, offeredIn: [], blockingReason: null, latestRequest: null };
@@ -146,5 +147,22 @@ describe('exit-exam requests', () => {
     mockApi(advisor);
     mount('/exit-exam-requests');
     expect(await screen.findByText(/access denied|not allowed|permission/i)).toBeInTheDocument();
+  });
+  // Req 115
+  it('shows the student their requests with the status and the Coordinator response', async () => {
+    const rejected = { ...pending, status: 'Rejected', responseNote: 'Place it in the Summer term.', decidedBy: 'Tarek Hosny', decidedAt: '2026-11-11T10:00:00.000Z' };
+    mockApi(student, { 'GET /api/exit-exam-requests/me': () => response({ items: [rejected] }) });
+    mount('/my-exit-exam-requests');
+    const table = within(await screen.findByRole('table'));
+    expect(table.getByText('MATH 301')).toBeInTheDocument();
+    expect(table.getByText('Rejected')).toBeInTheDocument();
+    expect(table.getByText('Your Advisor will place this course in a term instead.')).toBeInTheDocument();
+    expect(table.getByText('Place it in the Summer term.')).toBeInTheDocument();
+  });
+
+  it('shows the student an empty state', async () => {
+    mockApi(student, { 'GET /api/exit-exam-requests/me': () => response({ items: [] }) });
+    mount('/my-exit-exam-requests');
+    expect(await screen.findByText('No exit-exam requests')).toBeInTheDocument();
   });
 });
