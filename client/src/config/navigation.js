@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
+import { Clock, ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const academicStaff = ['advisor', 'coordinator'];
 
@@ -49,6 +49,12 @@ export function getNavigation(user) {
       { to: '/course-offerings', title: 'Course offerings', icon: Files, section: 'Administration' },
       { to: '/user-accounts', title: 'User accounts', icon: UsersRound, section: 'Administration' },
     );
+  }
+  if (user.role === 'advising-student') {
+    navigation.push({ to: '/my-extra-hours-requests', title: 'Extra-hours requests', icon: Clock, section: 'Requests' });
+  }
+  if (academicStaff.includes(user.role)) {
+    navigation.push({ to: '/extra-hours-requests', title: 'Extra-hours requests', icon: Clock, section: 'Requests' });
   }
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
   return navigation.sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section));

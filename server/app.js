@@ -20,6 +20,7 @@ import academicHistoryRoutes from './routes/academic-history-routes.js';
 import swapRoutes from './routes/swap-routes.js';
 import advisingScheduleRoutes from './routes/advising-schedule-routes.js';
 import mandatoryCourseRemovalRoutes from './routes/mandatory-course-removal-routes.js';
+import extraHoursRequestRoutes from './routes/extra-hours-request-routes.js';
 
 const app = express();
 
@@ -53,4 +54,5 @@ app.use('/api/academic-history', academicHistoryRoutes);
 app.use('/api/swaps', swapRoutes);
 app.use('/api/advising-schedules', advisingScheduleRoutes);
 app.use('/api/mandatory-course-removals', mandatoryCourseRemovalRoutes);
+app.use('/api/extra-hours-requests', extraHoursRequestRoutes);
 export default app;

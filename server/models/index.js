@@ -18,3 +18,4 @@ import './wallet-transaction.js';
 import './notification.js';
 import './student-workflow-event.js';
 import './mandatory-course-removal.js';
+import './extra-hours-request.js';
