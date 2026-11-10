@@ -41,6 +41,7 @@ export const advisingStudents = [
   // Req 108 exit-exam demo: with Youssef, Salma and Hussein, every case is under one Advisor (Sherif Galal)
   { fullName: 'Yara Mostafa', email: 'yara.mostafa@student.guc.edu.eg', studentId: '58-10321', major: 'CS', currentSemester: 9, gpa: 2.2, completedHours: 190, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
   { fullName: 'Tamer Adel', email: 'tamer.adel@student.guc.edu.eg', studentId: '58-10654', major: 'CS', currentSemester: 9, gpa: 2.6, completedHours: 186, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
+  { fullName: 'Nada Hamed', email: 'nada.hamed@student.guc.edu.eg', studentId: '58-10765', major: 'CS', currentSemester: 9, gpa: 2.4, completedHours: 192, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
 ];
 
 // 10 normal students, for reqs 30-34 (templates, schedules, swaps)

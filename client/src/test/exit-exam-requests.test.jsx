@@ -7,7 +7,7 @@ import { AuthProvider } from '../context/auth-context.jsx';
 const advisor = { _id: 'advisor-id', role: 'advisor', fullName: 'Sherif Galal', email: 'sherif.galal@guc.edu.eg', inAdvisingSystem: true };
 const coordinator = { _id: 'coordinator-id', role: 'coordinator', fullName: 'Tarek Hosny', email: 'tarek.hosny@guc.edu.eg' };
 const course = { id: 'course-1', code: 'MATH 301', name: 'Math III', creditHours: 4 };
-const options = { student: { studentId: '61-1234', fullName: 'Sara Ali' }, course, offeredIn: [], blockingReason: null, pendingRequest: null };
+const options = { student: { studentId: '61-1234', fullName: 'Sara Ali' }, course, offeredIn: [], blockingReason: null, latestRequest: null };
 const pending = {
   id: 'request-1', student: { studentId: '61-1234', fullName: 'Sara Ali' }, course, status: 'Pending',
   reason: 'Not offered before graduation.', requestedBy: 'Sherif Galal', createdAt: '2026-11-10T10:00:00.000Z',
@@ -44,7 +44,7 @@ describe('exit-exam requests', () => {
   it('sends a request only after the Advisor confirms, then shows it as pending', async () => {
     let sent = false;
     const fetch = mockApi(advisor, {
-      [OPTIONS]: () => response({ options: sent ? { ...options, pendingRequest: pending } : options }),
+      [OPTIONS]: () => response({ options: sent ? { ...options, latestRequest: pending } : options }),
       'POST /api/exit-exam-requests': () => { sent = true; return response({ request: pending }, 201); },
     });
     mount(FORM);
@@ -75,15 +75,76 @@ describe('exit-exam requests', () => {
   });
 
   it('shows the pending request instead of the form', async () => {
-    mockApi(advisor, { [OPTIONS]: () => response({ options: { ...options, pendingRequest: pending } }) });
+    mockApi(advisor, { [OPTIONS]: () => response({ options: { ...options, latestRequest: pending } }) });
     mount(FORM);
     expect(await screen.findByText('MATH 301: exit exam requested')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Send request' })).not.toBeInTheDocument();
   });
 
+  it('shows an approved request with the note and no form', async () => {
+    const approved = { ...pending, status: 'Approved', responseNote: 'Confirmed.', decidedBy: 'Tarek Hosny' };
+    mockApi(advisor, { [OPTIONS]: () => response({ options: { ...options, latestRequest: approved } }) });
+    mount(FORM);
+    expect(await screen.findByText('MATH 301: exit exam approved')).toBeInTheDocument();
+    expect(screen.getByText('Confirmed.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Send request' })).not.toBeInTheDocument();
+  });
+
+  it('shows a rejected request with the note and lets the Advisor send a new one', async () => {
+    const rejected = { ...pending, status: 'Rejected', responseNote: 'Place it in the Summer term.', decidedBy: 'Tarek Hosny' };
+    mockApi(advisor, { [OPTIONS]: () => response({ options: { ...options, latestRequest: rejected } }) });
+    mount(FORM);
+    expect(await screen.findByText('MATH 301: exit exam rejected')).toBeInTheDocument();
+    expect(screen.getByText('Place it in the Summer term.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Send request' })).toBeEnabled();
+  });
+
   it('is for Advisors only', async () => {
     mockApi(coordinator);
     mount(FORM);
+    expect(await screen.findByText(/access denied|not allowed|permission/i)).toBeInTheDocument();
+  });
+  // Req 109
+  it('lists requests for the Coordinator and sends the filters to the server', async () => {
+    const fetch = mockApi(coordinator, {
+      'GET /api/exit-exam-requests?page=1': () => response({ items: [pending], total: 1, page: 1, pageSize: 25 }),
+      'GET /api/exit-exam-requests?status=Pending&page=1': () => response({ items: [], total: 0, page: 1, pageSize: 25 }),
+    });
+    mount('/exit-exam-requests');
+    expect(await screen.findByText('Sara Ali')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('Pending')).toBeInTheDocument();
+    fireEvent.change(screen.getByLabelText('Status'), { target: { value: 'Pending' } });
+    await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/exit-exam-requests?status=Pending&page=1', expect.anything()));
+  });
+
+  it('approves only with a response note, after confirming', async () => {
+    let decided = null;
+    const fetch = mockApi(coordinator, {
+      'GET /api/exit-exam-requests/request-1': () => response({ request: decided ?? pending }),
+      'PATCH /api/exit-exam-requests/request-1/decision': () => {
+        decided = { ...pending, status: 'Approved', responseNote: 'Confirmed.', decidedBy: 'Tarek Hosny', decidedAt: '2026-11-11T10:00:00.000Z' };
+        return response({ request: decided });
+      },
+    });
+    mount('/exit-exam-requests/request-1');
+    fireEvent.click(await screen.findByRole('button', { name: 'Approve request' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Approve this exit exam?' });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve request' }));
+    expect(await within(dialog).findByText('Enter a response note.')).toBeInTheDocument();
+    expect(fetch).not.toHaveBeenCalledWith('/api/exit-exam-requests/request-1/decision', expect.anything());
+
+    fireEvent.change(within(dialog).getByLabelText('Response note (required)'), { target: { value: 'Confirmed.' } });
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Approve request' }));
+    expect(await screen.findByText(/The exit exam was approved/)).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith('/api/exit-exam-requests/request-1/decision', expect.objectContaining({
+      method: 'PATCH', body: JSON.stringify({ decision: 'Approved', responseNote: 'Confirmed.' }),
+    }));
+    expect(screen.queryByRole('button', { name: 'Approve request' })).not.toBeInTheDocument();
+  });
+
+  it('keeps Advisors out of the Coordinator list', async () => {
+    mockApi(advisor);
+    mount('/exit-exam-requests');
     expect(await screen.findByText(/access denied|not allowed|permission/i)).toBeInTheDocument();
   });
 });

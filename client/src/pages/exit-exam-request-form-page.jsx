@@ -33,6 +33,9 @@ export default function ExitExamRequestFormPage() {
 
   const options = data?.options;
   const backTo = `/students/${encodeURIComponent(studentId)}`;
+  const latest = options?.latestRequest;
+  // Req 109: a new request is allowed when there is none yet or the last one was rejected
+  const canRequest = !latest || latest.status === 'Rejected';
 
   // Step 1: the button only checks the form and opens the dialog
   function handleSubmit(event) {
@@ -70,15 +73,16 @@ export default function ExitExamRequestFormPage() {
         backLabel="Back to student"
       />
       <ResourceState status={status} error={error} onRetry={retry}>
-        {options && options.pendingRequest && (
+        {latest && (
           <section className="panel">
-            <div className="panel-header"><h2>{options.pendingRequest.course.code}: exit exam requested</h2><StatusBadge status={options.pendingRequest.status} /></div>
+            <div className="panel-header"><h2>{latest.course.code}: exit exam {latest.status === 'Pending' ? 'requested' : latest.status.toLowerCase()}</h2><StatusBadge status={latest.status} /></div>
             {sent && <p className="notice" role="status">The exit-exam request was sent to the Coordinator.</p>}
-            <p>{options.pendingRequest.reason}</p>
-            <p className="muted">Submitted <time dateTime={options.pendingRequest.createdAt}>{formatDateTime(options.pendingRequest.createdAt)}</time> by {options.pendingRequest.requestedBy}. Waiting for the Coordinator&apos;s decision.</p>
+            <p>{latest.reason}</p>
+            <p className="muted">Submitted <time dateTime={latest.createdAt}>{formatDateTime(latest.createdAt)}</time> by {latest.requestedBy}.{latest.status === 'Pending' && " Waiting for the Coordinator's decision."}</p>
+            {latest.responseNote && <p><strong>Coordinator&apos;s note ({latest.decidedBy}):</strong> {latest.responseNote}</p>}
           </section>
         )}
-        {options && !options.pendingRequest && (
+        {options && canRequest && (
           <form className="panel course-form" onSubmit={handleSubmit} noValidate>
             {options.blockingReason && <div className="form-error" role="alert">{options.blockingReason}</div>}
             {formError && <div className="form-error" role="alert">{formError}</div>}

@@ -10,10 +10,12 @@ export const academicRecords = [
   { studentId: '61-10561', courseCode: 'CSEN 401', academicYear: '2024/2025', season: 'Spring', result: 'failed', grade: '5.0' },
 
   // Req 108 exit exams (all Sherif Galal's students):
-  // Hussein: one failed course not offered in the next terms, so a request can be sent
+  // Hussein: one failed course not offered in the next terms; his request was rejected, so a new one can be sent
   { studentId: '61-18102', courseCode: 'MATH 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
   // Yara: the same, with a request already pending (seed/data/exit-exam-requests.js)
   { studentId: '58-10321', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
+  // Nada: the same, with an approved request
+  { studentId: '58-10765', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
   // Tamer: two failed courses, so no exit exam
   { studentId: '58-10654', courseCode: 'MATH 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
   { studentId: '58-10654', courseCode: 'CSEN 301', academicYear: '2023/2024', season: 'Winter', result: 'failed', grade: '5.0' },

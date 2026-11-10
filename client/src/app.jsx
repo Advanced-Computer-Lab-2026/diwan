@@ -44,6 +44,8 @@ import ExtraHoursRequestFormPage from './pages/extra-hours-request-form-page.jsx
 import MyExtraHoursRequestsPage from './pages/my-extra-hours-requests-page.jsx';
 import MyExtraHoursRequestDetailPage from './pages/my-extra-hours-request-detail-page.jsx';
 import ExitExamRequestFormPage from './pages/exit-exam-request-form-page.jsx';
+import ExitExamRequestsPage from './pages/exit-exam-requests-page.jsx';
+import ExitExamRequestDetailPage from './pages/exit-exam-request-detail-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -119,6 +121,8 @@ export default function App() {
               <Route path="schedule-templates" element={<ScheduleTemplatesPage />} />
               <Route path="mandatory-course-removals" element={<MandatoryCourseRemovalsPage />} />
               <Route path="mandatory-course-removals/:removalId" element={<MandatoryCourseRemovalDetailPage />} />
+              <Route path="exit-exam-requests" element={<ExitExamRequestsPage />} />
+              <Route path="exit-exam-requests/:requestId" element={<ExitExamRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />

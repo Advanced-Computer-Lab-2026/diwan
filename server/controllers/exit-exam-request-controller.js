@@ -5,8 +5,10 @@ import ExitExamRequest from '../models/exit-exam-request.js';
 import Student from '../models/student.js';
 import AppError from '../utils/app-error.js';
 import { exitExamRecord, nextTerms } from '../utils/exit-exam.js';
+import { notify } from '../utils/notify.js';
 
 const courseDto = (course) => ({ id: String(course._id), code: course.code, name: course.name, creditHours: course.creditHours });
+const PAGE_SIZE = 25;
 
 const exitExamRequestDto = (request) => ({
   id: String(request._id),
@@ -16,12 +18,17 @@ const exitExamRequestDto = (request) => ({
   status: request.status,
   requestedBy: request.requestedBy.fullName,
   createdAt: request.createdAt,
+  // Req 109
+  decidedBy: request.decidedBy?.fullName ?? null,
+  decidedAt: request.decidedAt,
+  responseNote: request.responseNote,
 });
 
 const populateRequest = (query) => query
   .populate('studentId', 'studentId fullName')
   .populate('courseId', 'code name creditHours')
-  .populate('requestedBy', 'fullName');
+  .populate('requestedBy', 'fullName')
+  .populate('decidedBy', 'fullName');
 
 // Req 108: only the student's assigned Advisor
 const loadAssignedStudent = async (user, studentId) => {
@@ -56,14 +63,15 @@ const loadEligibility = async (student) => {
 export const getExitExamOptions = async (req, res) => {
   const student = await loadAssignedStudent(req.user, req.validated.studentId);
   const { course, offeredIn, blockingReason } = await loadEligibility(student);
-  const pending = await populateRequest(ExitExamRequest.findOne({ studentId: student._id, status: 'Pending' })).lean();
+  // Req 108-109: the newest request, whatever its status, so the form can show its decision
+  const latest = await populateRequest(ExitExamRequest.findOne({ studentId: student._id }).sort({ createdAt: -1 })).lean();  
   return res.json({
     options: {
       student: { studentId: student.studentId, fullName: student.fullName },
       course: course && courseDto(course),
       offeredIn,
       blockingReason,
-      pendingRequest: pending && exitExamRequestDto(pending),
+      latestRequest: latest && exitExamRequestDto(latest),    
     },
   });
 };
@@ -75,6 +83,10 @@ export const createExitExamRequest = async (req, res) => {
   const { course, blockingReason } = await loadEligibility(student);
   if (blockingReason) throw new AppError(409, blockingReason);
   if (String(course._id) !== courseId) throw new AppError(409, "The student's remaining failed course has changed. Reload the form.");
+    // Req 109: an approved exit exam already covers the course
+  if (await ExitExamRequest.exists({ studentId: student._id, status: 'Approved' })) {
+    throw new AppError(409, 'This student already has an approved exit exam');
+  }
 
   let request;
   try {
@@ -85,4 +97,56 @@ export const createExitExamRequest = async (req, res) => {
   }
   const created = await populateRequest(ExitExamRequest.findById(request._id)).lean();
   return res.status(201).json({ request: exitExamRequestDto(created) });
+};
+
+// Req 109: the Coordinator's list, newest first
+export const listExitExamRequests = async (req, res) => {
+  const { q, status, page } = req.validated;
+  const filter = {};
+  if (status) filter.status = status;
+  if (q) {
+    const pattern = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    filter.studentId = { $in: await Student.find({ studentId: pattern }).distinct('_id') };
+  }
+  const [items, total] = await Promise.all([
+    populateRequest(ExitExamRequest.find(filter).sort({ createdAt: -1, _id: 1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)).lean(),
+    ExitExamRequest.countDocuments(filter),
+  ]);
+  return res.json({ items: items.map(exitExamRequestDto), total, page, pageSize: PAGE_SIZE });
+};
+
+// Req 109: one request, to decide it
+export const getExitExamRequest = async (req, res) => {
+  const request = await populateRequest(ExitExamRequest.findById(req.validated.id)).lean();
+  if (!request) throw new AppError(404, 'Exit-exam request not found');
+  return res.json({ request: exitExamRequestDto(request) });
+};
+
+// Req 109: approve or reject with a note. Approval checks the rule again first.
+export const decideExitExamRequest = async (req, res) => {
+  const { decision, responseNote } = req.body;
+  const existing = await ExitExamRequest.findById(req.params.id).select('studentId courseId status').lean();
+  if (!existing) throw new AppError(404, 'Exit-exam request not found');
+  if (existing.status !== 'Pending') throw new AppError(409, 'This request has already been decided');
+
+  if (decision === 'Approved') {
+    const student = await Student.findById(existing.studentId).select('studentId fullName').lean();
+    const { course, blockingReason } = await loadEligibility(student);
+    if (blockingReason) throw new AppError(409, `Cannot approve: ${blockingReason}`);
+    if (String(course._id) !== String(existing.courseId)) {
+      throw new AppError(409, "Cannot approve: the student's remaining failed course has changed.");
+    }
+  }
+
+  const decided = await ExitExamRequest.findOneAndUpdate(
+    { _id: req.params.id, status: 'Pending' },
+    { $set: { status: decision, responseNote, decidedBy: req.user._id, decidedAt: new Date() } },
+    { returnDocument: 'after' },
+  );
+  if (!decided) throw new AppError(409, 'This request has already been decided');
+
+  const request = await populateRequest(ExitExamRequest.findById(decided._id)).lean();
+  // Req 117: the student is told about the decision
+  await notify(decided.studentId, `Your exit-exam request for ${request.course?.code ?? request.courseId.code} was ${decision.toLowerCase()}.`);
+  return res.json({ request: exitExamRequestDto(request) });
 };

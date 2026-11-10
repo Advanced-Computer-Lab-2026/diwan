@@ -13,9 +13,10 @@ import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
 import ExitExamRequest from '../models/exit-exam-request.js';
 import Instructor from '../models/instructor.js';
+import Notification from '../models/notification.js';
 import Student from '../models/student.js';
 
-// Req 108: an Advisor requests an exit exam
+// Req 108: an Advisor requests an exit exam. Req 109: the Coordinator approves or rejects it
 test('exit-exam request API', async (t) => {
   // 1. Start the app on a throwaway in-memory database
   process.env.JWT_SECRET = 'isolated-test-signing-key-not-a-production-credential';
@@ -113,7 +114,7 @@ test('exit-exam request API', async (t) => {
     assert.equal(status, 200);
     assert.equal(body.options.course.code, 'CSEN 501');
     assert.equal(body.options.blockingReason, null);
-    assert.equal(body.options.pendingRequest, null);
+    assert.equal(body.options.latestRequest, null);
   });
 
   await t.test('a student with no failed course or two failed courses cannot get one', async () => {
@@ -158,7 +159,7 @@ test('exit-exam request API', async (t) => {
   await t.test('one pending request per student', async () => {
     const student = await makeStudent();
     assert.equal((await send(student, notOffered)).status, 201);
-    assert.equal((await options(student)).body.options.pendingRequest.status, 'Pending');
+    assert.equal((await options(student)).body.options.latestRequest.status, 'Pending');
     assert.match((await send(student, notOffered)).body.message, /already has a pending/);
   });
 
@@ -166,5 +167,79 @@ test('exit-exam request API', async (t) => {
     const student = await makeStudent();
     const results = await Promise.all([send(student, notOffered), send(student, notOffered)]);
     assert.deepEqual(results.map(({ status }) => status).sort(), [201, 409]);
+  });
+  // Req 109
+  const decide = (id, decision, actor = coordinator, responseNote = 'Checked against the offerings.') =>
+    call('PATCH', `/api/exit-exam-requests/${id}/decision`, actor, { decision, responseNote });
+  const requestFor = async (failed = notOffered) => {
+    const student = await makeStudent([failed]);
+    const { body } = await send(student, failed);
+    return { student, id: body.request.id };
+  };
+
+  await t.test('only the Coordinator lists, opens and decides requests, with a note', async () => {
+    const { id } = await requestFor();
+    assert.equal((await call('GET', '/api/exit-exam-requests', advisor)).status, 403);
+    assert.equal((await call('GET', `/api/exit-exam-requests/${id}`, advisor)).status, 403);
+    assert.equal((await decide(id, 'Approved', advisor)).status, 403);
+    assert.equal((await decide(id, 'Approved', coordinator, '   ')).status, 400);
+    assert.equal((await decide(id, 'Maybe')).status, 400);
+    assert.equal((await call('GET', `/api/exit-exam-requests/${new mongoose.Types.ObjectId()}`, coordinator)).status, 404);
+  });
+
+  await t.test('the list is paged, searchable by student ID and filterable by status', async () => {
+    const { student } = await requestFor();
+    const all = await call('GET', '/api/exit-exam-requests', coordinator);
+    assert.equal(all.status, 200);
+    assert.deepEqual(Object.keys(all.body).sort(), ['items', 'page', 'pageSize', 'total']);
+    const found = await call('GET', `/api/exit-exam-requests?q=${student.studentId}`, coordinator);
+    assert.deepEqual(found.body.items.map(({ student: { studentId } }) => studentId), [student.studentId]);
+    const approved = await call('GET', '/api/exit-exam-requests?status=Approved', coordinator);
+    assert.ok(approved.body.items.every(({ status }) => status === 'Approved'));
+  });
+
+  await t.test('approval records the decision, tells the student, and blocks another request', async () => {
+    const { student, id } = await requestFor();
+    const { status, body } = await decide(id, 'Approved');
+    assert.equal(status, 200);
+    assert.equal(body.request.status, 'Approved');
+    assert.equal(body.request.responseNote, 'Checked against the offerings.');
+    assert.equal(body.request.decidedBy, 'Coordinator');
+    assert.ok(body.request.decidedAt);
+    assert.ok(await Notification.exists({ userId: student._id, message: /exit-exam request for CSEN 501 was approved/ }));
+    assert.equal((await options(student)).body.options.latestRequest.status, 'Approved');
+    assert.match((await send(student, notOffered)).body.message, /approved exit exam/);
+  });
+
+  await t.test('rejection keeps the note and lets the Advisor send a new request', async () => {
+    const { student, id } = await requestFor();
+    const { body } = await decide(id, 'Rejected', coordinator, 'Place it in the Summer term.');
+    assert.equal(body.request.status, 'Rejected');
+    assert.ok(await Notification.exists({ userId: student._id, message: /was rejected/ }));
+    const latest = (await options(student)).body.options.latestRequest;
+    assert.equal(latest.responseNote, 'Place it in the Summer term.');
+    assert.equal((await send(student, notOffered)).status, 201);
+  });
+
+  await t.test('a decided request cannot be decided again', async () => {
+    const { id } = await requestFor();
+    assert.equal((await decide(id, 'Rejected')).status, 200);
+    assert.match((await decide(id, 'Approved')).body.message, /already been decided/);
+  });
+
+  await t.test('approval checks the rule again: a course offered since the request cannot be approved', async () => {
+    const later = await makeCourse('CSEN 506');
+    const { id } = await requestFor(later);
+    await offer(later, nextSpring);
+    const refused = await decide(id, 'Approved');
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.message, /Cannot approve: CSEN 506 is offered in Spring/);
+    assert.equal((await decide(id, 'Rejected')).status, 200);
+  });
+
+  await t.test('two decisions at once: only one succeeds', async () => {
+    const { id } = await requestFor();
+    const results = await Promise.all([decide(id, 'Approved'), decide(id, 'Rejected')]);
+    assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
   });
 });

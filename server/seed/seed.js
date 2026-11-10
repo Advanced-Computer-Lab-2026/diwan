@@ -193,7 +193,7 @@ const seed = async () => {
   console.log(await seedAdvisingSchedules({ adminId: adminDoc._id }));
   console.log(await seedMandatoryCourseRemovals({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedExtraHoursRequests({ coordinatorId: coordinatorDoc._id }));
-  console.log(await seedExitExamRequests());
+  console.log(await seedExitExamRequests({ coordinatorId: coordinatorDoc._id }));
 };
 
 seed()
