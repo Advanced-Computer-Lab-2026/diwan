@@ -88,15 +88,18 @@ const sumCourseHours = async (courseIds) => {
   return courses.reduce((total, course) => total + course.creditHours, 0);
 };
 
+// Pending or approved requests that still claim their courses (not cancelled or refunded)
+const findActiveRequests = (student, term, excludedId = null) => ExtraHoursRequest.find({
+  studentId: student._id,
+  termId: term._id,
+  status: { $in: ['Pending', 'Approved'] },
+  settlementStatus: { $nin: ['Cancelled', 'Refunded'] },
+  ...(excludedId && { _id: { $ne: excludedId } }),
+}).select('courses').lean();
+
 // Hours already asked for and still active, not counting courses that have reached the schedule
 const activeRequestedHours = async (student, term, scheduleCourseIds, excludedId = null) => {
-  const requests = await ExtraHoursRequest.find({
-    studentId: student._id,
-    termId: term._id,
-    status: { $in: ['Pending', 'Approved'] },
-    settlementStatus: { $nin: ['Cancelled', 'Refunded'] },
-    ...(excludedId && { _id: { $ne: excludedId } }),
-  }).select('courses').lean();
+  const requests = await findActiveRequests(student, term, excludedId);
   const inDraft = new Set(scheduleCourseIds.map(String));
   return requests.flatMap(({ courses }) => courses)
     .filter(({ courseId }) => !inDraft.has(String(courseId)))
@@ -117,7 +120,7 @@ const assertEligible = async (student, term, scheduleCourseIds, requestedHours, 
   }
 };
 
-// Courses with a published offering in the term, not yet passed and not already in the schedule
+// Courses with a published offering in the term, not yet passed, not already in the schedule and not already requested
 const loadRequestableCourses = async (student, term, scheduleCourseIds) => {
   const offerings = await CourseOffering.find({ termId: term._id, isPublished: true })
     .populate('courseId', 'code name creditHours')
@@ -127,9 +130,11 @@ const loadRequestableCourses = async (student, term, scheduleCourseIds) => {
   const passed = withResult(['passed']);
   const repeated = withResult(['failed', 'unattended']);
   const inDraft = new Set(scheduleCourseIds.map(String));
+  // Req 83: a course in an active request cannot be requested (and charged) again
+  const requested = new Set((await findActiveRequests(student, term)).flatMap(({ courses }) => courses.map(({ courseId }) => String(courseId))));
   return offerings
     .map(({ courseId: course }) => course)
-    .filter((course) => course && !passed.has(String(course._id)) && !inDraft.has(String(course._id)))
+    .filter((course) => course && !passed.has(String(course._id)) && !inDraft.has(String(course._id)) && !requested.has(String(course._id)))
     .map((course) => {
       const isRepeated = repeated.has(String(course._id));
       return { id: String(course._id), code: course.code, name: course.name, creditHours: course.creditHours, isRepeated, pricePerHour: pricePerHour(isRepeated) };
@@ -162,13 +167,13 @@ export const createExtraHoursRequest = async (req, res) => {
   const student = await loadAssignedStudent(req.user, studentId);
   const term = await loadOpenTerm();
   const scheduleCourseIds = await loadScheduleCourseIds(student, term);
+  if (await ExtraHoursRequest.exists({ studentId: student._id, termId: term._id, status: 'Pending' })) {
+    throw new AppError(409, 'This student already has a pending extra-hours request');
+  }
   const requestable = await loadRequestableCourses(student, term, scheduleCourseIds);
   const chosen = courseIds.map((id) => requestable.find((course) => course.id === id));
   if (chosen.includes(undefined)) {
-    throw new AppError(409, 'A selected course is already completed, already in the schedule, or has no published offering in this term');
-  }
-  if (await ExtraHoursRequest.exists({ studentId: student._id, termId: term._id, status: 'Pending' })) {
-    throw new AppError(409, 'This student already has a pending extra-hours request');
+    throw new AppError(409, 'A selected course is already completed, already in the schedule, already requested, or has no published offering in this term');
   }
   const { totalHours } = priceExtraHours(chosen);
   await assertEligible(student, term, scheduleCourseIds, totalHours);

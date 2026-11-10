@@ -42,6 +42,7 @@ import ExtraHoursRequestsPage from './pages/extra-hours-requests-page.jsx';
 import ExtraHoursRequestDetailPage from './pages/extra-hours-request-detail-page.jsx';
 import ExtraHoursRequestFormPage from './pages/extra-hours-request-form-page.jsx';
 import MyExtraHoursRequestsPage from './pages/my-extra-hours-requests-page.jsx';
+import MyExtraHoursRequestDetailPage from './pages/my-extra-hours-request-detail-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -124,6 +125,7 @@ export default function App() {
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
               <Route path="my-extra-hours-requests" element={<MyExtraHoursRequestsPage />} />
+              <Route path="my-extra-hours-requests/:requestId" element={<MyExtraHoursRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />

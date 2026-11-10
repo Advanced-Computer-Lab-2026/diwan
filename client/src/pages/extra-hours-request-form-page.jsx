@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Send } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
@@ -6,6 +6,7 @@ import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import UnsavedChangesGuard from '../components/unsaved-changes-guard.jsx';
+import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { createExtraHoursRequest, getExtraHoursOptions } from '../services/extra-hours-service.js';
@@ -24,6 +25,14 @@ export default function ExtraHoursRequestFormPage() {
   const [submitting, setSubmitting] = useState(false);
   const [saved, setSaved] = useState(false);
   const [formError, setFormError] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+
+  // Hide the error message after 5 seconds
+  useEffect(() => {
+    if (!formError) return undefined;
+    const timer = setTimeout(() => setFormError(null), 2000);
+    return () => clearTimeout(timer);
+  }, [formError]);
 
   const options = data?.options;
   const courses = options?.courses ?? [];
@@ -33,29 +42,37 @@ export default function ExtraHoursRequestFormPage() {
   const totalHours = (options?.selectedHours ?? 0) + (options?.activeRequestedHours ?? 0) + requestedHours;
 
   function toggle(id) {
+    setFormError(null);
     setCourseIds(courseIds.includes(id) ? courseIds.filter((courseId) => courseId !== id) : [...courseIds, id]);
   }
 
-  async function handleSubmit(event) {
+  // Step 1: the button only checks the form and opens the dialog
+  function handleSubmit(event) {
     event.preventDefault();
     if (submitting) return;
     if (courseIds.length === 0) {
       setFormError('Select at least one course.');
       return;
     }
-    setSubmitting(true);
     setFormError(null);
+    setConfirming(true);
+  }
+
+  // Step 2: "Send request" inside the dialog really sends it
+  async function send() {
+    setSubmitting(true);
     try {
       const { request } = await createExtraHoursRequest(user, { studentId, courseIds, note });
       // Clear the unsaved-changes guard before leaving
       flushSync(() => {
         setSaved(true);
         setSubmitting(false);
+        setConfirming(false);
       });
       navigate(`/extra-hours-requests/${request.id}`);
     } catch (problem) {
-      setFormError(problem.message);
       setSubmitting(false);
+      throw problem; // the dialog shows the server's message (e.g. above the limit)
     }
   }
 
@@ -63,7 +80,7 @@ export default function ExtraHoursRequestFormPage() {
     {
       key: 'include',
       label: 'Request',
-      render: (course) => <input type="checkbox" aria-label={`Request ${course.code}`} checked={courseIds.includes(course.id)} disabled={submitting} onChange={() => toggle(course.id)} />,
+      render: (course) => <input type="checkbox" className="table-checkbox" aria-label={`Request ${course.code}`} checked={courseIds.includes(course.id)} disabled={submitting} onChange={() => toggle(course.id)} />,
     },
     { key: 'code', label: 'Code', render: (course) => <span className="course-code">{course.code}</span> },
     { key: 'name', label: 'Course' },
@@ -109,6 +126,23 @@ export default function ExtraHoursRequestFormPage() {
               <button className="button button-primary" type="submit" disabled={submitting || options.isProbation}><Send size={16} aria-hidden="true" />{submitting ? 'Sending...' : 'Send request'}</button>
             </div>
           </form>
+        )}
+        {options && confirming && (
+          <ConfirmationDialog
+            open
+            title="Send extra-hours request?"
+            confirmLabel="Send request"
+            tone="primary"
+            busy={submitting}
+            onCancel={() => setConfirming(false)}
+            onConfirm={send}
+          >
+            <p>
+              {options.student.fullName}: {chosen.map(({ code }) => code).join(', ')}.<br />
+              {formatCreditHours(requestedHours)}, total cost <strong>{formatEgp(totalCost)}</strong>.
+            </p>
+            <p>The Coordinator will review it. You can withdraw it until they decide.</p>
+          </ConfirmationDialog>
         )}
       </ResourceState>
     </section>

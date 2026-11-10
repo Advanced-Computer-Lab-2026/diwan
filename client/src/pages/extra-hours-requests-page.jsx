@@ -13,7 +13,7 @@ import { formatCreditHours, formatDateTime, formatEgp } from '../utils/format.js
 const toOptions = (allLabel, values) => [{ value: '', label: allLabel }, ...values.map((value) => ({ value, label: value }))];
 const STATUS_OPTIONS = toOptions('All decisions', ['Pending', 'Approved', 'Rejected', 'Withdrawn']);
 const SETTLEMENT_OPTION_OPTIONS = toOptions('All options', ['Pay Now', 'Next Installment']);
-const SETTLEMENT_STATUS_OPTIONS = toOptions('All settlement statuses', ['Awaiting Payment Choice', 'Paid', 'Deferred to Next Installment', 'Failed', 'Cancelled', 'Refunded']);
+const SETTLEMENT_STATUS_OPTIONS = toOptions('All statuses', ['Awaiting Payment Choice', 'Paid', 'Deferred to Next Installment', 'Failed', 'Cancelled', 'Refunded']);
 const EMPTY_FILTERS = { q: '', status: '', advisor: '', settlementOption: '', settlementStatus: '' };
 
 const COLUMNS = [
@@ -27,7 +27,7 @@ const COLUMNS = [
   { key: 'hours', label: 'Hours', render: (row) => formatCreditHours(row.totalHours) },
   { key: 'cost', label: 'Cost', render: (row) => formatEgp(row.totalCost) },
   { key: 'status', label: 'Decision', render: (row) => <StatusBadge status={row.status} /> },
-  { key: 'settlement', label: 'Settlement', render: (row) => <>{row.settlementOption && <div>{row.settlementOption}</div>}<StatusBadge status={row.settlementStatus} /></> },
+  { key: 'settlementStatus', label: 'Settlement status', render: (row) => <StatusBadge status={row.settlementStatus} /> },
   { key: 'createdAt', label: 'Submitted', render: (row) => <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time> },
   {
     key: 'open',

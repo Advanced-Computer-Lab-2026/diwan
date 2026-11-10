@@ -1,10 +1,36 @@
-import ExtraHoursRequestDetails from '../components/extra-hours-request-details.jsx';
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { getMyExtraHoursRequests } from '../services/extra-hours-service.js';
-import { formatDateTime } from '../utils/format.js';
+import { formatCreditHours, formatDateTime, formatEgp } from '../utils/format.js';
+
+export const courseCodes = (request) => request.courses.map(({ code }) => code).join(', ');
+
+const COLUMNS = [
+  {
+    key: 'courses',
+    label: 'Courses',
+    render: (row) => <Link className="course-code" to={`/my-extra-hours-requests/${row.id}`}>{courseCodes(row)}</Link>,
+  },
+  { key: 'hours', label: 'Hours', render: (row) => formatCreditHours(row.totalHours) },
+  { key: 'cost', label: 'Total cost', render: (row) => formatEgp(row.totalCost) },
+  { key: 'status', label: 'Decision', render: (row) => <StatusBadge status={row.status} /> },
+  { key: 'settlement', label: 'Payment status', render: (row) => <StatusBadge status={row.settlementStatus} /> },
+  { key: 'createdAt', label: 'Submitted', render: (row) => <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time> },
+  {
+    key: 'open',
+    label: <span className="sr-only">Open</span>,
+    render: (row) => (
+      <Link className="button button-quiet" to={`/my-extra-hours-requests/${row.id}`} aria-label={`Open the request for ${courseCodes(row)} submitted ${formatDateTime(row.createdAt)}`}>
+        Open<ArrowRight size={15} aria-hidden="true" />
+      </Link>
+    ),
+  },
+];
 
 // /my-extra-hours-requests (req 95)
 export default function MyExtraHoursRequestsPage() {
@@ -16,20 +42,14 @@ export default function MyExtraHoursRequestsPage() {
       <PageHeading
         eyebrow="Requests"
         title="My extra-hours requests"
-        description="The hours activate only after the Coordinator approves and the cost is settled."
+        description="Your Advisor requests extra hours for you. Open a request to see its prices and history."
         backTo="/"
         backLabel="Back to overview"
       />
       <ResourceState status={status} error={error} onRetry={retry} empty={items.length === 0} emptyTitle="No extra-hours requests yet" emptyDescription="A request appears here when your Advisor sends one for you.">
-        {items.map((request) => (
-          <div className="page-stack" key={request.id}>
-            <section className="panel">
-              <div className="panel-header"><h2>{request.term.season} {request.term.academicYear}</h2><StatusBadge status={request.status} /></div>
-              <p className="muted">Submitted <time dateTime={request.createdAt}>{formatDateTime(request.createdAt)}</time> by {request.requestedBy.fullName}</p>
-            </section>
-            <ExtraHoursRequestDetails request={{ ...request, history: request.history.map((entry, index) => ({ ...entry, key: index })) }} />
-          </div>
-        ))}
+        <section className="panel">
+          <DataTable caption="My extra-hours requests" columns={COLUMNS} rows={items} />
+        </section>
       </ResourceState>
     </section>
   );

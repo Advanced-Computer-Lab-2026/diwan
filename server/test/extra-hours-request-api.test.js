@@ -216,6 +216,14 @@ test('extra-hours request API', async (t) => {
     assert.match((await send(advisor, student, [big])).body.message, /35 credit hours/);
   });
 
+  await t.test('a course in an active request cannot be requested again', async () => {
+    const options = await call('GET', `/api/extra-hours-requests/options/${student.studentId}`, advisor);
+    assert.deepEqual(options.body.options.courses.map(({ code }) => code), ['CSEN 403']);
+    const again = await send(advisor, student, [fresh]);
+    assert.equal(again.status, 409);
+    assert.match(again.body.message, /already requested/);
+  });
+
   await t.test('an approved request cannot be decided or withdrawn again', async () => {
     assert.equal((await decide(firstId, 'Rejected')).status, 409);
     assert.equal((await call('PATCH', `/api/extra-hours-requests/${firstId}/withdraw`, advisor)).status, 409);

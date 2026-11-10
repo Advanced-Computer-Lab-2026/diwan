@@ -123,6 +123,11 @@ describe('extra-hours requests', () => {
     fireEvent.click(screen.getByRole('checkbox', { name: 'Request CSEN 401' }));
     expect(screen.getByText('EGP 2,000.00')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Send request' }));
+    // Nothing is sent until the Advisor confirms in the dialog
+    expect(fetch).not.toHaveBeenCalledWith('/api/extra-hours-requests', expect.objectContaining({ method: 'POST' }));
+    const dialog = await screen.findByRole('dialog', { name: 'Send extra-hours request?' });
+    expect(within(dialog).getByText('EGP 2,000.00')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
     expect(await screen.findByRole('heading', { name: 'Extra hours for Sara Ali' })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/extra-hours-requests', expect.objectContaining({ method: 'POST', body: JSON.stringify({ studentId: '61-1234', courseIds: ['course-1'], note: '' }) }));
   });
@@ -136,9 +141,22 @@ describe('extra-hours requests', () => {
 
   it('shows the student their status and history', async () => {
     mockApi(student, { 'GET /api/extra-hours-requests/me': () => response({ items: [pending] }) });
-    mount('/my-extra-hours-requests');
+    mount('/my-extra-hours-requests/request-1');
     expect(await screen.findByRole('heading', { name: 'Status and decision history' })).toBeInTheDocument();
     expect(screen.getAllByText('EGP 2,000.00').length).toBeGreaterThan(0);
+  });
+
+  it('lists the requests and opens one with its prices', async () => {
+    const withdrawn = { ...pending, id: 'request-2', status: 'Withdrawn', courses: [{ ...pending.courses[0], id: 'course-2', code: 'CSEN 402' }] };
+    mockApi(student, { 'GET /api/extra-hours-requests/me': () => response({ items: [pending, withdrawn] }) });
+    mount('/my-extra-hours-requests');
+    expect(await screen.findByRole('link', { name: 'CSEN 402' })).toBeInTheDocument();
+    expect(screen.queryByText('Price per hour')).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: 'CSEN 402' }));
+    expect(await screen.findByRole('heading', { name: 'CSEN 402', level: 1 })).toBeInTheDocument();
+    expect(screen.getByText('Your Advisor withdrew this request.')).toBeInTheDocument();
+    expect(screen.getByText('Price per hour')).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: /Back to my requests/ })).toHaveAttribute('href', '/my-extra-hours-requests');
   });
 
   it('shows the student an empty state', async () => {
