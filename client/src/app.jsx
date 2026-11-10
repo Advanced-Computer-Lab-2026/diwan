@@ -43,6 +43,7 @@ import ExtraHoursRequestDetailPage from './pages/extra-hours-request-detail-page
 import ExtraHoursRequestFormPage from './pages/extra-hours-request-form-page.jsx';
 import MyExtraHoursRequestsPage from './pages/my-extra-hours-requests-page.jsx';
 import MyExtraHoursRequestDetailPage from './pages/my-extra-hours-request-detail-page.jsx';
+import ExitExamRequestFormPage from './pages/exit-exam-request-form-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -158,6 +159,7 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['advisor']} />}>
               <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
+              <Route path="students/:studentId/exit-exam-requests/new" element={<ExitExamRequestFormPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

@@ -1,0 +1,126 @@
+import { useEffect, useState } from 'react';
+import { Send } from 'lucide-react';
+import { Link, useParams } from 'react-router-dom';
+import ConfirmationDialog from '../components/confirmation-dialog.jsx';
+import { PageHeading } from '../components/page-heading.jsx';
+import { ResourceState } from '../components/resource-state.jsx';
+import { StatusBadge } from '../components/status-badge.jsx';
+import UnsavedChangesGuard from '../components/unsaved-changes-guard.jsx';
+import { useResource } from '../hooks/use-resource.js';
+import { createExitExamRequest, getExitExamOptions } from '../services/exit-exam-service.js';
+import { formatCreditHours, formatDateTime } from '../utils/format.js';
+import '../styles/catalogue.css';
+import '../styles/exit-exam-requests.css';
+
+const MIN_REASON = 10;
+
+// /students/:studentId/exit-exam-requests/new (req 108)
+export default function ExitExamRequestFormPage() {
+  const { studentId } = useParams();
+  const { data, status, error, retry } = useResource(getExitExamOptions, [studentId]);
+  const [reason, setReason] = useState('');
+  const [formError, setFormError] = useState(null);
+  const [confirming, setConfirming] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [sent, setSent] = useState(false);
+
+  // Hide the error message after 5 seconds
+  useEffect(() => {
+    if (!formError) return undefined;
+    const timer = setTimeout(() => setFormError(null), 5000);
+    return () => clearTimeout(timer);
+  }, [formError]);
+
+  const options = data?.options;
+  const backTo = `/students/${encodeURIComponent(studentId)}`;
+
+  // Step 1: the button only checks the form and opens the dialog
+  function handleSubmit(event) {
+    event.preventDefault();
+    if (reason.trim().length < MIN_REASON) {
+      setFormError(`Explain the reason in at least ${MIN_REASON} characters.`);
+      return;
+    }
+    setFormError(null);
+    setConfirming(true);
+  }
+
+  // Step 2: "Send request" inside the dialog really sends it
+  async function send() {
+    setSubmitting(true);
+    try {
+      await createExitExamRequest(null, { studentId, courseId: options.course.id, reason: reason.trim() });
+      setConfirming(false);
+      setReason('');
+      setSent(true);
+      retry(); // reload, so the page now shows the pending request
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  return (
+    <section className="page-stack" aria-label="Request an exit exam">
+      <UnsavedChangesGuard dirty={reason !== ''} busy={submitting} />
+      <PageHeading
+        eyebrow="Requests"
+        title={options ? `Request an exit exam for ${options.student.fullName}` : 'Request an exit exam'}
+        description="Only for a student with exactly one remaining failed course that cannot be repeated before graduation."
+        backTo={backTo}
+        backLabel="Back to student"
+      />
+      <ResourceState status={status} error={error} onRetry={retry}>
+        {options && options.pendingRequest && (
+          <section className="panel">
+            <div className="panel-header"><h2>{options.pendingRequest.course.code}: exit exam requested</h2><StatusBadge status={options.pendingRequest.status} /></div>
+            {sent && <p className="notice" role="status">The exit-exam request was sent to the Coordinator.</p>}
+            <p>{options.pendingRequest.reason}</p>
+            <p className="muted">Submitted <time dateTime={options.pendingRequest.createdAt}>{formatDateTime(options.pendingRequest.createdAt)}</time> by {options.pendingRequest.requestedBy}. Waiting for the Coordinator&apos;s decision.</p>
+          </section>
+        )}
+        {options && !options.pendingRequest && (
+          <form className="panel course-form" onSubmit={handleSubmit} noValidate>
+            {options.blockingReason && <div className="form-error" role="alert">{options.blockingReason}</div>}
+            {formError && <div className="form-error" role="alert">{formError}</div>}
+            {options.course && (
+              <dl className="metric-grid">
+                <div><dt className="detail-label">Remaining failed course</dt><dd className="detail-value"><span className="course-code">{options.course.code}</span> {options.course.name}</dd></div>
+                <div><dt className="detail-label">Credit hours</dt><dd className="detail-value">{formatCreditHours(options.course.creditHours)}</dd></div>
+              </dl>
+            )}
+            <label htmlFor="exit-exam-reason">Why can this course not be placed in the next Winter, Spring or Summer term?</label>
+            <textarea
+              id="exit-exam-reason"
+              className="exit-exam-request-reason"
+              value={reason}
+              maxLength={500}
+              disabled={Boolean(options.blockingReason)}
+              onChange={(event) => { setFormError(null); setReason(event.target.value); }}
+            />
+            <p className="muted">{reason.trim().length}/500 characters, at least {MIN_REASON}.</p>
+            <div className="course-form-actions">
+              <Link className="button button-secondary" to={backTo}>Cancel</Link>
+              <button className="button button-primary" type="submit" disabled={Boolean(options.blockingReason) || submitting}>
+                <Send size={16} aria-hidden="true" />Send request
+              </button>
+            </div>
+          </form>
+        )}
+        {options && confirming && (
+          <ConfirmationDialog
+            open
+            title="Send exit-exam request?"
+            confirmLabel="Send request"
+            tone="primary"
+            busy={submitting}
+            onCancel={() => setConfirming(false)}
+            onConfirm={send}
+          >
+            <p>{options.student.fullName}: exit exam for <strong>{options.course.code} {options.course.name}</strong>.</p>
+            <p>The Coordinator will approve or reject it.</p>
+          </ConfirmationDialog>
+        )}
+      </ResourceState>
+    </section>
+  );
+}
