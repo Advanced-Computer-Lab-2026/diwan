@@ -96,3 +96,33 @@ export const findMissingLectureGroups = (slots, savedSlots = []) => {
     .filter((slot) => slot.type !== 'Lecture' && slot.lectureGroup != null && !lectureGroups.has(slot.lectureGroup))
     .map((slot) => `${slot.type} group ${slot.groupNumber} belongs to Lecture group ${slot.lectureGroup}, which doesn't exist`);
 };
+
+// Req 24: an instructor conflict is two offerings sharing an instructor whose Lecture groups
+// overlap in time (any room). Tutorials and labs are left out: teaching assistants usually run them.
+// `offerings` are [{ code, instructorIds: [id or { _id, fullName }], slots: [slot] }].
+export const findInstructorClashes = (offerings) => {
+  const instructorsOf = (offering) => new Map((offering.instructorIds ?? []).map((instructor) => [
+    String(instructor?._id ?? instructor), instructor?.fullName ?? String(instructor),
+  ]));
+  const lecturesOf = (offering) => (offering.slots ?? []).filter((slot) => slot.type === 'Lecture');
+  const clashes = [];
+
+  for (let i = 0; i < offerings.length; i++) {
+    for (let j = i + 1; j < offerings.length; j++) {
+      const [a, b] = [offerings[i], offerings[j]];
+      const others = instructorsOf(b);
+      const shared = [...instructorsOf(a)].filter(([id]) => others.has(id)).map(([, name]) => name);
+      if (!shared.length) continue;
+      for (const lectureA of lecturesOf(a)) {
+        for (const lectureB of lecturesOf(b)) {
+          const clash = findSessionClash(lectureA, lectureB, false);
+          if (clash) {
+            clashes.push(`${shared.join(', ')} teaches ${describeSlot(lectureA, clash[0], a.code)} and ${describeSlot(lectureB, clash[1], b.code)} at the same time`);
+          }
+        }
+      }
+    }
+  }
+
+  return clashes;
+};

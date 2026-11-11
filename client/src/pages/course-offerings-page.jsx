@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Copy, Plus } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { ConfirmationDialog } from '../components/confirmation-dialog.jsx';
@@ -10,7 +10,7 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { MAJORS, SLOT_TYPES, getCourseOfferings, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
+import { MAJORS, SLOT_TYPES, duplicateCourseOfferings, getCourseOfferings, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
 import '../styles/course-offerings.css';
 
 export default function CourseOfferingsPage() {
@@ -49,14 +49,63 @@ function OfferingsWorkspace() {
 function TermOfferings({ term, setup }) {
   const { data, status, error, retry } = useResource(getCourseOfferings, [idOf(term)]);
   const [notice, setNotice] = useState('');
+  const [report, setReport] = useState(null);
   return (
     <ResourceState status={status} error={error} onRetry={retry}>
-      {data && <OfferingTable offerings={data} term={term} setup={setup} notice={notice} onSaved={(message) => { setNotice(message); retry(); }} />}
+      {data && <OfferingTable offerings={data} term={term} setup={setup} notice={notice} report={report} onSaved={(message, result = null) => { setNotice(message); setReport(result); retry(); }} />}
     </ResourceState>
   );
 }
 
-function OfferingTable({ offerings, term, setup, notice, onSaved }) {
+// Req 24: copy a previous term's offerings into this term as drafts
+function DuplicateOfferings({ term, setup, onSaved }) {
+  const { user } = useAuth();
+  const sourceSelectId = useId();
+  const sources = (setup.terms ?? []).filter((record) => new Date(record.termStart) < new Date(term.termStart));
+  const [open, setOpen] = useState(false);
+  const [sourceId, setSourceId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [requestError, setRequestError] = useState(null);
+  const source = sources.find((record) => idOf(record) === sourceId) ?? sources[0];
+
+  async function duplicate() {
+    if (!source || busy) return;
+    setBusy(true);
+    setRequestError(null);
+    try {
+      const result = await duplicateCourseOfferings(user, { sourceAcademicYear: source.academicYear, sourceSeason: source.season, termId: idOf(term) });
+      setOpen(false);
+      onSaved(`${result.message}. Review the drafts below, then publish them when they are ready.`, result);
+    } catch (error) { setRequestError(error); }
+    finally { setBusy(false); }
+  }
+
+  return <>
+    <button type="button" className="button button-secondary" disabled={!sources.length} title={sources.length ? undefined : 'There is no earlier term to copy from'} onClick={() => { setRequestError(null); setOpen(true); }}><Copy size={16} aria-hidden="true" />Duplicate offerings</button>
+    <ConfirmationDialog open={open} title={`Copy offerings into ${formatTerm(term)}?`} confirmLabel="Copy offerings" tone="primary" busy={busy} onConfirm={duplicate} onCancel={() => { if (!busy) setOpen(false); }} error={requestError ? <RequestError error={requestError} role={null} /> : null}>
+      <label className="detail-label" htmlFor={sourceSelectId}>Copy from</label>
+      <select id={sourceSelectId} value={idOf(source)} disabled={busy} onChange={(event) => setSourceId(event.target.value)}>{sources.map((record) => <option key={idOf(record)} value={idOf(record)}>{formatTerm(record)}</option>)}</select>
+      <p>Courses, instructors, eligible groups and lecture, tutorial and lab groups are copied as unpublished drafts with full capacity.</p>
+      <p>Students, schedules and requests are never copied. Courses already in {formatTerm(term)} or not offered in {term.season} are skipped.</p>
+    </ConfirmationDialog>
+  </>;
+}
+
+function DuplicateReport({ report }) {
+  if (!report.skipped?.length && !report.conflicts?.length) return null;
+  return <div className="offering-duplicate-report">
+    {report.conflicts?.length > 0 && <div className="offering-readiness offering-readiness-blocked">
+      <h3>Conflicts to fix before publishing</h3>
+      <ul>{report.conflicts.map((conflict, index) => <li key={index}><span className="course-code">{conflict.code}</span> {conflict.type}: {conflict.message}</li>)}</ul>
+    </div>}
+    {report.skipped?.length > 0 && <div className="offering-readiness">
+      <h3>Skipped offerings</h3>
+      <ul>{report.skipped.map((entry, index) => <li key={index}><span className="course-code">{entry.code}</span> {entry.reason}</li>)}</ul>
+    </div>}
+  </div>;
+}
+
+function OfferingTable({ offerings, term, setup, notice, report, onSaved }) {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const context = params.toString();
@@ -131,13 +180,17 @@ function OfferingTable({ offerings, term, setup, notice, onSaved }) {
     <section className="panel offering-list" aria-labelledby="term-offerings-heading">
       <div className="panel-header offering-panel-header">
         <div><h2 id="term-offerings-heading">{formatTerm(term)}</h2><p className="muted">{offerings.length} offerings / {published} published / {offerings.length - published} drafts</p></div>
-        <Link className="button button-primary" to={`/course-offerings/new?${new URLSearchParams({ term: idOf(term), returnTo: listPath })}`}><Plus size={16} aria-hidden="true" />New offering</Link>
+        <div className="offering-actions">
+          <DuplicateOfferings term={term} setup={setup} onSaved={onSaved} />
+          <Link className="button button-primary" to={`/course-offerings/new?${new URLSearchParams({ term: idOf(term), returnTo: listPath })}`}><Plus size={16} aria-hidden="true" />New offering</Link>
+        </div>
       </div>
       <FilterBar search={search} onSearch={(value) => filter('search', value)} searchLabel="Search offerings" placeholder="Course code, name or instructor" filters={[
         { key: 'status', label: 'Publication status', value: status, options: [{ value: '', label: 'All statuses' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Draft' }] },
         { key: 'major', label: 'Eligible major', value: major, options: [{ value: '', label: 'All majors' }, ...MAJORS.map((value) => ({ value, label: value }))] },
       ]} onFilterChange={filter} onClear={search || status || major ? () => setParams({ term: idOf(term) }) : undefined} />
       {notice && <p className="notice offering-feedback" role="status">{notice}</p>}
+      {report && <DuplicateReport report={report} />}
       <p className="muted offering-selection-note">Selection is cleared whenever the term, search or filters change. Publication never applies to unselected rows.</p>
       {selectedBlockers.length > 0 && <div className="offering-readiness offering-readiness-blocked"><h3>Selected draft blockers</h3><ul>{selectedBlockers.map((reason, index) => <li key={index}>{reason}</li>)}</ul></div>}
       <div className="offering-toolbar">
