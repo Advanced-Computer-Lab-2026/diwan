@@ -7,6 +7,7 @@ import Instructor from '../models/instructor.js';
 import ScheduleTemplate from '../models/schedule-template.js';
 import Slot from '../models/slot.js';
 import StudentSchedule from '../models/student-schedule.js';
+import { withTermMutation } from '../services/term-mutation.js';
 import { findMissingLectureGroups, findRoomClashes, findScheduleClashes } from '../utils/slot-clash.js';
 
 const COURSE_FIELDS = 'code name creditHours offeringSeasons lectureHours tutorialHours labHours studyPlan';
@@ -100,9 +101,6 @@ const handle = (handler) => async (req, res) => {
   }
 };
 
-// Serializes ONLY offering mutations in this process. Assignment/template writers
-// and other API processes do not share this lock; no multi-document atomicity is implied.
-const termMutations = new Map();
 const mutation = (schema, handler) => handle(async (req, res) => {
   if (schema) checkInput(schema, req.body);
   if (req.params.id) checkIds({ id: req.params.id });
@@ -113,18 +111,7 @@ const mutation = (schema, handler) => handle(async (req, res) => {
     if (!offering) fail(404, 'Course offering not found');
     termId = offering.termId;
   }
-  const key = String(termId).toLowerCase();
-  const previous = termMutations.get(key) ?? Promise.resolve();
-  let release;
-  const current = new Promise((resolve) => { release = resolve; });
-  termMutations.set(key, current);
-  await previous;
-  try {
-    return await handler(req, res);
-  } finally {
-    release();
-    if (termMutations.get(key) === current) termMutations.delete(key);
-  }
+  return withTermMutation(termId, () => handler(req, res));
 });
 
 const loadOffering = async (id) => {
@@ -162,6 +149,14 @@ const slotsInUse = async (slotIds) => {
   if (assigned) reasons.push(`${assigned} slot(s) have assigned students`);
   if (schedules) reasons.push(`${schedules} student schedule(s) use them`);
   if (templates) reasons.push(`${templates} schedule template(s) use them`);
+  return reasons;
+};
+const offeringInUse = async (offering, slotIds) => {
+  const [reasons, selections] = await Promise.all([
+    slotsInUse(slotIds),
+    StudentSchedule.countDocuments({ termId: offering.termId, courseIds: offering.courseId }),
+  ]);
+  if (selections) reasons.push(`${selections} student schedule(s) select this course`);
   return reasons;
 };
 const checkGroups = (slots, course) => {
@@ -392,7 +387,7 @@ export const deleteCourseOffering = mutation(null, async (req, res) => {
   const before = offering.toObject();
   const slots = await Slot.find({ offeringId: offering._id }).lean();
   const ids = slots.map((slot) => slot._id);
-  const reasons = await slotsInUse(ids);
+  const reasons = await offeringInUse(offering, ids);
   if (reasons.length) fail(409, 'This offering is in use, so it cannot be deleted yet', reasons);
   const removed = [];
   let parentDeleted = false;
@@ -402,12 +397,12 @@ export const deleteCourseOffering = mutation(null, async (req, res) => {
       if (!result.deletedCount) changed();
       removed.push(slot);
     }
-    if ((await slotsInUse(ids)).length || await Slot.exists({ offeringId: offering._id })) changed();
+    if ((await offeringInUse(offering, ids)).length || await Slot.exists({ offeringId: offering._id })) changed();
     const result = await CourseOffering.deleteOne(snapshotFilter(offering));
     if (!result.deletedCount) changed();
     parentDeleted = true;
     // Catch a late slot/reference writer before returning, restoring the parent as well.
-    if ((await slotsInUse(ids)).length || await Slot.exists({ offeringId: offering._id })) {
+    if ((await offeringInUse(offering, ids)).length || await Slot.exists({ offeringId: offering._id })) {
       changed();
     }
   } catch (error) {
@@ -462,7 +457,7 @@ export const setPublication = mutation(publicationSchema, async (req, res) => {
     const details = [];
     for (const offering of offerings) {
       const slots = await Slot.find({ offeringId: offering._id });
-      const reasons = publish ? (await publicationReadiness(offering, slots)).blockers : await slotsInUse(slots.map((slot) => slot._id));
+      const reasons = publish ? (await publicationReadiness(offering, slots)).blockers : await offeringInUse(offering, slots.map((slot) => slot._id));
       const course = await Course.findById(offering.courseId).select('code').lean();
       details.push(...reasons.map((message) => ({ path: `offeringIds.${offering._id}`, message: `${course?.code ?? offering._id}: ${message}` })));
     }

@@ -218,6 +218,7 @@ function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details })
           </div>
         </dl>
         {notice && <p className="notice">{notice}</p>}
+        {view.bachelorProject && <p className="notice">Bachelor project: {view.bachelorProject.season} {view.bachelorProject.academicYear}. This separate activity is not included in course credit hours or the weekly calendar.</p>}
       </section>
 
       <section className="panel" aria-labelledby={`${headingId}-calendar`}>

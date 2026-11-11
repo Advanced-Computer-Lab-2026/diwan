@@ -81,6 +81,19 @@ describe('buildScheduleView', () => {
     assert.equal(empty.daysOff.length, 6);
     assert.equal(empty.canDownload, false);
   });
+
+  it('includes the bachelor project without inventing credit hours or calendar sessions', () => {
+    const project = buildScheduleView({
+      student: view.student,
+      term: { _id: 't1', season: 'Winter', academicYear: '2026/2027' },
+      schedule: { status: 'Draft', bachelorProject: { selectedAt: new Date() } }, slots: [],
+    });
+    assert.deepEqual(project.bachelorProject, { season: 'Winter', academicYear: '2026/2027' });
+    assert.deepEqual(project.calendar, []);
+    assert.deepEqual(project.courses, []);
+    assert.equal(project.totalCreditHours, 0);
+    assert.equal(view.bachelorProject, null);
+  });
 });
 
 describe('pickCurrentTerm', () => {
