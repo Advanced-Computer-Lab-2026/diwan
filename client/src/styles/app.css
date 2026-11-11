@@ -112,6 +112,8 @@ svg { flex-shrink: 0; }
 .filter-select { flex: 1 1 125px; }
 label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 6px; }
 input, select { width: 100%; min-height: 41px; padding: 9px 11px; border: 1px solid #dce0dc; border-radius: 6px; background: #fffefa; color: var(--text); font-size: 12px; }
+/* Checkboxes and radios keep their normal size; the text-field style above is for typing inputs only */
+input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; accent-color: var(--teal); cursor: pointer; }
 select {
   appearance: none;
   padding-right: 36px;

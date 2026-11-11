@@ -35,7 +35,11 @@ export default function StudentEligibleCoursesPage() {
   const [saving, setSaving] = useState(false);
   const ordered = [...(terms ?? [])].sort((a, b) => Date.parse(a.termStart) - Date.parse(b.termStart));
   const today = cairoDay.format(now);
-  const defaultTerm = ordered.find((term) => cairoDay.format(new Date(term.termStart)) <= today && today <= cairoDay.format(new Date(term.termEnd)))
+  // Same rule as the server's advising term: the open term with the earliest advising deadline
+  const advisingTerm = ordered.filter((term) => term.isAdvisingOpen === true)
+    .sort((a, b) => Date.parse(a.advisingDeadline) - Date.parse(b.advisingDeadline))[0];
+  const defaultTerm = advisingTerm
+    ?? ordered.find((term) => cairoDay.format(new Date(term.termStart)) <= today && today <= cairoDay.format(new Date(term.termEnd)))
     ?? ordered.find((term) => cairoDay.format(new Date(term.termStart)) > today) ?? ordered.at(-1);
   const requestedTermId = params.get('termId') ?? defaultTerm?.id;
   const termId = /^[a-f\d]{24}$/i.test(requestedTermId ?? '') ? requestedTermId.toLowerCase() : requestedTermId;
