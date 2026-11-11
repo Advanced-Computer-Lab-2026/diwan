@@ -110,7 +110,7 @@ test('test-only advising draft fixtures on isolated standalone MongoDB', async (
     });
     await StudentSchedule.create({
       studentId: originalStudent._id, termId: originalTerm._id, status: 'Processed',
-      selectedCourseIds: [ids.get('CSEN 501')], slotIds: [slot._id],
+      courseIds: [ids.get('CSEN 501')], slotIds: [slot._id],
     });
     await AcademicRecord.create({
       studentId: originalStudent._id, courseId: ids.get('CSEN 102'), academicYear: '2024/2025',
@@ -170,7 +170,7 @@ test('test-only advising draft fixtures on isolated standalone MongoDB', async (
       assert.equal(schedule.status, 'Draft');
       assert.equal(schedule.__v, 0);
       assert.deepEqual(schedule.slotIds, []);
-      assert.deepEqual(schedule.selectedCourseIds.map(String), profile.selected.map((code) => String(courseByCode.get(code)._id)));
+      assert.deepEqual(schedule.courseIds.map(String), profile.selected.map((code) => String(courseByCode.get(code)._id)));
       const records = await AcademicRecord.find({ studentId: student._id }).lean();
       const expected = [...courseByCode.values()].filter(({ code, studyPlan }) => profile.additionalPassed?.includes(code) ||
         studyPlan.some(({ major, semester }) => major === 'CS' && semester <= profile.completedThrough));
@@ -362,7 +362,7 @@ test('test-only advising draft fixtures on isolated standalone MongoDB', async (
     const slot = await Slot.findOne({ offeringId: offering._id }).lean();
     const editedAt = new Date('2026-02-03T04:05:06Z');
     await Student.collection.updateOne({ _id: student._id }, { $set: { fullName: 'QA Manually Edited', gpa: 3.9, passwordHash: 'manually-changed-hash', walletBalance: 7, updatedAt: editedAt } });
-    await StudentSchedule.collection.updateOne({ _id: schedule._id }, { $set: { selectedCourseIds: [], status: 'Ready for Student Review', __v: 7, updatedAt: editedAt } });
+    await StudentSchedule.collection.updateOne({ _id: schedule._id }, { $set: { courseIds: [], status: 'Ready for Student Review', __v: 7, updatedAt: editedAt } });
     await CourseOffering.collection.updateOne({ _id: offering._id }, { $set: { isPublished: false, updatedAt: editedAt } });
     await Slot.collection.updateOne({ _id: slot._id }, { $set: { maxCapacity: 25, assignedCount: 2, updatedAt: editedAt } });
     await AcademicTerm.collection.updateOne({ _id: new mongoose.Types.ObjectId(report.term.id) }, { $set: { advisingDeadline: new Date('2030-09-20'), updatedAt: editedAt } });

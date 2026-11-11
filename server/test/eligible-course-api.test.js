@@ -78,7 +78,7 @@ test('eligible course API on isolated MongoDB', async (t) => {
     grade: result === 'passed' ? 'B' : result === 'failed' ? 'F' : null,
   });
   const makeSchedule = (extra = {}) => StudentSchedule.create({
-    studentId: student._id, termId: winter._id, slotIds: [], selectedCourseIds: [], status: 'Draft', ...extra,
+    studentId: student._id, termId: winter._id, slotIds: [], courseIds: [], status: 'Draft', ...extra,
   });
   const project = () => ({ selectedBy: advisor._id, selectedAt: new Date('2026-01-01T12:00:00Z') });
   const makeSlot = (offering, extra = {}) => Slot.create({
@@ -340,7 +340,7 @@ test('eligible course API on isolated MongoDB', async (t) => {
     const firstSlot = await makeSlot(offerings[0]);
     const secondSlot = await makeSlot(offerings[1]);
     const tutorial = await makeSlot(offerings[1], { type: 'Tutorial', lectureGroup: 1 });
-    await makeSchedule({ selectedCourseIds: [explicit._id], slotIds: [firstSlot._id, secondSlot._id, tutorial._id] });
+    await makeSchedule({ courseIds: [explicit._id], slotIds: [firstSlot._id, secondSlot._id, tutorial._id] });
     await attempt(explicit, 'current');
     const dto = expect(await get(), 200);
     expectCourses(dto, [explicit, slotOnly, unselected]);
@@ -375,19 +375,19 @@ test('eligible course API on isolated MongoDB', async (t) => {
     const offerings = await Promise.all([...cores, ...humanities].map((course) => offer(course)));
     const slot = await makeSlot(offerings[0]);
     const schedule = await makeSchedule({
-      bachelorProject: project(), selectedCourseIds: cores.slice(0, 2).map(({ _id }) => _id), slotIds: [slot._id],
+      bachelorProject: project(), courseIds: cores.slice(0, 2).map(({ _id }) => _id), slotIds: [slot._id],
     });
     expectCourses(expect(await get(), 200), [...cores.slice(0, 2), ...humanities]);
     await StudentSchedule.updateOne({ _id: schedule._id }, {
-      $set: { selectedCourseIds: humanities.slice(0, 2).map(({ _id }) => _id), slotIds: [] },
+      $set: { courseIds: humanities.slice(0, 2).map(({ _id }) => _id), slotIds: [] },
     });
     expectCourses(expect(await get(), 200), [...cores, ...humanities.slice(0, 2)]);
     const four = [...cores.slice(0, 2), ...humanities.slice(0, 2)];
-    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { selectedCourseIds: four.map(({ _id }) => _id) } });
+    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { courseIds: four.map(({ _id }) => _id) } });
     const dto = expect(await get(), 200);
     expectCourses(dto, four);
     assert.ok(dto.courses.every(({ selected, requiresExtraHours }) => selected && requiresExtraHours));
-    await StudentSchedule.updateOne({ _id: schedule._id }, { $push: { selectedCourseIds: cores[2]._id } });
+    await StudentSchedule.updateOne({ _id: schedule._id }, { $push: { courseIds: cores[2]._id } });
     const invalid = expect(await get(), 200);
     assert.deepEqual(invalid.courses, []);
     assert.ok(invalid.unavailableReasons.some((reason) => /two core/i.test(reason)));
@@ -403,7 +403,7 @@ test('eligible course API on isolated MongoDB', async (t) => {
     const schedule = await makeSchedule({ bachelorProject: project() });
     for (const missing of ['selected course', 'slot', 'offering', 'offering course']) {
       await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
-        selectedCourseIds: missing === 'selected course' ? [new mongoose.Types.ObjectId()] : [],
+        courseIds: missing === 'selected course' ? [new mongoose.Types.ObjectId()] : [],
         slotIds: missing === 'selected course' ? [] : [missing === 'slot' ? new mongoose.Types.ObjectId() : slot._id],
       } });
       if (missing === 'offering') await CourseOffering.deleteOne({ _id: offering._id });
@@ -443,7 +443,7 @@ test('eligible course API on isolated MongoDB', async (t) => {
       termId: winter._id, major: 'CS', semester: 8, studyGroup: 1, slotIds: [slot._id], createdBy: coordinator._id,
     });
     await makeSchedule({
-      templateId: template._id, slotIds: [slot._id], selectedCourseIds: [course._id],
+      templateId: template._id, slotIds: [slot._id], courseIds: [course._id],
       bachelorProject: project(), status: 'Processed',
     });
     await Student.updateOne({ _id: student._id }, { $set: { walletBalance: 0, gpa: 4, completedHours: 0 } });
@@ -479,7 +479,7 @@ test('eligible course API on isolated MongoDB', async (t) => {
     await offer(course, { termId: spring._id });
     const foreignSlot = await makeSlot(await offer(course, { termId: closedWinter._id }));
     const ownSlot = await makeSlot(offering);
-    await makeSchedule({ termId: spring._id, selectedCourseIds: [course._id], bachelorProject: project() });
+    await makeSchedule({ termId: spring._id, courseIds: [course._id], bachelorProject: project() });
     await makeSchedule({ studentId: unassigned._id, slotIds: [ownSlot._id], bachelorProject: project() });
     const schedule = await makeSchedule({ slotIds: [foreignSlot._id] });
     const before = await snapshot();

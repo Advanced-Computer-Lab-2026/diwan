@@ -32,10 +32,10 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
     CourseOffering.find({ termId: term._id, isPublished: true }).select('courseId termId isPublished eligibleGroups').session(session).lean(),
     StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session).lean(),
   ]);
-  const selectedCourseIds = Array.isArray(schedule?.selectedCourseIds) ? [...schedule.selectedCourseIds] : [];
-  if (schedule && schedule.selectedCourseIds !== undefined && !Array.isArray(schedule.selectedCourseIds)) selectedCourseIds.push(null);
+  const courseIds = Array.isArray(schedule?.courseIds) ? [...schedule.courseIds] : [];
+  if (schedule && schedule.courseIds !== undefined && !Array.isArray(schedule.courseIds)) courseIds.push(null);
   const slotIds = Array.isArray(schedule?.slotIds) ? schedule.slotIds : [];
-  if (schedule && schedule.slotIds !== undefined && !Array.isArray(schedule.slotIds)) selectedCourseIds.push(null);
+  if (schedule && schedule.slotIds !== undefined && !Array.isArray(schedule.slotIds)) courseIds.push(null);
   let slots = [];
   let transactionsSupported = supported === true;
   if (slotIds.length) {
@@ -52,7 +52,7 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
     const slotMap = new Map(slots.map((slot) => [String(slot._id), slot]));
     for (const id of slotIds) {
       const offering = slotMap.get(String(id).toLowerCase())?.offeringId;
-      selectedCourseIds.push(String(offering?.termId) === String(term._id) ? offering.courseId : null);
+      courseIds.push(String(offering?.termId) === String(term._id) ? offering.courseId : null);
     }
     if (supported === undefined) {
       const hello = await StudentSchedule.db.db.admin().command({ hello: 1 });
@@ -60,11 +60,11 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
     }
   }
   const bachelorProjectSelected = Boolean(schedule?.bachelorProject);
-  const eligibility = getEligibleCourses({ student, term, courses, offerings, records, selectedCourseIds, bachelorProjectSelected });
-  const policy = getDraftCoursePolicy({ student, term, schedule, courses, records, selectedCourseIds, eligibility });
+  const eligibility = getEligibleCourses({ student, term, courses, offerings, records, courseIds, bachelorProjectSelected });
+  const policy = getDraftCoursePolicy({ student, term, schedule, courses, records, courseIds, eligibility });
   const removal = getDraftCourseRemovalPolicy({ term, schedule, courses, records, slots, transactionsSupported });
   return {
-    student, term, schedule, courses, records, selectedCourseIds, slots, transactionsSupported,
+    student, term, schedule, courses, records, courseIds, slots, transactionsSupported,
     view: {
       student: {
         studentId: student.studentId, fullName: student.fullName,

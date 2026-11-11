@@ -86,7 +86,7 @@ test('draft course API on isolated MongoDB', async (t) => {
     maxCapacity: 30, assignedCount: 30, ...extra,
   });
   const makeSchedule = (extra = {}) => StudentSchedule.create({
-    studentId: student._id, termId: winter._id, selectedCourseIds: [], slotIds: [], status: 'Draft', ...extra,
+    studentId: student._id, termId: winter._id, courseIds: [], slotIds: [], status: 'Draft', ...extra,
   });
   const attempt = (course, result, extra = {}) => AcademicRecord.create({
     studentId: student._id, courseId: course._id, result, academicYear: '2025/2026', season: 'Winter',
@@ -121,7 +121,7 @@ test('draft course API on isolated MongoDB', async (t) => {
       const documents = await mongoose.connection.db.collection(name).find().sort({ _id: 1 }).toArray();
       for (const doc of documents) {
         if (name === StudentSchedule.collection.name && String(doc._id) === String(mutableScheduleId)) {
-          delete doc.selectedCourseIds;
+          delete doc.courseIds;
           delete doc.__v;
           delete doc.updatedAt;
         }
@@ -236,7 +236,7 @@ test('draft course API on isolated MongoDB', async (t) => {
     const before = await snapshot();
     for (const [key, value] of Object.entries({
       unknown: true, studentId: unassigned.studentId, selectedBy: String(coordinator._id), status: 'Processed',
-      selectedCourseIds: [String(candidate._id)], slotIds: [], __v: 0, canAdd: true,
+      courseIds: [String(candidate._id)], slotIds: [], __v: 0, canAdd: true,
       approvedMandatoryRemovals: [], extraHoursApproved: true, extraHoursPaid: true,
       allowedCreditHours: 999, walletBalance: 999, $set: { status: 'Draft' },
     })) expect(await add({ [key]: value }), 400);
@@ -305,7 +305,7 @@ test('draft course API on isolated MongoDB', async (t) => {
     assert.equal(dto.draft.version, 8);
     assert.deepEqual(expect(await get(), 200), dto);
     await StudentSchedule.collection.updateOne({ _id: schedule._id }, { $set: {
-      selectedCourseIds: [], __v: Number.MAX_SAFE_INTEGER - 1,
+      courseIds: [], __v: Number.MAX_SAFE_INTEGER - 1,
     } });
     const maximum = expect(await add({ version: Number.MAX_SAFE_INTEGER - 1 }), 200);
     assert.equal((await stored()).__v, Number.MAX_SAFE_INTEGER);
@@ -371,8 +371,8 @@ test('draft course API on isolated MongoDB', async (t) => {
     await attempt(current, 'current', { academicYear: '2026/2027' });
     await attempt(current, 'failed');
     await attempt(candidate, 'failed', { studentId: unassigned._id });
-    for (const selectedCourseIds of [[], [failed._id]]) {
-      await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { selectedCourseIds } });
+    for (const courseIds of [[], [failed._id]]) {
+      await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { courseIds } });
       const before = await snapshot();
       assert.match(expect(await get(), 200).draft.blockingReasons.join(' '), /mandatory.*selected/i);
       expect(await add(), 409);
@@ -381,7 +381,7 @@ test('draft course API on isolated MongoDB', async (t) => {
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { slotIds: [slot._id] } });
     const dto = expect(await add(), 200);
     assert.equal(dto.draft.selectedCreditHours, 12);
-    assert.deepEqual((await stored()).selectedCourseIds.map(String), [failed._id, candidate._id].map(String));
+    assert.deepEqual((await stored()).courseIds.map(String), [failed._id, candidate._id].map(String));
     assert.deepEqual(expect(await get(), 200), dto);
   });
 
@@ -392,7 +392,7 @@ test('draft course API on isolated MongoDB', async (t) => {
     expect(await add(), 409);
     assert.match(expect(await get(), 200).draft.blockingReasons.join(' '), /mandatory.*selected/i);
     assert.deepEqual(await snapshot(), before);
-    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { selectedCourseIds: [mandatory._id] } });
+    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { courseIds: [mandatory._id] } });
     assert.equal(expect(await get(), 200).draft.canAdd, true);
     const unknown = { _id: new mongoose.Types.ObjectId() };
     await attempt(unknown, 'unattended');
@@ -450,9 +450,9 @@ test('draft course API on isolated MongoDB', async (t) => {
       termId: winter._id, major: 'CS', semester: 8, studyGroup: 1, slotIds: [selectedSlot._id], createdBy: coordinator._id,
     });
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
-      templateId: template._id, slotIds: [selectedSlot._id], selectedCourseIds: [selected._id],
+      templateId: template._id, slotIds: [selectedSlot._id], courseIds: [selected._id],
     } });
-    await makeSchedule({ termId: otherWinter._id, selectedCourseIds: [candidate._id] });
+    await makeSchedule({ termId: otherWinter._id, courseIds: [candidate._id] });
     await makeSchedule({ studentId: unassigned._id });
     await WalletTransaction.create({ studentId: student._id, type: 'debit', amount: 10, reference: 'Existing payment', balanceAfter: 500 });
     await StudentWorkflowEvent.create({ studentId: student._id, termId: winter._id, scope: 'validation', state: 'Valid' });
@@ -477,7 +477,7 @@ test('draft course API on isolated MongoDB', async (t) => {
       courses: previous.courses.map((course) => ({ ...course, selected: true, canAdd: false, blockingReasons: ['The course is already selected.'] })),
     });
     assert.deepEqual(expect(await get(), 200), dto);
-    assert.deepEqual(saved.selectedCourseIds.map(String), [selected._id, candidate._id].map(String));
+    assert.deepEqual(saved.courseIds.map(String), [selected._id, candidate._id].map(String));
     assert.equal(saved.__v, original.__v + 1);
     assert.ok(saved.updatedAt >= original.updatedAt);
     assert.deepEqual(await snapshot(schedule._id), before);
@@ -491,8 +491,8 @@ test('draft course API on isolated MongoDB', async (t) => {
     const slot = await makeSlot(offering);
     for (const legacy of [false, true]) {
       await StudentSchedule.collection.updateOne({ _id: schedule._id }, legacy
-        ? { $set: { slotIds: [slot._id] }, $unset: { selectedCourseIds: '' } }
-        : { $set: { selectedCourseIds: [candidate._id], slotIds: [] } });
+        ? { $set: { slotIds: [slot._id] }, $unset: { courseIds: '' } }
+        : { $set: { courseIds: [candidate._id], slotIds: [] } });
       const before = await snapshot();
       const dto = expect(await get(), 200);
       assert.equal(row(dto).selected, true);
@@ -504,7 +504,7 @@ test('draft course API on isolated MongoDB', async (t) => {
 
   await t.test('enforces candidate budgets, full selected budgets and a rounded probation exact fit', async () => {
     const selected = await makeCourse({ creditHours: 22 });
-    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { selectedCourseIds: [selected._id] } });
+    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { courseIds: [selected._id] } });
     let before = await snapshot();
     assert.match(row(expect(await get(), 200)).blockingReasons.join(' '), /exceed.*credit hours/);
     expect(await add(), 409);
@@ -537,14 +537,14 @@ test('draft course API on isolated MongoDB', async (t) => {
     const otherSlot = await makeSlot(await offer(other));
     await Course.updateOne({ _id: candidate._id }, { $set: { creditHours: 6 } });
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
-      selectedCourseIds: [selected._id, selected._id], slotIds: [lecture._id, tutorial._id, otherSlot._id],
+      courseIds: [selected._id, selected._id], slotIds: [lecture._id, tutorial._id, otherSlot._id],
     } });
     assert.equal(expect(await get(), 200).draft.selectedCreditHours, 18);
     const before = await snapshot(schedule._id);
     const dto = expect(await add(), 200);
     assert.equal(dto.draft.selectedCreditHours, 24);
     assert.equal(dto.draft.remainingCreditHours, 0);
-    assert.deepEqual((await stored()).selectedCourseIds.map(String), [selected._id, selected._id, candidate._id].map(String));
+    assert.deepEqual((await stored()).courseIds.map(String), [selected._id, selected._id, candidate._id].map(String));
     assert.deepEqual(expect(await get(), 200), dto);
     assert.deepEqual(await snapshot(schedule._id), before);
   });
@@ -558,7 +558,7 @@ test('draft course API on isolated MongoDB', async (t) => {
       await Course.collection.replaceOne({ _id: selected._id }, selected.toObject(), { upsert: true });
       await CourseOffering.collection.replaceOne({ _id: source._id }, source.toObject(), { upsert: true });
       await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
-        selectedCourseIds: kind === 'unknown course' ? [new mongoose.Types.ObjectId()] : [],
+        courseIds: kind === 'unknown course' ? [new mongoose.Types.ObjectId()] : [],
         slotIds: kind === 'unknown course' ? [] : [kind === 'missing slot' ? new mongoose.Types.ObjectId() : kind === 'wrong term' ? foreignSlot._id : slot._id],
       } });
       if (kind === 'missing offering') await CourseOffering.deleteOne({ _id: source._id });
@@ -602,14 +602,14 @@ test('draft course API on isolated MongoDB', async (t) => {
       const selected = await makeCourse({ creditHours: 20 });
       const second = sameCourse ? candidate : await makeCourse();
       if (!sameCourse) await offer(second);
-      await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { selectedCourseIds: [selected._id] } });
+      await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { courseIds: [selected._id] } });
       const before = await snapshot(schedule._id);
       const original = StudentSchedule.updateOne;
       let arrivals = 0;
       const entered = Promise.withResolvers();
       const gate = Promise.withResolvers();
       const mock = t.mock.method(StudentSchedule, 'updateOne', async function (...args) {
-        if (args[1]?.$addToSet?.selectedCourseIds) {
+        if (args[1]?.$addToSet?.courseIds) {
           arrivals++;
           entered.resolve();
           await gate.promise;
@@ -636,11 +636,11 @@ test('draft course API on isolated MongoDB', async (t) => {
       assert.equal(dto.draft.remainingCreditHours, 1);
       const saved = await stored();
       assert.equal(saved.__v, 1);
-      assert.equal(saved.selectedCourseIds.length, 2);
-      assert.equal(new Set(saved.selectedCourseIds.map(String)).size, 2);
+      assert.equal(saved.courseIds.length, 2);
+      assert.equal(new Set(saved.courseIds.map(String)).size, 2);
       assert.deepEqual(expect(await get(), 200), dto);
       assert.deepEqual(await snapshot(schedule._id), before);
-      const loser = sameCourse ? candidate : [candidate, second].find((course) => !saved.selectedCourseIds.some((id) => String(id) === String(course._id)));
+      const loser = sameCourse ? candidate : [candidate, second].find((course) => !saved.courseIds.some((id) => String(id) === String(course._id)));
       const retryBefore = await snapshot();
       expect(await add({ courseId: String(loser._id), version: 0 }), 409);
       const fresh = expect(await add({ courseId: String(loser._id), version: 1 }), 409);
@@ -655,14 +655,14 @@ test('draft course API on isolated MongoDB', async (t) => {
     const originalDoc = await stored();
     for (const change of [
       { bachelorProject: project() }, { status: 'Ready for Student Review' },
-      { selectedCourseIds: [selected._id] }, { slotIds: [slot._id] },
+      { courseIds: [selected._id] }, { slotIds: [slot._id] },
       { updatedAt: new Date(originalDoc.updatedAt.getTime() + 1000) }, { __v: 1 },
     ]) {
       await StudentSchedule.collection.replaceOne({ _id: schedule._id }, originalDoc);
       const original = StudentSchedule.updateOne;
       let afterIntervention;
       const mock = t.mock.method(StudentSchedule, 'updateOne', async function (...args) {
-        if (args[1]?.$addToSet?.selectedCourseIds) {
+        if (args[1]?.$addToSet?.courseIds) {
           // Change the actual document without relying on Mongoose's timestamp/version side effects.
           await StudentSchedule.collection.updateOne({ _id: schedule._id }, { $set: change });
           afterIntervention = await snapshot();
@@ -757,7 +757,7 @@ test('draft course API on isolated MongoDB', async (t) => {
           expect(adminResult, 409);
           assert.equal(row(dto).selected, true);
           assert.equal(savedOffering.isPublished, true);
-          assert.deepEqual(savedSchedule.selectedCourseIds.map(String), [String(candidate._id)]);
+          assert.deepEqual(savedSchedule.courseIds.map(String), [String(candidate._id)]);
           assert.equal(savedSchedule.__v, 1);
           assert.deepEqual(expect(await get(), 200), dto);
         } else {
@@ -784,7 +784,7 @@ test('draft course API on isolated MongoDB', async (t) => {
     const selected = await makeCourse({ creditHours: 20 });
     const selectedSlot = await makeSlot(await offer(selected));
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
-      selectedCourseIds: [selected._id], slotIds: [selectedSlot._id],
+      courseIds: [selected._id], slotIds: [selectedSlot._id],
     } });
     await WalletTransaction.create({ studentId: student._id, type: 'debit', amount: 10, reference: 'Before rollback', balanceAfter: 500 });
     await StudentWorkflowEvent.create({ studentId: student._id, termId: winter._id, scope: 'validation', state: 'Valid' });
@@ -811,7 +811,7 @@ test('draft course API on isolated MongoDB', async (t) => {
       const original = StudentSchedule.updateOne;
       let afterExternalChange, writes = 0;
       const mock = t.mock.method(StudentSchedule, 'updateOne', async function (...args) {
-        if (args[1]?.$addToSet?.selectedCourseIds) {
+        if (args[1]?.$addToSet?.courseIds) {
           writes++;
           // A separate API process can change these documents without sharing this process's mutex.
           await mutate();
@@ -823,7 +823,7 @@ test('draft course API on isolated MongoDB', async (t) => {
         assert.match(expect(await add(), 409).message, /addition was rolled back/i, name);
         assert.equal(writes, 1, name);
         const saved = await stored();
-        assert.deepEqual(saved.selectedCourseIds, originalSchedule.selectedCourseIds, name);
+        assert.deepEqual(saved.courseIds, originalSchedule.courseIds, name);
         assert.equal(saved.__v, 2, name);
         assert.ok(saved.updatedAt >= originalSchedule.updatedAt, name);
         assert.deepEqual(await snapshot(schedule._id), afterExternalChange, name);
@@ -842,19 +842,19 @@ test('draft course API on isolated MongoDB', async (t) => {
     const slot = await makeSlot(await offer(other));
     const originalSchedule = await stored();
     for (const [timing, change] of [
-      ['rollback write', { selectedCourseIds: [candidate._id, other._id] }],
+      ['rollback write', { courseIds: [candidate._id, other._id] }],
       ['rollback write', { slotIds: [slot._id] }],
       ['rollback write', { status: 'Ready for Student Review' }],
       ['rollback write', { __v: 2 }],
-      ['after add', { selectedCourseIds: [candidate._id, other._id], __v: 2 }],
-      ['after add', { selectedCourseIds: [candidate._id, other._id] }],
+      ['after add', { courseIds: [candidate._id, other._id], __v: 2 }],
+      ['after add', { courseIds: [candidate._id, other._id] }],
     ]) {
       await StudentSchedule.collection.replaceOne({ _id: schedule._id }, originalSchedule);
       await CourseOffering.collection.updateOne({ _id: offering._id }, { $set: { isPublished: true } });
       const original = StudentSchedule.updateOne;
       let afterIntervention, additions = 0, rollbacks = 0;
       const mock = t.mock.method(StudentSchedule, 'updateOne', async function (...args) {
-        if (args[1]?.$addToSet?.selectedCourseIds) {
+        if (args[1]?.$addToSet?.courseIds) {
           additions++;
           await CourseOffering.collection.updateOne({ _id: offering._id }, { $set: { isPublished: false } });
           const result = await original.apply(this, args);
@@ -863,7 +863,7 @@ test('draft course API on isolated MongoDB', async (t) => {
             afterIntervention = await snapshot();
           }
           return result;
-        } else if (args[1]?.$set?.selectedCourseIds) {
+        } else if (args[1]?.$set?.courseIds) {
           rollbacks++;
           // Intervene after the rollback snapshot has been read, before its conditional write.
           if (timing === 'rollback write') {
@@ -882,7 +882,7 @@ test('draft course API on isolated MongoDB', async (t) => {
         assert.match(body.message, /Concurrent changes prevented rollback.*review the draft/i);
         const saved = await stored();
         assert.equal(saved.__v, change.__v ?? 1);
-        assert.deepEqual(saved.selectedCourseIds, change.selectedCourseIds ?? [candidate._id]);
+        assert.deepEqual(saved.courseIds, change.courseIds ?? [candidate._id]);
         for (const [field, value] of Object.entries(change)) assert.deepEqual(saved[field], value);
       } finally {
         mock.mock.restore();

@@ -33,7 +33,7 @@ const removeSelection = async (context, course, version, session = null) => {
   if (slots.length !== course.assignedSlotCount) throw changed();
   if (slots.length && !session) throw new AppError(503, 'Assigned-slot removal requires a MongoDB transaction');
   const pull = {
-    ...(Array.isArray(schedule.selectedCourseIds) ? { selectedCourseIds: { $in: [
+    ...(Array.isArray(schedule.courseIds) ? { courseIds: { $in: [
       new mongoose.Types.ObjectId(course.id), new RegExp(`^${course.id}$`, 'i'),
     ] } } : {}),
     ...(slots.length ? { slotIds: { $in: slots.flatMap(({ _id }) => [_id, new RegExp(`^${_id}$`, 'i')]) } } : {}),
@@ -43,7 +43,7 @@ const removeSelection = async (context, course, version, session = null) => {
   const result = await StudentSchedule.collection.updateOne({
     _id: schedule._id, status: 'Draft', __v: version,
     updatedAt: schedule.updatedAt === undefined ? { $exists: false } : { $eq: schedule.updatedAt },
-    selectedCourseIds: schedule.selectedCourseIds === undefined ? { $exists: false } : { $eq: schedule.selectedCourseIds },
+    courseIds: schedule.courseIds === undefined ? { $exists: false } : { $eq: schedule.courseIds },
     slotIds: schedule.slotIds === undefined ? { $exists: false } : { $eq: schedule.slotIds },
     bachelorProject: { $eq: schedule.bachelorProject ?? null },
   }, { $pull: pull, $inc: { __v: 1 }, $set: { updatedAt } }, { session });
@@ -51,10 +51,10 @@ const removeSelection = async (context, course, version, session = null) => {
 
   if (session) {
     const saved = await StudentSchedule.collection.findOne({ _id: schedule._id }, {
-      session, projection: { selectedCourseIds: 1, slotIds: 1 },
+      session, projection: { courseIds: 1, slotIds: 1 },
     });
     if (!saved) throw changed();
-    const selectedIds = Array.isArray(saved.selectedCourseIds) ? saved.selectedCourseIds : [];
+    const selectedIds = Array.isArray(saved.courseIds) ? saved.courseIds : [];
     const slotIds = Array.isArray(saved.slotIds) ? saved.slotIds : [];
     if (selectedIds.some((id) => String(id).toLowerCase() === course.id) ||
         slotIds.some((id) => slots.some((slot) => String(slot._id) === String(id).toLowerCase()))) {
@@ -94,13 +94,13 @@ export const removeStudentDraftCourse = (req, res) => withTermMutation(req.body.
       if (!updated.schedule || !advisingOpen(updated.term) || stillSelected ||
           (record && !['current', 'passed'].includes(record.result))) {
         const { schedule } = context;
-        const expectedIds = schedule.selectedCourseIds.filter((id) => String(id).toLowerCase() !== courseId);
+        const expectedIds = schedule.courseIds.filter((id) => String(id).toLowerCase() !== courseId);
         const restored = await StudentSchedule.collection.updateOne({
           _id: schedule._id, status: 'Draft', __v: version + 1, updatedAt: removedAt,
-          selectedCourseIds: { $eq: expectedIds },
+          courseIds: { $eq: expectedIds },
           slotIds: schedule.slotIds === undefined ? { $exists: false } : { $eq: schedule.slotIds },
           bachelorProject: { $eq: schedule.bachelorProject ?? null },
-        }, { $set: { selectedCourseIds: schedule.selectedCourseIds, updatedAt: new Date() }, $inc: { __v: 1 } });
+        }, { $set: { courseIds: schedule.courseIds, updatedAt: new Date() }, $inc: { __v: 1 } });
         throw new AppError(409, restored.matchedCount === 1
           ? 'Removal rules changed while saving. The selection was restored; reload courses.'
           : 'Concurrent changes prevented rollback. Reload and review the draft before continuing.');

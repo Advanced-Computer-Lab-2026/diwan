@@ -80,7 +80,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
     maxCapacity: 30, assignedCount: 7, ...extra,
   });
   const makeSchedule = (extra = {}) => StudentSchedule.create({
-    studentId: student._id, termId: winter._id, selectedCourseIds: [], slotIds: [], status: 'Draft', ...extra,
+    studentId: student._id, termId: winter._id, courseIds: [], slotIds: [], status: 'Draft', ...extra,
   });
   const stored = (target = schedule) => StudentSchedule.collection.findOne({ _id: target._id });
   const snapshot = async () => {
@@ -354,7 +354,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
       termId: winter._id, major: 'CS', semester: 8, studyGroup: 1, slotIds: [slot._id], createdBy: coordinator._id,
     });
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
-      slotIds: [slot._id], selectedCourseIds: [candidate._id], templateId: template._id,
+      slotIds: [slot._id], courseIds: [candidate._id], templateId: template._id,
     } });
     await Student.updateOne({ _id: student._id }, { $push: { advisorHistory: {
       advisorId: assigned._id, assignedBy: coordinator._id, assignedAt: new Date('2026-01-01T12:00:00Z'),
@@ -392,12 +392,12 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
       assert.equal(saved.updatedAt.getTime(), Date.now());
       assert.equal(saved.status, 'Draft');
       assert.deepEqual(saved.slotIds, []);
-      assert.deepEqual(saved.selectedCourseIds, expectedIds);
+      assert.deepEqual(saved.courseIds, expectedIds);
       assert.deepEqual(expect(await list(coordinator)), listDto([itemDto(saved)]));
       assert.deepEqual(expect(await eligible(winter, coordinator)), dto);
       expect(await request('GET', `/api/schedules/me?termId=${winter._id}`, student), 404);
       const expected = before.find(([name]) => name === StudentSchedule.collection.name)[1].find(({ _id }) => String(_id) === String(schedule._id));
-      Object.assign(expected, { selectedCourseIds: expectedIds, __v: version, updatedAt: saved.updatedAt });
+      Object.assign(expected, { courseIds: expectedIds, __v: version, updatedAt: saved.updatedAt });
       assert.deepEqual(await snapshot(), before);
     }
     assert.equal(await StudentSchedule.countDocuments(), 1);
@@ -420,7 +420,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
   });
 
   await t.test('unknown GPA and invalid semesters yield null ordinary allowance and extra requirement without hiding drafts', async () => {
-    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { selectedCourseIds: [candidate._id] } });
+    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { courseIds: [candidate._id] } });
     for (const values of [
       ...[undefined, null, '2', false, NaN, Infinity, 0.69, 5.01].map((gpa) => ({ gpa, currentSemester: 8 })),
       ...[null, '8', 1, 2, 3.5, 0].map((currentSemester) => ({ gpa: 2, currentSemester })),
@@ -438,7 +438,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
   });
 
   await t.test('ordinary extra hours use the effective allowance and preserve selected, remaining and existing Add gates at boundaries', async () => {
-    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { selectedCourseIds: [candidate._id] } });
+    await StudentSchedule.updateOne({ _id: schedule._id }, { $set: { courseIds: [candidate._id] } });
     for (const [currentSemester, gpa, selected, allowed, required] of [
       [3, 0.7, 35, 34, 1], [4, 2, 35, 34, 1], [5, 2, 31, 30, 1], [6, 2, 31, 30, 1],
       [7, 2, 29, 28, 1], [8, 2, 23, 24, 0], [8, 2, 24, 24, 0], [8, 2, 25, 24, 1],
@@ -459,7 +459,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
     await offer(humanity);
     await Course.updateOne({ _id: candidate._id }, { $set: { creditHours: 6 } });
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
-      selectedCourseIds: [candidate._id, humanity._id],
+      courseIds: [candidate._id, humanity._id],
       bachelorProject: { selectedBy: advisor._id, selectedAt: new Date('2026-01-01T12:00:00Z') },
     } });
     for (const gpa of [2, null]) {
@@ -481,7 +481,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
     const tutorial = await makeSlot(offering, { type: 'Tutorial', lectureGroup: 1 });
     const otherSlot = await makeSlot(await offer(other));
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
-      selectedCourseIds: [candidate._id, candidate._id], slotIds: [lecture._id, tutorial._id, lecture._id, otherSlot._id],
+      courseIds: [candidate._id, candidate._id], slotIds: [lecture._id, tutorial._id, lecture._id, otherSlot._id],
     } });
     const dto = expect(await eligible());
     assertHours(dto, 28, 24, 4);
@@ -496,7 +496,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
     for (const kind of ['unknown course', 'missing slot', 'invalid hours']) {
       await StudentSchedule.collection.replaceOne({ _id: schedule._id }, {
         ...original,
-        selectedCourseIds: kind === 'unknown course' ? [new mongoose.Types.ObjectId()] : kind === 'invalid hours' ? [candidate._id] : [],
+        courseIds: kind === 'unknown course' ? [new mongoose.Types.ObjectId()] : kind === 'invalid hours' ? [candidate._id] : [],
         slotIds: kind === 'missing slot' ? [new mongoose.Types.ObjectId()] : [],
       });
       if (kind === 'invalid hours') await Course.collection.updateOne({ _id: candidate._id }, { $set: { creditHours: -1 } });
@@ -510,7 +510,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
   await t.test('activation always remains null despite wallet funds, payment history, deferral events and fake persisted approvals', async () => {
     await Course.updateOne({ _id: candidate._id }, { $set: { creditHours: 27 } });
     await StudentSchedule.collection.updateOne({ _id: schedule._id }, { $set: {
-      selectedCourseIds: [candidate._id], extraHoursApproved: true, extraHoursPaid: true, activatedExtraCreditHours: 10,
+      courseIds: [candidate._id], extraHoursApproved: true, extraHoursPaid: true, activatedExtraCreditHours: 10,
       approvedExtraHours: { status: 'Approved', creditHours: 10 },
     } });
     await Student.collection.updateOne({ _id: student._id }, { $set: {

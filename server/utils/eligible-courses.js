@@ -2,7 +2,7 @@ import { bachelorCompanions } from './bachelor-project.js';
 import { latestCourseRecords } from './mandatory-courses.js';
 
 export const getEligibleCourses = ({
-  student, term, courses, offerings, records, selectedCourseIds = [], bachelorProjectSelected = false,
+  student, term, courses, offerings, records, courseIds = [], bachelorProjectSelected = false,
 }) => {
   const idOf = (id) => {
     if (typeof id?.toHexString === 'function') return id.toHexString();
@@ -26,9 +26,9 @@ export const getEligibleCourses = ({
 
   const catalogue = new Map(courses.filter((course) => idOf(course?._id))
     .map((course) => [idOf(course._id), course]));
-  const selectedIds = new Set(selectedCourseIds.map(idOf).filter(Boolean));
+  const selectedIds = new Set(courseIds.map(idOf).filter(Boolean));
   // Preserve unresolved selections so the shared project policy can report them.
-  const selectedCourses = selectedCourseIds.map((id) => catalogue.get(idOf(id)) ?? null);
+  const selectedCourses = courseIds.map((id) => catalogue.get(idOf(id)) ?? null);
   if (bachelorProjectSelected) {
     unavailableReasons.push(...bachelorCompanions(selectedCourses).issues);
     if (unavailableReasons.length > 0) return { courses: [], unavailableReasons };

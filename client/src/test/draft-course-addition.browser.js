@@ -142,14 +142,14 @@ try {
     ...Object.entries(students).map(([key, target]) => ({
       studentId: target._id, termId: winter._id,
       status: key === 'processed' ? 'Processed' : 'Draft',
-      selectedCourseIds: key === 'project' ? [] : [courses.mandatory._id, courses.base._id],
+      courseIds: key === 'project' ? [] : [courses.mandatory._id, courses.base._id],
       slotIds: key === 'project' ? [] : key === 'mandatoryMissing' ? [mandatorySlot._id]
         : [mandatorySlot._id, unattendedSlot._id, tutorial._id],
       bachelorProject: key === 'project' ? { selectedBy: advisor._id, selectedAt: day(-1) } : null,
       createdAt: day(-2), updatedAt: day(-1),
     })),
     { studentId: student._id, termId: closed._id, status: 'Draft',
-      selectedCourseIds: [courses.mandatory._id, courses.slotOnly._id, courses.base._id], slotIds: [],
+      courseIds: [courses.mandatory._id, courses.slotOnly._id, courses.base._id], slotIds: [],
       createdAt: day(-400), updatedAt: day(-399) },
   ]);
   // Mongoose create initializes __v to zero; these drafts represent prior persisted selections.
@@ -332,7 +332,7 @@ try {
     const previous = expectedDb[collection][index];
     const current = after[collection].find(({ _id }) => _id === previous._id);
     expect(Date.parse(current.updatedAt)).toBeGreaterThan(Date.parse(previous.updatedAt));
-    const expected = { ...previous, selectedCourseIds: [...previous.selectedCourseIds, String(courses[key]._id)],
+    const expected = { ...previous, courseIds: [...previous.courseIds, String(courses[key]._id)],
       __v: previous.__v + 1, updatedAt: current.updatedAt };
     expect(current).toEqual(expected);
     const next = structuredClone(expectedDb);

@@ -127,7 +127,7 @@ export const createAdvisingDraftFixtures = async ({ password } = {}) => {
     // Req 73: the overbudget profile is a persisted invalid draft for repair, not a bypass in the add API.
     await add(StudentSchedule, `schedule:${profile.studentId}`, {
       studentId: student._id, termId, status: 'Draft', slotIds: [],
-      selectedCourseIds: profile.selected.map((code) => byCode.get(code)._id),
+      courseIds: profile.selected.map((code) => byCode.get(code)._id),
       bachelorProject: profile.bachelorProject ? { selectedBy: rania._id, selectedAt: now } : null,
     }, ['studentId', 'termId']);
   }
