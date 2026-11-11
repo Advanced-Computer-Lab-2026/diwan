@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
+import { Clock, ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const academicStaff = ['advisor', 'coordinator'];
 
@@ -39,6 +39,7 @@ export function getNavigation(user) {
       { to: '/advisors', title: 'Advisors', icon: BriefcaseBusiness, section: 'Advising system' },
       { to: '/advisor-assignments', title: 'Advisor assignments', icon: UserRoundCheck, section: 'Advising system' },
       { to: '/schedule-templates', title: 'Schedule templates', icon: CalendarRange, section: 'Scheduling' },
+      { to: '/mandatory-course-removals', title: 'Mandatory-course removals', icon: ListChecks, section: 'Requests' },
     );
   }
   if (user.role === 'administrator') {
@@ -48,6 +49,18 @@ export function getNavigation(user) {
       { to: '/course-offerings', title: 'Course offerings', icon: Files, section: 'Administration' },
       { to: '/user-accounts', title: 'User accounts', icon: UsersRound, section: 'Administration' },
     );
+  }
+  if (user.role === 'advising-student') {
+    navigation.push({ to: '/my-extra-hours-requests', title: 'Extra-hours requests', icon: Clock, section: 'Requests' });
+  }
+  if (academicStaff.includes(user.role)) {
+    navigation.push({ to: '/extra-hours-requests', title: 'Extra-hours requests', icon: Clock, section: 'Requests' });
+  }
+  if (user.role === 'advising-student') {
+    navigation.push({ to: '/my-exit-exam-requests', title: 'Exit-exam requests', icon: GraduationCap, section: 'Graduation' });
+  }
+  if (user.role === 'coordinator') {
+    navigation.push({ to: '/exit-exam-requests', title: 'Exit-exam requests', icon: GraduationCap, section: 'Graduation' });
   }
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
   return navigation.sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section));

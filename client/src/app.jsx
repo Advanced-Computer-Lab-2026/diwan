@@ -36,6 +36,18 @@ import CourseFormPage from './pages/course-form-page.jsx';
 import CourseImportPage from './pages/course-import-page.jsx';
 import TermsPage from './pages/terms-page.jsx';
 import TermFormPage from './pages/term-form-page.jsx';
+import AdvisingSchedulePage from './pages/advising-schedule-page.jsx';
+import MandatoryCourseRemovalsPage from './pages/mandatory-course-removals-page.jsx';
+import MandatoryCourseRemovalDetailPage from './pages/mandatory-course-removal-detail-page.jsx';
+import ExtraHoursRequestsPage from './pages/extra-hours-requests-page.jsx';
+import ExtraHoursRequestDetailPage from './pages/extra-hours-request-detail-page.jsx';
+import ExtraHoursRequestFormPage from './pages/extra-hours-request-form-page.jsx';
+import MyExtraHoursRequestsPage from './pages/my-extra-hours-requests-page.jsx';
+import MyExtraHoursRequestDetailPage from './pages/my-extra-hours-request-detail-page.jsx';
+import MyExitExamRequestsPage from './pages/my-exit-exam-requests-page.jsx';
+import ExitExamRequestFormPage from './pages/exit-exam-request-form-page.jsx';
+import ExitExamRequestsPage from './pages/exit-exam-requests-page.jsx';
+import ExitExamRequestDetailPage from './pages/exit-exam-request-detail-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -109,12 +121,19 @@ export default function App() {
               <Route path="advisors" element={<AdvisorsPage />} />
               <Route path="advisor-assignments" element={<AdvisorAssignmentsPage />} />
               <Route path="schedule-templates" element={<ScheduleTemplatesPage />} />
+              <Route path="mandatory-course-removals" element={<MandatoryCourseRemovalsPage />} />
+              <Route path="mandatory-course-removals/:removalId" element={<MandatoryCourseRemovalDetailPage />} />
+              <Route path="exit-exam-requests" element={<ExitExamRequestsPage />} />
+              <Route path="exit-exam-requests/:requestId" element={<ExitExamRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
+              <Route path="my-extra-hours-requests" element={<MyExtraHoursRequestsPage />} />
+              <Route path="my-exit-exam-requests" element={<MyExitExamRequestsPage />} />
+              <Route path="my-extra-hours-requests/:requestId" element={<MyExtraHoursRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />
@@ -142,6 +161,15 @@ export default function App() {
               <Route path="terms" element={<TermsPage />} />
               <Route path="terms/new" element={<TermFormPage />} />
               <Route path="terms/:termId/edit" element={<TermFormPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advisor', 'coordinator']} />}>
+              <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
+              <Route path="extra-hours-requests" element={<ExtraHoursRequestsPage />} />
+              <Route path="extra-hours-requests/:requestId" element={<ExtraHoursRequestDetailPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advisor']} />}>
+              <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
+              <Route path="students/:studentId/exit-exam-requests/new" element={<ExitExamRequestFormPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

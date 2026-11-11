@@ -1,0 +1,2 @@
+/* Exit-exam requests (pages/exit-exam-request-form-page.jsx) */
+.exit-exam-request-reason { width: 100%; min-height: 96px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; resize: vertical; }

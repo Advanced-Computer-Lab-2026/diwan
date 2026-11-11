@@ -38,6 +38,10 @@ export const advisingStudents = [
   { fullName: 'Hussein Elrayes', email: 'hussein.elrayes@student.guc.edu.eg', studentId: '61-18102', major: 'DMET', currentSemester: 6, gpa: 3.75, completedHours: 126, advisingReasons: ['probation'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
   { fullName: 'Ahmed Makhlouf', email: 'ahmed.ahmedmakhlouf@student.guc.edu.eg', studentId: '58-18103', major: 'CS', currentSemester: 9, gpa: 2.0, completedHours: 196, advisingReasons: ['unattendedCourses'], advisorEmail: 'dina.mansour@guc.edu.eg', isActive: true },
   { fullName: 'Bassel Abouyoussef', email: 'bassel.abouyoussef@student.guc.edu.eg', studentId: '64-18104', major: 'DMET', currentSemester: 4, gpa: 2.8, completedHours: 80, advisingReasons: ['transfer'], advisorEmail: null, isActive: true },
+  // Req 108 exit-exam demo: with Youssef, Salma and Hussein, every case is under one Advisor (Sherif Galal)
+  { fullName: 'Yara Mostafa', email: 'yara.mostafa@student.guc.edu.eg', studentId: '58-10321', major: 'CS', currentSemester: 9, gpa: 2.2, completedHours: 190, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
+  { fullName: 'Tamer Adel', email: 'tamer.adel@student.guc.edu.eg', studentId: '58-10654', major: 'CS', currentSemester: 9, gpa: 2.6, completedHours: 186, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
+  { fullName: 'Nada Hamed', email: 'nada.hamed@student.guc.edu.eg', studentId: '58-10765', major: 'CS', currentSemester: 9, gpa: 2.4, completedHours: 192, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
 ];
 
 // 10 normal students, for reqs 30-34 (templates, schedules, swaps)

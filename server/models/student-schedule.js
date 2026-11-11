@@ -9,7 +9,7 @@ const studentScheduleSchema = new mongoose.Schema(
     // Normal students: the group they're in. Advising students: null
     templateId: { type: ObjectId, ref: 'ScheduleTemplate', default: null },
     // Course selection survives incomplete drafts without assigned teaching slots.
-    selectedCourseIds: [{ type: ObjectId, ref: 'Course' }],
+    courseIds: [{ type: ObjectId, ref: 'Course' }],
     slotIds: [{ type: ObjectId, ref: 'Slot' }],
     // The parent term supplies the project's Winter/Spring season and academic year.
     bachelorProject: {
