@@ -10,7 +10,7 @@ function isReasons(reasons) {
   return Array.isArray(reasons) && reasons.every((reason) => typeof reason === 'string' && reason.trim());
 }
 
-function validateEligibleCourses(data, studentId, termId) {
+export function validateEligibleCourses(data, studentId, termId) {
   const student = data?.student;
   const draft = data?.draft;
   if (student?.studentId !== studentId || typeof student.fullName !== 'string' || !student.fullName.trim()

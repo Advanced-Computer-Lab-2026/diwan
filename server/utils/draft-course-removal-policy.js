@@ -2,7 +2,7 @@ import { latestCourseRecords } from './mandatory-courses.js';
 import { isAdvisingOpen } from './scheduling-preferences.js';
 
 export const getDraftCourseRemovalPolicy = ({
-  term, schedule, courses = [], records = [], slots = [], transactionsSupported = false,
+  term, schedule, courses = [], records = [], slots = [], transactionsSupported = false, removedCourseIds = [],
 }) => {
   const idOf = (value) => {
     const id = typeof value?.toHexString === 'function' ? value.toHexString() : value;
@@ -92,13 +92,14 @@ export const getDraftCourseRemovalPolicy = ({
     .map((record) => ({ ...record, courseId: idOf(record.courseId) })))
     .map((record) => [record.courseId, record]));
   const baseReasons = [...new Set(removalBlockingReasons)];
+  const removed = new Set(removedCourseIds.map(idOf));
   const selectedCourses = [...selectedIds].map((id) => {
     const course = catalogue.get(id);
     if (!course) selectionIssues.push(`Selected course ${id} is missing from the catalogue.`);
     const assigned = courseSlots.get(id) ?? [];
     const record = latest.get(id);
     const mandatory = !record || ['current', 'passed'].includes(record.result) ? false
-      : ['failed', 'unattended'].includes(record.result) ? true : null;
+      : ['failed', 'unattended'].includes(record.result) ? !removed.has(id) : null;
     const blockingReasons = [...baseReasons];
     if (mandatory === true) {
       blockingReasons.push('Mandatory courses with a latest failed or unattended result cannot be removed.');
