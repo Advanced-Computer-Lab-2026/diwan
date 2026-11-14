@@ -48,6 +48,10 @@ import MyExitExamRequestsPage from './pages/my-exit-exam-requests-page.jsx';
 import ExitExamRequestFormPage from './pages/exit-exam-request-form-page.jsx';
 import ExitExamRequestsPage from './pages/exit-exam-requests-page.jsx';
 import ExitExamRequestDetailPage from './pages/exit-exam-request-detail-page.jsx';
+import GraduationPlansPage from './pages/graduation-plans-page.jsx';
+import GraduationPlanDetailPage from './pages/graduation-plan-detail-page.jsx';
+import GraduationPlanFormPage from './pages/graduation-plan-form-page.jsx';
+import MyGraduationPlanPage from './pages/my-graduation-plan-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -134,6 +138,7 @@ export default function App() {
               <Route path="my-extra-hours-requests" element={<MyExtraHoursRequestsPage />} />
               <Route path="my-exit-exam-requests" element={<MyExitExamRequestsPage />} />
               <Route path="my-extra-hours-requests/:requestId" element={<MyExtraHoursRequestDetailPage />} />
+              <Route path="my-graduation-plan" element={<MyGraduationPlanPage />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />
@@ -166,10 +171,13 @@ export default function App() {
               <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
               <Route path="extra-hours-requests" element={<ExtraHoursRequestsPage />} />
               <Route path="extra-hours-requests/:requestId" element={<ExtraHoursRequestDetailPage />} />
+              <Route path="graduation-plans" element={<GraduationPlansPage />} />
+              <Route path="graduation-plans/:planId" element={<GraduationPlanDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advisor']} />}>
               <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
               <Route path="students/:studentId/exit-exam-requests/new" element={<ExitExamRequestFormPage />} />
+              <Route path="students/:studentId/graduation-plan" element={<GraduationPlanFormPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
