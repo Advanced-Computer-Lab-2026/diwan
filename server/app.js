@@ -25,6 +25,7 @@ import advisingScheduleRoutes from './routes/advising-schedule-routes.js';
 import mandatoryCourseRemovalRoutes from './routes/mandatory-course-removal-routes.js';
 import extraHoursRequestRoutes from './routes/extra-hours-request-routes.js';
 import exitExamRequestRoutes from './routes/exit-exam-request-routes.js';
+import graduationPlanRoutes from './routes/graduation-plan-routes.js';
 
 const app = express();
 
@@ -63,4 +64,5 @@ app.use('/api/advising-schedules', advisingScheduleRoutes);
 app.use('/api/mandatory-course-removals', mandatoryCourseRemovalRoutes);
 app.use('/api/extra-hours-requests', extraHoursRequestRoutes);
 app.use('/api/exit-exam-requests', exitExamRequestRoutes);
+app.use('/api/graduation-plans', graduationPlanRoutes);
 export default app;
