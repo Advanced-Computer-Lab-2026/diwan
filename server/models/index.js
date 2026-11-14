@@ -20,3 +20,4 @@ import './student-workflow-event.js';
 import './mandatory-course-removal.js';
 import './extra-hours-request.js';
 import './exit-exam-request.js';
+import './graduation-plan.js';
