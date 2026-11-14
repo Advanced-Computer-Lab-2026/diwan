@@ -1,14 +1,20 @@
 import AcademicTerm from '../models/academic-term.js';
+import Advisor from '../models/advisor.js';
 import ExitExamRequest from '../models/exit-exam-request.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
-import GraduationPlan from '../models/graduation-plan.js';
+import GraduationPlan, { GRADUATION_PLAN_STATUSES } from '../models/graduation-plan.js';
 import Student from '../models/student.js';
 import { buildAcademicHistory } from '../utils/academic-history.js';
 import AppError from '../utils/app-error.js';
 import { getAllowance } from '../utils/credit-hours.js';
 import { nextTerms } from '../utils/exit-exam.js';
 import { entryProblems, planIssues } from '../utils/graduation-plan.js';
+import { notify } from '../utils/notify.js';
 
+const PAGE_SIZE = 25;
+const DAY = 86400000;
+// Req 110-111: what a Coordinator can see. Private drafts are left out.
+const SUBMITTED_STATUSES = ['Submitted', 'Accepted'];
 const STUDENT_FIELDS = 'studentId fullName email major currentSemester gpa advisorId';
 // Req 103: extra hours count toward a term's limit only once they are active (paid or deferred)
 const ACTIVE_SETTLEMENTS = ['Paid', 'Deferred to Next Installment'];
@@ -176,4 +182,87 @@ export const submitGraduationPlan = async (req, res) => {
   );
   if (!plan) throw new AppError(409, 'This plan changed or was already submitted. Reload and try again.');
   return sendPlan(res, plan._id);
+};
+
+// Req 110-112: an Advisor sees their own plans; a Coordinator sees every submitted plan, never drafts
+export const listGraduationPlans = async (req, res) => {
+  const { q, status, advisor, from, to, page } = req.validated;
+  const isCoordinator = req.user.role === 'coordinator';
+  const visible = isCoordinator ? SUBMITTED_STATUSES : GRADUATION_PLAN_STATUSES;
+  const filter = { status: { $in: status ? visible.filter((value) => value === status) : visible } };
+  if (!isCoordinator) filter.createdBy = req.user._id;
+  else if (advisor) filter.createdBy = advisor;
+  // Req 111: the "to" day is included in full
+  if (from || to) filter.submittedAt = { ...(from && { $gte: from }), ...(to && { $lt: new Date(to.getTime() + DAY) }) };
+  if (q) {
+    // Req 112: a student ID, or the Advisor's name or GUC email
+    const pattern = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
+    const [studentIds, advisorIds] = await Promise.all([
+      Student.find({ studentId: pattern }).distinct('_id'),
+      Advisor.find({ $or: [{ fullName: pattern }, { email: pattern }] }).distinct('_id'),
+    ]);
+    filter.$or = [{ studentId: { $in: studentIds } }, { createdBy: { $in: advisorIds } }];
+  }
+
+  const [items, total, advisorIds] = await Promise.all([
+    populatePlan(GraduationPlan.find(filter).sort({ submittedAt: -1, updatedAt: -1, _id: 1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)).lean(),
+    GraduationPlan.countDocuments(filter),
+    isCoordinator ? GraduationPlan.distinct('createdBy', { status: { $in: SUBMITTED_STATUSES } }) : [],
+  ]);
+  const advisors = await Advisor.find({ _id: { $in: advisorIds } }).select('fullName').sort({ fullName: 1 }).lean();
+  return res.json({
+    items: items.map(graduationPlanDto),
+    total,
+    page,
+    pageSize: PAGE_SIZE,
+    filterOptions: { advisor: [{ value: '', label: 'All advisors' }, ...advisors.map(({ _id, fullName }) => ({ value: String(_id), label: fullName }))] },
+  });
+};
+
+// Req 110: one plan. Drafts only for their creating Advisor (req 106).
+export const getGraduationPlan = async (req, res) => {
+  const plan = await populatePlan(GraduationPlan.findById(req.validated.id)).lean();
+  const isOwner = plan && String(plan.createdBy._id) === String(req.user._id);
+  if (!plan || (plan.status === 'Draft' && !isOwner)) throw new AppError(404, 'Graduation plan not found');
+  if (req.user.role === 'advisor' && !isOwner) throw new AppError(403, 'This plan was created by another advisor');
+  return res.json({ plan: graduationPlanDto(plan) });
+};
+
+// Req 113: accept, or reject back to the Advisor as a private draft. Only the first decision succeeds.
+export const decideGraduationPlan = async (req, res) => {
+  const { decision, responseNote } = req.body;
+  const existing = await GraduationPlan.findById(req.params.id).select('studentId status entries').lean();
+  if (!existing || existing.status === 'Draft') throw new AppError(404, 'Graduation plan not found');
+  if (existing.status !== 'Submitted') throw new AppError(409, 'This plan has already been decided');
+  const student = await Student.findById(existing.studentId).select(STUDENT_FIELDS).lean();
+
+  if (decision === 'Accepted') {
+    const issues = planIssues({ ...(await loadPlanContext(student)), entries: plainEntries(existing.entries) });
+    if (issues.length) throw new AppError(409, `Cannot accept: ${issues[0].message}`);
+  }
+
+  const plan = await GraduationPlan.findOneAndUpdate(
+    { _id: existing._id, status: 'Submitted' },
+    {
+      $set: { status: decision === 'Accepted' ? 'Accepted' : 'Draft', decidedBy: req.user._id, decidedAt: new Date(), responseNote },
+      $push: { history: { action: decision, actor: req.user._id, note: responseNote } },
+    },
+    { returnDocument: 'after' },
+  );
+  if (!plan) throw new AppError(409, 'This plan has already been decided');
+
+  // Req 117: the student is told about the decision; the Advisor is told too
+  await notify(student._id, decision === 'Accepted'
+    ? 'Your graduation plan was accepted.'
+    : 'Your graduation plan was returned to your Advisor for changes.');
+  await notify(plan.createdBy, `${student.fullName} (${student.studentId}): the graduation plan was ${decision.toLowerCase()}.`);
+  return sendPlan(res, plan._id);
+};
+
+// Req 114: the logged-in advising student's plan, only once accepted
+export const getMyGraduationPlan = async (req, res) => {
+  if (req.user.studentType !== 'Advising') throw new AppError(403, 'Graduation plans are only for advising students');
+  const plan = await populatePlan(GraduationPlan.findOne({ studentId: req.user._id, status: 'Accepted' })).lean();
+  if (!plan) throw new AppError(404, 'You do not have an accepted graduation plan yet');
+  return res.json({ plan: graduationPlanDto(plan) });
 };

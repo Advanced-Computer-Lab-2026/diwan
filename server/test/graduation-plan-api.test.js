@@ -13,9 +13,11 @@ import Course from '../models/course.js';
 import ExitExamRequest from '../models/exit-exam-request.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
 import GraduationPlan from '../models/graduation-plan.js';
+import Notification from '../models/notification.js';
 import Student from '../models/student.js';
 
-// Req 103-107: an Advisor creates, saves, updates, deletes and submits a graduation plan
+// Req 103-107: an Advisor creates, saves, updates, deletes and submits a graduation plan.
+// Req 110-114: Coordinators view, filter, search and decide; the student sees the accepted plan.
 test('graduation plan API', async (t) => {
   // 1. Start the app on a throwaway in-memory database
   process.env.JWT_SECRET = 'isolated-test-signing-key-not-a-production-credential';
@@ -208,6 +210,100 @@ test('graduation plan API', async (t) => {
     const student = await makeStudent();
     const { body } = await create(student, validEntries());
     const [one, two] = await Promise.all([submit(body.plan), submit(body.plan)]);
+    assert.deepEqual([one.status, two.status].sort(), [200, 409]);
+  });
+
+  // Req 110-114: viewing, filtering, searching and deciding submitted plans
+  const laila = await Advisor.create({ fullName: 'Laila Hassan', email: 'laila.hassan@guc.edu.eg', passwordHash, inAdvisingSystem: true });
+  const submittedPlan = async (actor = laila) => {
+    const student = await makeStudent({ advisorId: actor._id });
+    const { body } = await create(student, validEntries(), actor);
+    return { student, plan: (await submit(body.plan, actor)).body.plan };
+  };
+  const list = (query, actor = coordinator) => call('GET', `/api/graduation-plans?${new URLSearchParams(query)}`, actor);
+  const decide = (plan, decision, responseNote = 'Checked against the curriculum.') =>
+    call('PATCH', `/api/graduation-plans/${plan.id}/decision`, coordinator, { decision, responseNote });
+
+  await t.test('coordinators see submitted plans only; advisors see their own plans (req 110)', async () => {
+    const { plan } = await submittedPlan();
+    const draftStudent = await makeStudent({ advisorId: laila._id });
+    const draft = (await create(draftStudent, [], laila)).body.plan;
+
+    const coordinatorList = await list({ advisor: String(laila._id) });
+    assert.equal(coordinatorList.status, 200);
+    assert.deepEqual(coordinatorList.body.items.map(({ id }) => id), [plan.id]);
+    assert.ok(coordinatorList.body.filterOptions.advisor.some(({ label }) => label === 'Laila Hassan'));
+    assert.equal((await call('GET', `/api/graduation-plans/${draft.id}`, coordinator)).status, 404);
+    assert.equal((await call('GET', `/api/graduation-plans/${plan.id}`, coordinator)).status, 200);
+
+    const own = await list({}, laila);
+    assert.deepEqual(own.body.items.map(({ id }) => id).sort(), [plan.id, draft.id].sort());
+    assert.ok(!(await list({}, advisor)).body.items.some(({ id }) => id === plan.id));
+    assert.equal((await call('GET', `/api/graduation-plans/${plan.id}`, advisor)).status, 403);
+    assert.equal((await list({}, admin)).status, 403);
+    assert.equal((await list({}, draftStudent)).status, 403);
+  });
+
+  await t.test('filters by status, advisor and submission date (req 111)', async () => {
+    const { plan } = await submittedPlan();
+    const byStatus = await list({ advisor: String(laila._id), status: 'Submitted' });
+    assert.ok(byStatus.body.items.some(({ id }) => id === plan.id));
+    assert.equal((await list({ advisor: String(laila._id), status: 'Accepted' })).body.items.some(({ id }) => id === plan.id), false);
+    assert.equal((await list({ status: 'Draft' })).body.total, 0);
+    const today = new Date().toISOString().slice(0, 10);
+    assert.ok((await list({ advisor: String(laila._id), from: today, to: today })).body.items.some(({ id }) => id === plan.id));
+    assert.equal((await list({ from: '2020-01-01', to: '2020-01-31' })).body.total, 0);
+    assert.equal((await list({ from: today, to: '2020-01-01' })).status, 400);
+  });
+
+  await t.test('searches by student ID or the advisor name or email (req 112)', async () => {
+    const { student, plan } = await submittedPlan();
+    for (const q of [student.studentId, 'laila', 'LAILA.HASSAN@guc']) {
+      assert.ok((await list({ q })).body.items.some(({ id }) => id === plan.id), q);
+    }
+    assert.equal((await list({ q: 'nobody-matches' })).body.total, 0);
+    assert.equal((await list({ q: '.*' })).body.total, 0);
+  });
+
+  await t.test('acceptance shows the plan to the student (reqs 113-114)', async () => {
+    const { student, plan } = await submittedPlan();
+    assert.equal((await call('GET', '/api/graduation-plans/me', student)).status, 404);
+    assert.equal((await call('PATCH', `/api/graduation-plans/${plan.id}/decision`, laila, { decision: 'Accepted', responseNote: 'x' })).status, 403);
+    assert.equal((await decide(plan, 'Accepted', '')).status, 400);
+
+    const accepted = await decide(plan, 'Accepted');
+    assert.equal(accepted.status, 200);
+    assert.equal(accepted.body.plan.status, 'Accepted');
+    assert.equal(accepted.body.plan.decidedBy, 'Coordinator');
+    const mine = await call('GET', '/api/graduation-plans/me', student);
+    assert.equal(mine.status, 200);
+    assert.equal(mine.body.plan.entries.length, 3);
+    assert.ok(await Notification.exists({ userId: student._id, message: 'Your graduation plan was accepted.' }));
+    assert.equal((await decide(plan, 'Rejected')).status, 409);
+  });
+
+  await t.test('rejection returns the plan to its advisor as a private draft (req 113)', async () => {
+    const { student, plan } = await submittedPlan();
+    const rejected = await decide(plan, 'Rejected', 'Move CSEN 603 to Summer.');
+    assert.equal(rejected.body.plan.status, 'Draft');
+    assert.equal(rejected.body.plan.responseNote, 'Move CSEN 603 to Summer.');
+    assert.deepEqual(rejected.body.plan.history.map(({ action }) => action), ['Submitted', 'Rejected']);
+    assert.equal((await call('GET', `/api/graduation-plans/${plan.id}`, coordinator)).status, 404);
+    assert.equal((await call('GET', '/api/graduation-plans/me', student)).status, 404);
+    assert.ok(await Notification.exists({ userId: laila._id }));
+    // The advisor corrects and resubmits it
+    assert.equal((await update(plan, validEntries(), laila)).status, 200);
+    assert.equal((await submit(plan, laila)).status, 200);
+  });
+
+  await t.test('normal students have no graduation plan', async () => {
+    const normal = await makeStudent({ studentType: 'Normal', advisorId: null });
+    assert.equal((await call('GET', '/api/graduation-plans/me', normal)).status, 403);
+  });
+
+  await t.test('two decisions at once: only one succeeds', async () => {
+    const { plan } = await submittedPlan();
+    const [one, two] = await Promise.all([decide(plan, 'Accepted'), decide(plan, 'Rejected')]);
     assert.deepEqual([one.status, two.status].sort(), [200, 409]);
   });
 });
