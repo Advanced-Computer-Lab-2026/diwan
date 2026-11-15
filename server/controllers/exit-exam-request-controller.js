@@ -5,8 +5,7 @@ import ExitExamRequest from '../models/exit-exam-request.js';
 import Student from '../models/student.js';
 import AppError from '../utils/app-error.js';
 import { exitExamRecord, nextTerms } from '../utils/exit-exam.js';
-import { notifyExitExamRequested } from '../utils/notifications.js';
-import { notify } from '../utils/notify.js';
+import { notifyExitExamDecided, notifyExitExamRequested } from '../utils/notifications.js';
 
 const courseDto = (course) => ({ id: String(course._id), code: course.code, name: course.name, creditHours: course.creditHours });
 const PAGE_SIZE = 25;
@@ -150,7 +149,7 @@ export const decideExitExamRequest = async (req, res) => {
 
   const request = await populateRequest(ExitExamRequest.findById(decided._id)).lean();
   // Req 117: the student is told about the decision
-  await notify(decided.studentId, `Your exit-exam request for ${request.course?.code ?? request.courseId.code} was ${decision.toLowerCase()}.`);
+  await notifyExitExamDecided({ student: decided.studentId, decision, courseCode: request.courseId.code, responseNote });
   return res.json({ request: exitExamRequestDto(request) });
 };
 

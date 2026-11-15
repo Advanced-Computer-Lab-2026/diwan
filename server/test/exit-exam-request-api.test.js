@@ -271,4 +271,13 @@ test('exit-exam request API', async (t) => {
     assert.equal(await Notification.countDocuments({ userId: inactive._id }), 0);
     assert.equal(await Notification.countDocuments({ userId: coordinator._id }), await ExitExamRequest.countDocuments());
   });
+  // Req 117
+  await t.test('the student is told about the decision with the note and a link to their requests', async () => {
+    const { student, id } = await requestFor();
+    await decide(id, 'Rejected', coordinator, 'Place it in the Summer term.');
+    const notices = await Notification.find({ userId: student._id }).lean();
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].link, '/my-exit-exam-requests');
+    assert.equal(notices[0].message, 'Your exit-exam request for CSEN 501 was rejected. Your advisor will place the course in a term instead. Note: Place it in the Summer term.');
+  });
 });

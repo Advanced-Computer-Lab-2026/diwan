@@ -10,7 +10,7 @@ import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import AppError from '../utils/app-error.js';
 import { getAllowance, getStandardAllowance } from '../utils/credit-hours.js';
 import { getExtraHoursLimit, isProbation, pricePerHour, priceExtraHours } from '../utils/extra-hours-pricing.js';
-import { notifyExtraHoursRequested } from '../utils/notifications.js';
+import { notifyExtraHoursDecided, notifyExtraHoursRequested } from '../utils/notifications.js';
 import { advisingTerm } from '../utils/scheduling-preferences.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
@@ -297,6 +297,11 @@ export const decideExtraHoursRequest = async (req, res) => {
   await StudentWorkflowEvent.create({ ...base, scope: 'approval', state: 'Resolved' });
   if (isApproved) await StudentWorkflowEvent.create({ ...base, scope: 'paymentChoice', state: 'Awaiting Payment Choice' });
 
+  // Req 117: the student is told about the decision and, when approved, what to pay
+  const { totalHours, totalCost } = priceExtraHours(existing.courses);
+  await notifyExtraHoursDecided({
+    student: request.studentId, decision, hours: totalHours, total: totalCost, responseNote, link: `/my-extra-hours-requests/${request._id}`,
+  });
   const decided = await populateRequest(ExtraHoursRequest.findById(request._id)).lean();
   return res.json({ request: extraHoursRequestDto(decided) });
 };

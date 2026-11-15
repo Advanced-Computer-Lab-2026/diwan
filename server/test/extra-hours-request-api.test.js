@@ -287,6 +287,19 @@ test('extra-hours request API', async (t) => {
     assert.equal(await Notification.countDocuments({ userId: coordinator._id }), before + 1);
   });
 
+  // Req 117
+  await t.test('the student is told about the decision, with the hours, cost and a link to the request', async () => {
+    const approved = await Notification.find({ userId: student._id }).lean();
+    assert.equal(approved.length, 1);
+    assert.equal(approved[0].link, `/my-extra-hours-requests/${firstId}`);
+    assert.equal(approved[0].message, 'Your extra-hours request for 3 credit hours was approved. Choose to pay EGP 2,800.00 now or add it to your next installment. Note: Checked.');
+    const owner = await makeStudent();
+    const { body } = await send(advisor, owner, [fresh]);
+    await decide(body.request.id, 'Rejected', coordinator, 'Not needed this term.');
+    const rejected = await Notification.findOne({ userId: owner._id }).lean();
+    assert.equal(rejected.message, 'Your extra-hours request for 1 credit hour was rejected. Note: Not needed this term.');
+  });
+
   await t.test('requests and decisions are refused after the advising deadline day', async () => {
     const owner = await makeStudent();
     const { body } = await send(advisor, owner, [fresh]);
