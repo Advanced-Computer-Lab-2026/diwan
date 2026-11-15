@@ -12,7 +12,8 @@ export const nextInstallment = ({ season, academicYear }) => {
 
 // Req 99-100: search by student ID, request ID, transaction or deferred-charge reference; dates are Cairo days
 export const matchesFinancialRecordFilters = (record, { q = '', from, to } = {}) => {
-  const day = cairoDay.format(new Date(record.createdAt));
+  // Use the same date the UI/CSV show (paidAt / confirmedAt), not createdAt
+  const day = cairoDay.format(new Date(record.date));
   if (from && day < from) return false;
   if (to && day > to) return false;
   const search = q.trim().toLowerCase();

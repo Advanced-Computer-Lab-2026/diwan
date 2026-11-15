@@ -139,11 +139,12 @@ describe('extra-hours payments', () => {
 describe('extra-hours financial records', () => {
   it('lists records and sends the filters to the server', async () => {
     const fetch = mockApi(coordinator, {
-      'GET /api/financial-records?page=1': () => response(page([record(), deferred])),
+      'GET /api/financial-records?page=1': () => response(page([record({ canReverse: true }), deferred])),
       'GET /api/financial-records?settlementOption=Next+Installment&page=1': () => response(page([deferred])),
     });
     mount('/financial-records');
     expect(await screen.findByText('PAY-00000000A1')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).getByText('Refund requested')).toBeInTheDocument();
     expect(within(screen.getByRole('table')).getByText('Deferred to Next Installment')).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Settlement option'), { target: { value: 'Next Installment' } });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/financial-records?settlementOption=Next+Installment&page=1', expect.anything()));

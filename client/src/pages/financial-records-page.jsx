@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Download } from 'lucide-react';
+import { ArrowRight, Upload } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
@@ -12,6 +12,7 @@ import { exportFinancialRecords, listFinancialRecords } from '../services/financ
 import { formatDateTime, formatEgp } from '../utils/format.js';
 import '../styles/financial-records.css';
 
+const reversalLabel = (row) => (row.canReverse ? (row.kind === 'Payment' ? 'Refund requested' : 'Cancellation requested') : null);
 const toOptions = (allLabel, values) => [{ value: '', label: allLabel }, ...values.map((value) => ({ value, label: value }))];
 const STATUS_OPTIONS = toOptions('All statuses', ['Paid', 'Deferred to Next Installment', 'Pending', 'Failed', 'Cancelled', 'Refunded']);
 const OPTION_OPTIONS = toOptions('All options', ['Pay Now', 'Next Installment']);
@@ -23,7 +24,7 @@ const COLUMNS = [
   { key: 'request', label: 'Request', render: (row) => <><span className="course-code">{row.request.courses.map(({ code }) => code).join(', ')}</span><div className="muted">{row.request.id}</div></> },
   { key: 'amount', label: 'Amount', render: (row) => formatEgp(row.amount) },
   { key: 'option', label: 'Settlement option', render: (row) => row.settlementOption },
-  { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
+  { key: 'status', label: 'Status', render: (row) => <span className="financial-record-status"><StatusBadge status={row.status} />{reversalLabel(row) && <StatusBadge status={reversalLabel(row)} />}</span> },
   { key: 'date', label: 'Date', render: (row) => <time dateTime={row.date}>{formatDateTime(row.date)}</time> },
   {
     key: 'open',
@@ -69,7 +70,7 @@ export default function FinancialRecordsPage() {
         backLabel="Back to overview"
         actions={(
           <button type="button" className="button button-primary" onClick={download} disabled={exporting || !data?.total}>
-            <Download size={16} aria-hidden="true" />{exporting ? 'Exporting...' : 'Export records'}
+            <Upload size={16} aria-hidden="true" />{exporting ? 'Exporting...' : 'Export records'}
           </button>
         )}
       />

@@ -123,12 +123,15 @@ const writePaymentEvent = (request, state) => StudentWorkflowEvent.create({
 
 const studentLabel = (student) => `${student.fullName} (${student.studentId})`;
 
-// Req 91-92: paying or deferring adds the approved courses to the student's draft for that term
+// Req 91-92: paying or deferring adds the approved courses to any unprocessed advising schedule for that term
 const activateExtraHours = async (request, eventState, message) => {
-  await StudentSchedule.updateOne(
-    { studentId: request.studentId, termId: request.termId, status: 'Draft' },
+  const updated = await StudentSchedule.findOneAndUpdate(
+    { studentId: request.studentId, termId: request.termId, status: { $ne: 'Processed' } },
     { $addToSet: { courseIds: { $each: request.courses.map(({ courseId }) => courseId) } }, $inc: { __v: 1 } },
   );
+  if (!updated) {
+    throw new AppError(409, 'An unprocessed advising schedule for this term is required before extra hours can be activated');
+  }
   await writePaymentEvent(request, eventState);
   const student = await Student.findById(request.studentId).select('studentId fullName advisorId').lean();
   if (student?.advisorId) await notify(student.advisorId, `${studentLabel(student)} ${message}`);
@@ -146,9 +149,15 @@ export const loadPayableRequest = async (student, requestId) => {
       : 'Only an approved extra-hours request can be paid');
   }
   const term = await AcademicTerm.findById(request.termId).select('season academicYear advisingDeadline').lean();
-  // Req 91-92: settling adds courses to the advising draft, so it closes with advising
+  // Req 91-92: settling adds courses to the advising schedule, so it closes with advising
   if (!term || !isDeadlineOpen(term.advisingDeadline)) throw new AppError(409, 'The advising period for this term is closed');
   if (isProbation(student)) throw new AppError(409, 'Probation students cannot receive extra hours');
+  // Match revoke: a Processed schedule cannot receive courses; refuse before charging
+  const schedule = await StudentSchedule.findOne({ studentId: student._id, termId: request.termId }).select('status').lean();
+  if (!schedule) throw new AppError(409, 'An advising schedule for this term is required before settling extra hours');
+  if (schedule.status === 'Processed') {
+    throw new AppError(409, "The student's schedule is already processed. Reopen it before settling extra hours");
+  }
   return { request, term, amount: priceExtraHours(request.courses).totalCost };
 };
 
@@ -191,11 +200,23 @@ export const payFromWallet = async (student, { request, amount }) => {
     await Payment.deleteOne({ _id: payment._id });
     throw new AppError(409, 'This request was settled in the meantime');
   }
+  const walletReference = `Payment ${payment.reference}: extra-hours request ${request._id}`;
   await WalletTransaction.create({
-    studentId: student._id, type: 'debit', amount, reference: `Payment ${payment.reference}: extra-hours request ${request._id}`, balanceAfter: wallet.walletBalance,
+    studentId: student._id, type: 'debit', amount, reference: walletReference, balanceAfter: wallet.walletBalance,
   });
   await Payment.updateOne({ _id: payment._id }, { $set: { status: 'Paid', paidAt: new Date() } });
-  await activateExtraHours(claimed, 'Resolved', `paid ${egp(amount)} for extra hours from their wallet. The hours are now active.`);
+  try {
+    await activateExtraHours(claimed, 'Resolved', `paid ${egp(amount)} for extra hours from their wallet. The hours are now active.`);
+  } catch (error) {
+    await Payment.deleteOne({ _id: payment._id });
+    await WalletTransaction.deleteOne({ studentId: student._id, reference: walletReference });
+    await Student.updateOne({ _id: student._id }, { $inc: { walletBalance: amount } });
+    await ExtraHoursRequest.updateOne(
+      { _id: request._id, settlementStatus: 'Paid' },
+      { $set: { settlementOption: null, settlementStatus: 'Awaiting Payment Choice' }, $pop: { history: 1 } },
+    );
+    throw error;
+  }
   return payment._id;
 };
 
@@ -219,7 +240,16 @@ export const deferRequest = async (student, { request, term, amount }) => {
     );
     throw error;
   }
-  await activateExtraHours(claimed, 'Deferred to Next Installment', `added ${egp(amount)} for extra hours to their next installment. The hours are now active.`);
+  try {
+    await activateExtraHours(claimed, 'Deferred to Next Installment', `added ${egp(amount)} for extra hours to their next installment. The hours are now active.`);
+  } catch (error) {
+    await DeferredCharge.deleteOne({ _id });
+    await ExtraHoursRequest.updateOne(
+      { _id: request._id, settlementStatus: 'Deferred to Next Installment' },
+      { $set: { settlementOption: null, settlementStatus: 'Awaiting Payment Choice' }, $pop: { history: 1 } },
+    );
+    throw error;
+  }
   return _id;
 };
 
@@ -261,7 +291,21 @@ const finishPaidGatewayPayment = async (payment, gatewayReference) => {
     await creditWallet(payment.studentId, payment.amount, `Refund ${payment.reference}: the request was already settled`);
     return;
   }
-  await activateExtraHours(claimed, 'Resolved', `paid ${egp(payment.amount)} for extra hours through the payment gateway. The hours are now active.`);
+  try {
+    await activateExtraHours(claimed, 'Resolved', `paid ${egp(payment.amount)} for extra hours through the payment gateway. The hours are now active.`);
+  } catch (error) {
+    // Gateway already took the money; put it in the wallet and reopen the request if the schedule cannot take the courses
+    await Payment.updateOne({ _id: payment._id }, { $set: { status: 'Refunded' } });
+    await ExtraHoursRequest.updateOne(
+      { _id: payment.requestId, settlementStatus: 'Paid' },
+      {
+        $set: { settlementOption: null, settlementStatus: 'Awaiting Payment Choice' },
+        $pop: { history: 1 },
+      },
+    );
+    await creditWallet(payment.studentId, payment.amount, `Refund ${payment.reference}: the advising schedule could not take the courses`);
+    throw error;
+  }
 };
 
 // Req 93: a declined payment marks the request Failed so the student can retry; a cancelled one leaves it as it was

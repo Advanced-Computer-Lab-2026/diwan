@@ -31,9 +31,9 @@ test('search matches student ID, request ID and both references, ignoring case',
   assert.equal(matchesFinancialRecordFilters(record(), {}), true);
 });
 
-test('date filters use Cairo calendar days and include both ends', () => {
+test('date filters use Cairo calendar days on the displayed date and include both ends', () => {
   // 23:30 UTC on 2 Nov is already 3 Nov in Cairo
-  const late = record({ createdAt: '2026-11-02T23:30:00.000Z' });
+  const late = record({ date: '2026-11-02T23:30:00.000Z', createdAt: '2026-11-01T12:00:00.000Z' });
   assert.equal(matchesFinancialRecordFilters(late, { from: '2026-11-03', to: '2026-11-03' }), true);
   assert.equal(matchesFinancialRecordFilters(late, { to: '2026-11-02' }), false);
   assert.equal(matchesFinancialRecordFilters(late, { from: '2026-11-04' }), false);

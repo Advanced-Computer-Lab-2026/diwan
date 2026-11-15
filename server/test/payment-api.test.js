@@ -128,6 +128,34 @@ test('payment API', async (t) => {
     assert.equal((await pay(student, request)).status, 409);
   });
 
+  await t.test('paying also activates courses when the schedule is Ready for Student Review', async () => {
+    const student = await makeStudent();
+    await StudentSchedule.updateOne(
+      { studentId: student._id, termId: term._id },
+      { $set: { status: 'Ready for Student Review' } },
+    );
+    const request = await approve(student);
+    const { status } = await pay(student, request);
+    assert.equal(status, 201);
+    assert.ok((await draftOf(student)).includes(String(extra._id)));
+    assert.equal((await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).lean()).status, 'Ready for Student Review');
+  });
+
+  await t.test('settling is refused when the schedule is missing or already processed', async () => {
+    const student = await makeStudent();
+    await StudentSchedule.deleteOne({ studentId: student._id, termId: term._id });
+    const missing = await pay(student, await approve(student));
+    assert.equal(missing.status, 409);
+    assert.match(missing.body.message, /advising schedule/);
+    assert.equal(await balanceOf(student), 5000);
+
+    await StudentSchedule.create({ studentId: student._id, termId: term._id, courseIds: [baseCourse._id], status: 'Processed' });
+    const processed = await pay(student, await approve(student));
+    assert.equal(processed.status, 409);
+    assert.match(processed.body.message, /already processed/);
+    assert.equal(await balanceOf(student), 5000);
+  });
+
   await t.test('a wallet that cannot cover the amount is refused and nothing changes', async () => {
     const student = await makeStudent({ walletBalance: 1000 });
     const request = await approve(student);

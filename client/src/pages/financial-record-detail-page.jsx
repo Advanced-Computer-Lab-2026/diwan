@@ -66,7 +66,7 @@ export default function FinancialRecordDetailPage() {
         {record && (
           <>
             <section className="panel" aria-labelledby="record-details">
-              <div className="panel-header"><h2 id="record-details">Record details</h2><StatusBadge status={record.status} /></div>
+              <div className="panel-header"><h2 id="record-details">Record details</h2><span className="financial-record-status"><StatusBadge status={record.status} />{record.canReverse && <StatusBadge status={isPayment ? 'Refund requested' : 'Cancellation requested'} />}</span></div>
               <dl className="detail-grid">
                 <Item label="Student">{record.student.fullName} ({record.student.studentId})</Item>
                 <Item label="Student email">{record.student.email}</Item>
