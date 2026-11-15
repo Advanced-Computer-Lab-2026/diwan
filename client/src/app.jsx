@@ -52,6 +52,8 @@ import ExtraHoursPaymentPage from './pages/extra-hours-payment-page.jsx';
 import MyPaymentsPage from './pages/my-payments-page.jsx';
 import MyPaymentPage from './pages/my-payment-page.jsx';
 import PaymentGatewayPage from './pages/payment-gateway-page.jsx';
+import FinancialRecordsPage from './pages/financial-records-page.jsx';
+import FinancialRecordDetailPage from './pages/financial-record-detail-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -178,6 +180,10 @@ export default function App() {
             <Route element={<RoleGuard roles={['advisor']} />}>
               <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
               <Route path="students/:studentId/exit-exam-requests/new" element={<ExitExamRequestFormPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['coordinator', 'administrator']} />}>
+              <Route path="financial-records" element={<FinancialRecordsPage />} />
+              <Route path="financial-records/:recordId" element={<FinancialRecordDetailPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

@@ -1,0 +1,6 @@
+/* Financial records (pages/financial-records-page.jsx, pages/financial-record-detail-page.jsx) */
+.financial-record-dates { display: flex; flex-wrap: wrap; gap: var(--space-3); margin-bottom: var(--space-4); }
+.financial-record-date { flex: 0 1 180px; }
+.financial-record-note { width: 100%; min-height: 96px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; resize: vertical; }
+@media (max-width: 850px) { .financial-record-date { flex: 1 1 160px; } }
+@media (max-width: 600px) { .financial-record-dates { flex-direction: column; } }

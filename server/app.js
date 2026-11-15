@@ -26,6 +26,7 @@ import mandatoryCourseRemovalRoutes from './routes/mandatory-course-removal-rout
 import extraHoursRequestRoutes from './routes/extra-hours-request-routes.js';
 import exitExamRequestRoutes from './routes/exit-exam-request-routes.js';
 import paymentRoutes from './routes/payment-routes.js';
+import financialRecordRoutes from './routes/financial-record-routes.js';
 
 const app = express();
 
@@ -65,4 +66,5 @@ app.use('/api/mandatory-course-removals', mandatoryCourseRemovalRoutes);
 app.use('/api/extra-hours-requests', extraHoursRequestRoutes);
 app.use('/api/exit-exam-requests', exitExamRequestRoutes);
 app.use('/api/payments', paymentRoutes);
+app.use('/api/financial-records', financialRecordRoutes);
 export default app;

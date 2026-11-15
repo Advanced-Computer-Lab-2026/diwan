@@ -4,7 +4,6 @@ const academicStaff = ['advisor', 'coordinator'];
 
 export const plannedModules = [
   { id: 'requests', title: 'Advising requests', icon: ListChecks, roles: ['advising-student', ...academicStaff], description: 'Slot changes and advising approval flows will be implemented by their assigned owners.' },
-  { id: 'finance', title: 'Extra hours & wallet', icon: CreditCard, roles: ['advising-student', 'coordinator', 'administrator'], description: 'Extra-hours requests, wallet transactions and payment settlement will be connected here.' },
   { id: 'graduation', title: 'Graduation plans', icon: GraduationCap, roles: ['advising-student', ...academicStaff], description: 'Private draft plans, coordinator decisions and accepted student plans will be added by the graduation-planning team.' },
   { id: 'workflow', title: 'Pending work', icon: LayoutDashboard, roles: ['coordinator'], description: 'The coordinator workflow dashboard will show system-derived blocking steps and requests awaiting action.' },
 ];
@@ -64,6 +63,9 @@ export function getNavigation(user) {
   }
   if (user.role === 'advising-student') {
     navigation.push({ to: '/my-payments', title: 'My payments', icon: CreditCard, section: 'Finance' });
+  }
+  if (['coordinator', 'administrator'].includes(user.role)) {
+    navigation.push({ to: '/financial-records', title: 'Financial records', icon: Files, section: 'Finance' });
   }
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
   return navigation.sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section));
