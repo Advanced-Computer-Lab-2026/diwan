@@ -62,6 +62,9 @@ export function getNavigation(user) {
   if (user.role === 'coordinator') {
     navigation.push({ to: '/exit-exam-requests', title: 'Exit-exam requests', icon: GraduationCap, section: 'Graduation' });
   }
+  if (user.role === 'advising-student') {
+    navigation.push({ to: '/my-payments', title: 'My payments', icon: CreditCard, section: 'Finance' });
+  }
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));
   return navigation.sort((a, b) => SECTION_ORDER.indexOf(a.section) - SECTION_ORDER.indexOf(b.section));
 }
