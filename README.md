@@ -83,9 +83,10 @@ Events are sent through `server/utils/notifications.js`, so features only call o
   Winter, Spring and Summer count) emails an advising student a warning, once. Demo: record
   Summer of last academic year with 3.80 for Hussein Elrayes (61-18102), whose Spring was his first
   probation semester.
-- **117, 119, 120:** advisor-assignment and study-group messages already send; the other events
-  (swaps, slot changes, extra hours, payments, graduation plans, exit exams) are ready for their
-  features to call.
+- **117, 119, 120:** already sent: advisor assignment and study groups; every Coordinator when an
+  Advisor submits an exit-exam, mandatory-course removal or extra-hours request; the advising student
+  when an extra-hours or exit-exam request is decided. The other events (swaps, slot changes,
+  payments, graduation plans, financial reversals) are ready for their features to call.
 
 ## Checks
 
