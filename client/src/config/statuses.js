@@ -39,6 +39,8 @@ export const STATUS_TONES = Object.freeze({
   Failed: 'warning',
   Cancelled: 'neutral',
   Refunded: 'neutral',
+  'Refund requested': 'warning',
+  'Cancellation requested': 'warning',
 
   // Publication and accounts
   Published: 'success',
