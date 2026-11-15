@@ -17,14 +17,17 @@ const isLater = (candidate, current) => {
     (candidateYear === currentYear && candidateSeason > currentSeason);
 };
 
-export const mandatoryCandidates = (records) => {
+export const latestCourseRecords = (records) => {
   const latestByCourse = new Map();
   for (const record of records) {
     const current = latestByCourse.get(courseKey(record));
     if (!current || isLater(record, current)) latestByCourse.set(courseKey(record), record);
   }
-  return [...latestByCourse.values()].filter(({ result }) => ['failed', 'unattended'].includes(result));
+  return [...latestByCourse.values()];
 };
+
+export const mandatoryCandidates = (records) =>
+  latestCourseRecords(records).filter(({ result }) => ['failed', 'unattended'].includes(result));
 
 export const candidateDto = (record, major) => {
   const course = record.courseId ?? record.course;

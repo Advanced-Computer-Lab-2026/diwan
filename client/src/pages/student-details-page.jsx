@@ -6,8 +6,10 @@ import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { advisorLabel, cairoTimestamp, getStudent, safeResultsUrl, withResultsUrl } from '../services/student-service.js';
 import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
+import BachelorProjectPanel from '../components/bachelor-project-panel.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { updateAccountStatus } from '../services/user-account-service.js';
+import SavedDraftsPanel from '../components/saved-drafts-panel.jsx';
 import SemesterGpaPanel from '../components/semester-gpa-panel.jsx';
 
 const ADVISING_REASON_LABELS = {
@@ -25,6 +27,7 @@ export default function StudentDetailsPage() {
   const [saving, setSaving] = useState(false);
   const [statusChange, setStatusChange] = useState(null);
   const [dialogError, setDialogError] = useState(null);
+  const [draftRefresh, setDraftRefresh] = useState(0);
   // Req 118: a saved semester GPA can change the standing without reloading the page
   const [standingChange, setStandingChange] = useState(null);
   const student = data?.student && {
@@ -45,6 +48,7 @@ export default function StudentDetailsPage() {
     finally { setSaving(false); }
   }
   const isAdvisingStudent = student?.studentType === 'Advising';
+  const canAdvise = ['advisor', 'coordinator'].includes(user.role) && isAdvisingStudent;
   const details = student ? {
     'Full name': student.fullName, Email: student.email, 'Student ID': student.studentId,
     'Student type': student.studentType, Major: student.major ?? 'Undeclared',
@@ -58,16 +62,18 @@ export default function StudentDetailsPage() {
     'Source term': data.term ? `${data.term.season} ${data.term.academicYear}` : 'Not available',
   } : {};
   const actions = ['advisor', 'coordinator'].includes(user.role) && isAdvisingStudent
-    ? <><Link className="button button-primary" to={withResultsUrl(`/academic-history/${encodeURIComponent(student.studentId)}`, returnTo)}>Academic history</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/schedule`, returnTo)}>Weekly schedule</Link><Link className="button button-secondary" to={withResultsUrl(`/mandatory-courses/${encodeURIComponent(student.studentId)}`, returnTo)}>Mandatory courses</Link></>
+    ? <><Link className="button button-primary" to={withResultsUrl(`/academic-history/${encodeURIComponent(student.studentId)}`, returnTo)}>Academic history</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/schedule`, returnTo)}>Weekly schedule</Link><Link className="button button-secondary" to={withResultsUrl(`/mandatory-courses/${encodeURIComponent(student.studentId)}`, returnTo)}>Mandatory courses</Link><Link className="button button-secondary" to={withResultsUrl(`/eligible-courses/${encodeURIComponent(student.studentId)}`, returnTo)}>Eligible courses</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/advising-schedule`, returnTo)}>Draft schedule</Link>{user.role === 'advisor' && <Link className="button button-secondary" to={`/students/${encodeURIComponent(student.studentId)}/exit-exam-requests/new`}>Request exit exam</Link>}</>
     : user.role === 'administrator' && student ? <button className={`button ${isActive ? 'button-danger' : 'button-secondary'}`} type="button" disabled={saving} onClick={() => { setDialogError(null); setConfirming(true); }}>{isActive ? 'Deactivate account' : 'Activate account'}</button> : null;
   return <section className="page-stack" aria-label="Student details">
-    <PageHeading eyebrow={user.role === 'advisor' ? 'Advising student' : 'Student record'} title={user.role === 'advisor' ? 'Advising details' : 'Student details'} description={user.role === 'advisor' ? 'Academic and advising information. Read-only.' : user.role === 'administrator' ? 'Student information and account access. Academic history is retained when an account is deactivated.' : 'General student information. Read-only.'} backTo={returnTo} backLabel="Back to student results" actions={actions} />
+    <PageHeading eyebrow={user.role === 'advisor' ? 'Advising student' : 'Student record'} title={user.role === 'advisor' ? 'Advising details' : 'Student details'} description={canAdvise ? 'Review academic and advising information and manage bachelor-project selection for eligible students.' : user.role === 'administrator' ? 'Student information and account access. Academic history is retained when an account is deactivated.' : 'General student information. Read-only.'} backTo={returnTo} backLabel="Back to student results" actions={actions} />
     <ConfirmationDialog open={confirming && Boolean(student)} title={isActive ? 'Deactivate account?' : 'Activate account?'} confirmLabel={isActive ? 'Deactivate account' : 'Activate account'} tone={isActive ? 'danger' : 'primary'} busy={saving} error={dialogError} onCancel={() => setConfirming(false)} onConfirm={changeStatus}>
       {student && <><p><strong>{student.fullName}</strong><br />{student.email}<br />Student ID: {student.studentId}</p><p>{isActive ? 'Their next protected request will be blocked and they will be unable to log in. All academic, scheduling and audit history is retained.' : 'They will be able to log in and access their account again.'}</p></>}
     </ConfirmationDialog>
     <ResourceState status={status} error={error} onRetry={retry}>
       {student && <><section className="panel"><h2>{student.fullName}</h2><dl className="detail-grid student-details">{Object.entries(details).map(([label, value]) => <div className="detail-item" key={label}><dt className="detail-label">{label}</dt><dd className="detail-value">{value}</dd></div>)}</dl></section>
         {['advisor', 'coordinator'].includes(user.role) && student.studentType === 'Advising' && <SchedulingPreferencesPanel studentId={student.studentId} />}
+        {canAdvise && <BachelorProjectPanel key={student.studentId} studentId={student.studentId} onSaved={() => setDraftRefresh((current) => current + 1)} />}
+        {canAdvise && <SavedDraftsPanel key={`saved-drafts:${student.studentId}:${draftRefresh}`} studentId={student.studentId} returnTo={returnTo} />}
         {user.role === 'administrator' && <SemesterGpaPanel studentId={student.studentId} onSaved={(result) => setStandingChange({ resource: data, academicStanding: result.student.academicStanding })} />}
       </>}
     </ResourceState>
