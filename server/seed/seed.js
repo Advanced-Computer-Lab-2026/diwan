@@ -63,8 +63,8 @@ const seed = async () => {
 
   if (!(await AcademicTerm.countDocuments())) {
     const now = new Date();
-    // Req 121: 3 days away, so the first server start after seeding sends the advising-deadline reminders
-    const springDeadline = new Date(now.getTime() + 3 * 86400000);
+    // Req 121: 7 days away, so the first server start after seeding sends the 7-day reminders and advising stays open for a week
+    const springDeadline = new Date(now.getTime() + 7 * 86400000);
     const winterStart = new Date(now.getFullYear(), 10, 1);
     const winterEnd = new Date(now.getFullYear() + 1, 0, 31);
     const springStart = new Date(now.getFullYear() + 1, 1, 1);

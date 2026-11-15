@@ -76,8 +76,8 @@ Events are sent through `server/utils/notifications.js`, so features only call o
 - **121 reminders:** the server checks at startup and every hour. 7, 3 and 1 Cairo days before a
   term's advising deadline, each Advisor is reminded of their assigned students whose schedule is not
   Processed, and each Coordinator gets the totals. A missed reminder is caught up once; no reminder
-  is sent twice. After `npm run seed` the Spring advising deadline is 3 days away, so `npm run dev`
-  sends the 3-day reminders immediately.
+  is sent twice. After `npm run seed` the Spring advising deadline is 7 days away, so `npm run dev`
+  sends the 7-day reminders immediately; reseed after a week to keep the Spring advising period open.
 - **118 probation warning:** as an Administrator, open a student's details and record a semester's
   cumulative GPA under **Semester GPAs**. The second probation semester in a row (GPA 3.70 or above;
   Winter, Spring and Summer count) emails an advising student a warning, once. Demo: record
