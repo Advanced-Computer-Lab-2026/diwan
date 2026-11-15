@@ -13,4 +13,7 @@ export const offerings = [
 
 export const drafts = [
   { studentId: '58-18103', courses: ['CSEN 401'] },
+  // Empty drafts so extra-hours settlement (Req 91-92) has an unprocessed schedule to activate onto
+  { studentId: '61-13390', courses: [] },
+  { studentId: '58-10654', courses: [] },
 ];
