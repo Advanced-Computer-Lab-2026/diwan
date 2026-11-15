@@ -84,3 +84,14 @@ automatically persisted drafts. Required extra hours remain separate from
 unavailable financial activation. Draft creation and mandatory selection remain
 Group 3's responsibility; no development-data seeding command is included.
 See [behavior, ownership boundaries, and checks](docs/advising-hours-drafts.md).
+
+## Extra-Hours Payments
+Requirements 88, 90-94 and 97-102, 127 let advising students pay approved extra hours
+from their wallet or a sandbox payment gateway, or add them to their next installment,
+and let Coordinators and Administrators search, export, refund and cancel the charges.
+The gateway is Stripe test mode when `STRIPE_SECRET_KEY` is set in `server/.env`, and a
+simulated in-app gateway otherwise. Card details are entered only on the gateway, never in Diwan.
+
+## License
+The payment gateway uses [Stripe](https://stripe.com) in test mode through its public API.
+Stripe's client libraries are released under the Apache License 2.0.

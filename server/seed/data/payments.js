@@ -1,0 +1,21 @@
+// Req 90-102, 127: approved extra-hours requests settled in every way the payment feature allows.
+// The seed creates each request as approved, then settles it. Amounts come from the course's hours.
+// settlement: wallet-paid | gateway-paid | gateway-failed | gateway-cancelled | deferred
+// reversal: the Advisor's cancellation request; with decision, the Coordinator has already acted on it
+export const settledExtraHoursRequests = [
+  {
+    studentId: '58-18101', courseCode: 'CSEN 401', settlement: 'gateway-paid',
+    reversal: { note: 'The student moved this course to next year.', decision: 'Refunded', responseNote: 'Refunded to the wallet.' },
+  },
+  // Paid with the refund credited by the line above (EGP 4,000 back for a repeated course, EGP 3,200 paid for a new one)
+  { studentId: '58-18101', courseCode: 'CSEN 403', settlement: 'wallet-paid' },
+  { studentId: '58-18103', courseCode: 'CSEN 401', settlement: 'deferred' },
+  {
+    studentId: '58-10321', courseCode: 'CSEN 401', settlement: 'deferred',
+    reversal: { note: 'The student no longer needs the extra course.', decision: 'Cancelled', responseNote: 'Removed from the next installment.' },
+  },
+  { studentId: '58-10654', courseCode: 'CSEN 401', settlement: 'gateway-failed' },
+  // Waiting for the Coordinator to refund it
+  { studentId: '58-10765', courseCode: 'CSEN 401', settlement: 'gateway-paid', reversal: { note: 'The student withdrew from the course.' } },
+  { studentId: '64-11872', courseCode: 'DMET 501', settlement: 'gateway-cancelled' },
+];
