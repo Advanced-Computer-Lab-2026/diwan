@@ -100,8 +100,8 @@ export const MESSAGES = Object.freeze({
     subject: `Your Diwan exit-exam request was ${decision.toLowerCase()}`,
     message: withNote(
       decision === 'Approved'
-        ? `The exit-exam request for ${courseCode} was approved. The course can be covered by an exit exam in your graduation plan.`
-        : `The exit-exam request for ${courseCode} was rejected. Your advisor will place the course in a term instead.`,
+        ? `Your exit-exam request for ${courseCode} was approved. The course can be covered by an exit exam in your graduation plan.`
+        : `Your exit-exam request for ${courseCode} was rejected. Your advisor will place the course in a term instead.`,
       responseNote,
     ),
   }),

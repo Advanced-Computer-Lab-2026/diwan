@@ -104,7 +104,7 @@ export const notifyScheduleReopened = ({ student, reason, link }) =>
   toAdvisingStudent(student, MESSAGES.scheduleReopened({ reason }), pick(link, '/schedule'));
 
 export const notifyExtraHoursDecided = ({ student, decision, hours, total, responseNote, link }) =>
-  toAdvisingStudent(student, MESSAGES.extraHoursDecided({ decision, hours, total, responseNote }), pick(link, '/wallet'));
+  toAdvisingStudent(student, MESSAGES.extraHoursDecided({ decision, hours, total, responseNote }), pick(link, '/my-extra-hours-requests'));
 
 export const notifyPaymentSucceeded = ({ student, amount, method, link }) =>
   toAdvisingStudent(student, MESSAGES.paymentSucceeded({ amount, method }), pick(link, '/wallet'));
@@ -125,8 +125,8 @@ export const notifyRefundIssued = ({ student, amount, link }) =>
 export const notifyGraduationPlanAccepted = ({ student, link = null }) =>
   toAdvisingStudent(student, MESSAGES.graduationPlanAccepted(), link);
 
-export const notifyExitExamDecided = ({ student, decision, courseCode, responseNote, link = null }) =>
-  toAdvisingStudent(student, MESSAGES.exitExamDecided({ decision, courseCode, responseNote }), link);
+export const notifyExitExamDecided = ({ student, decision, courseCode, responseNote, link }) =>
+  toAdvisingStudent(student, MESSAGES.exitExamDecided({ decision, courseCode, responseNote }), pick(link, '/my-exit-exam-requests'));
 
 // Req 118: the probation warning, in-app and to the student's GUC email
 export const notifyProbationWarning = async ({ student, previous, current, link }) => {

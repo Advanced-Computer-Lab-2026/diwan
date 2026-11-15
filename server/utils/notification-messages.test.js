@@ -120,3 +120,14 @@ test('emails greet the person and say where to open the notification', () => {
   );
   assert.equal(emailText({ fullName: 'Sara Ali', message: 'Done.', url: null }), 'Hello Sara Ali,\n\nDone.\n\nLog in to Diwan to see the details.');
 });
+
+test('exit-exam decisions are addressed to the student and say what happens next', () => {
+  assert.equal(
+    MESSAGES.exitExamDecided({ decision: 'Approved', courseCode: 'MATH 401' }).message,
+    'Your exit-exam request for MATH 401 was approved. The course can be covered by an exit exam in your graduation plan.',
+  );
+  assert.equal(
+    MESSAGES.exitExamDecided({ decision: 'Rejected', courseCode: 'MATH 401', responseNote: 'Offered in Summer.' }).message,
+    'Your exit-exam request for MATH 401 was rejected. Your advisor will place the course in a term instead. Note: Offered in Summer.',
+  );
+});
