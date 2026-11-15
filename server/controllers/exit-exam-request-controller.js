@@ -5,6 +5,7 @@ import ExitExamRequest from '../models/exit-exam-request.js';
 import Student from '../models/student.js';
 import AppError from '../utils/app-error.js';
 import { exitExamRecord, nextTerms } from '../utils/exit-exam.js';
+import { notifyExitExamRequested } from '../utils/notifications.js';
 import { notify } from '../utils/notify.js';
 
 const courseDto = (course) => ({ id: String(course._id), code: course.code, name: course.name, creditHours: course.creditHours });
@@ -96,6 +97,8 @@ export const createExitExamRequest = async (req, res) => {
     throw error;
   }
   const created = await populateRequest(ExitExamRequest.findById(request._id)).lean();
+  // Req 120: every Coordinator is told a decision is needed
+  await notifyExitExamRequested({ student, advisor: req.user, courseCode: course.code, link: `/exit-exam-requests/${request._id}` });
   return res.status(201).json({ request: exitExamRequestDto(created) });
 };
 

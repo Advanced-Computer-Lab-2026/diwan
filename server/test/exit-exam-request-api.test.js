@@ -262,4 +262,13 @@ test('exit-exam request API', async (t) => {
     assert.equal((await call('GET', '/api/exit-exam-requests/me', coordinator)).status, 403);
     assert.equal((await call('GET', '/api/exit-exam-requests/me')).status, 401);
   });
+  // Req 120
+  await t.test('every active Coordinator is told about each new request, with a link to it', async () => {
+    const inactive = await Coordinator.create({ fullName: 'Inactive', email: 'inactive-coordinator@guc.edu.eg', passwordHash, isActive: false });
+    const { student, id } = await requestFor();
+    const notice = await Notification.findOne({ userId: coordinator._id, link: `/exit-exam-requests/${id}` }).lean();
+    assert.equal(notice.message, `Assigned requested an exit exam in CSEN 501 for ${student.fullName} (${student.studentId}).`);
+    assert.equal(await Notification.countDocuments({ userId: inactive._id }), 0);
+    assert.equal(await Notification.countDocuments({ userId: coordinator._id }), await ExitExamRequest.countDocuments());
+  });
 });

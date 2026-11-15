@@ -10,6 +10,7 @@ import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import AppError from '../utils/app-error.js';
 import { getAllowance, getStandardAllowance } from '../utils/credit-hours.js';
 import { getExtraHoursLimit, isProbation, pricePerHour, priceExtraHours } from '../utils/extra-hours-pricing.js';
+import { notifyExtraHoursRequested } from '../utils/notifications.js';
 import { advisingTerm } from '../utils/scheduling-preferences.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
@@ -196,6 +197,8 @@ export const createExtraHoursRequest = async (req, res) => {
     studentId: student._id, termId: term._id, scope: 'approval', referenceId: String(request._id), state: 'Pending',
   });
   const created = await populateRequest(ExtraHoursRequest.findById(request._id)).lean();
+  // Req 120: every Coordinator is told a decision is needed
+  await notifyExtraHoursRequested({ student, advisor: req.user, hours: totalHours, link: `/extra-hours-requests/${request._id}` });
   return res.status(201).json({ request: extraHoursRequestDto(created) });
 };
 

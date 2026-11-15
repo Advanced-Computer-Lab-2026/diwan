@@ -9,6 +9,7 @@ import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import AppError from '../utils/app-error.js';
 import { loadMandatoryCourses, removalReasonIssue } from '../utils/mandatory-course-removals.js';
+import { notifyMandatoryRemovalRequested } from '../utils/notifications.js';
 import { advisingTerm } from '../utils/scheduling-preferences.js';
 import { releaseSeats } from '../utils/seats.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
@@ -88,6 +89,10 @@ export const createMandatoryCourseRemoval = async (req, res) => {
     studentId: student._id, termId: term._id, scope: 'approval', referenceId: String(removal._id), state: 'Pending',
   });
   const created = await populateRemoval(MandatoryCourseRemoval.findById(removal._id)).lean();
+  // Req 120: every Coordinator is told a decision is needed
+  await notifyMandatoryRemovalRequested({
+    student, advisor: req.user, courseCode: created.courseId.code, link: `/mandatory-course-removals/${removal._id}`,
+  });
   return res.status(201).json({ removal: mandatoryCourseRemovalDto(created) });
 };
 
