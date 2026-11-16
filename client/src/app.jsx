@@ -54,6 +54,8 @@ import MyPaymentPage from './pages/my-payment-page.jsx';
 import PaymentGatewayPage from './pages/payment-gateway-page.jsx';
 import FinancialRecordsPage from './pages/financial-records-page.jsx';
 import FinancialRecordDetailPage from './pages/financial-record-detail-page.jsx';
+import SlotChangeRequestsPage from './pages/slot-change-requests-page.jsx';
+import SlotChangeRequestsStaffPage, { SlotChangeRequestDetailPage } from './pages/slot-change-requests-staff-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -107,6 +109,13 @@ function AdminGuard() {
   return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
 }
 
+function SlotChangeRequestsRoute() {
+  const { user } = useAuth();
+  return user.role === 'advising-student'
+    ? <SlotChangeRequestsPage />
+    : <SlotChangeRequestsStaffPage />;
+}
+
 export default function App() {
   return (
       <Routes>
@@ -144,6 +153,10 @@ export default function App() {
               <Route path="my-payments" element={<MyPaymentsPage />} />
               <Route path="my-payments/:paymentId" element={<MyPaymentPage />} />
               <Route path="payment-gateway/:sessionId" element={<PaymentGatewayPage />} />
+              <Route path="slot-change-requests/new" element={<Navigate to="/slot-change-requests" replace />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advising-student', 'advisor', 'coordinator']} />}>
+              <Route path="slot-change-requests" element={<SlotChangeRequestsRoute />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />
@@ -176,6 +189,7 @@ export default function App() {
               <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
               <Route path="extra-hours-requests" element={<ExtraHoursRequestsPage />} />
               <Route path="extra-hours-requests/:requestId" element={<ExtraHoursRequestDetailPage />} />
+              <Route path="slot-change-requests/:requestId" element={<SlotChangeRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advisor']} />}>
               <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
