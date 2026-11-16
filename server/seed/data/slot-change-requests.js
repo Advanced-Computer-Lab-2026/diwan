@@ -1,0 +1,83 @@
+// Req 40-48: requests in every status, across three advisors, with dates spread out so search
+// and the status, advisor, course and submission-date filters each return a different subset.
+// Groups are "<course code> <type> <group number>" on the Winter offerings from schedules.js.
+
+// Extra groups the schedule seed does not create. Tutorial 3 of CSEN 503 has one seat, and a
+// schedule below takes it, so that alternative shows zero seats remaining.
+export const extraGroups = [
+  {
+    code: 'MATH 501', type: 'Tutorial', groupNumber: 3, lectureGroup: 1, maxCapacity: 25,
+    sessions: [{ day: 'Tuesday', startTime: '10:00', endTime: '11:30', room: 'C6.221' }],
+  },
+  {
+    code: 'CSEN 503', type: 'Tutorial', groupNumber: 3, lectureGroup: 1, maxCapacity: 1,
+    sessions: [{ day: 'Wednesday', startTime: '10:00', endTime: '11:30', room: 'C6.220' }],
+  },
+];
+
+// Ready for Student Review, so these students can still submit a new request.
+// Youssef is Sherif Galal's student. Karim is Dina Mansour's. Omar (64-10234) is already seeded.
+export const reviewSchedules = [
+  {
+    studentId: '61-10561',
+    groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 3', 'DMET 501 Lecture 1', 'DMET 501 Tutorial 2'],
+  },
+  {
+    studentId: '61-13390',
+    groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 1', 'CSEN 503 Tutorial 3'],
+  },
+];
+
+// An approved request has already moved the student. The request keeps the old group.
+export const appliedMoves = [
+  { studentId: '64-10234', from: 'MATH 501 Tutorial 2', to: 'MATH 501 Tutorial 1' },
+];
+
+export const slotChangeRequests = [
+  {
+    // Clear alternative (Tutorial 1 has seats and does not clash) and a full alternative (Tutorial 3).
+    studentId: '64-10234', group: 'CSEN 503 Tutorial 2', daysAgo: 1, status: 'Pending',
+    note: 'Monday late afternoon is difficult. Tutorial 1 would be better.',
+  },
+  {
+    // The only other tutorial meets at the same time as this student's lab.
+    studentId: '64-10234', group: 'CSEN 501 Tutorial 1', daysAgo: 3, status: 'Pending',
+    note: 'This tutorial meets at the same time as my lab.',
+  },
+  {
+    // The only other lab meets at the same time as this student's tutorial.
+    studentId: '64-10234', group: 'CSEN 501 Lab 1', daysAgo: 4, status: 'Pending',
+    note: 'Please look for a lab that is not during my tutorial.',
+  },
+  {
+    // This offering has one lecture group, so there is no alternative to approve.
+    studentId: '64-10234', group: 'CSEN 501 Lecture 1', daysAgo: 6, status: 'Pending',
+    note: 'Is there an earlier lecture group?',
+  },
+  {
+    studentId: '64-10234', group: 'MATH 501 Tutorial 2', replacement: 'MATH 501 Tutorial 1',
+    daysAgo: 21, status: 'Approved',
+    note: 'Saturday early afternoon works better than late afternoon.',
+    responseNote: 'Moved to Tutorial 1. It does not clash with the rest of the schedule.',
+  },
+  {
+    // Sherif's student. Tutorial 1 is free of clashes and still has seats.
+    studentId: '61-10561', group: 'DMET 501 Tutorial 2', daysAgo: 0, status: 'Pending',
+    note: 'I would prefer the later Saturday tutorial.',
+  },
+  {
+    studentId: '61-10561', group: 'MATH 501 Tutorial 3', daysAgo: 18, status: 'Rejected',
+    decidedBy: 'coordinator',
+    note: 'Tuesday morning clashes with work.',
+    responseNote: 'Tutorial 1 clashes with DMET 501, so this request is rejected.',
+  },
+  {
+    // The schedule is already Processed, so this pending request can be rejected but not approved.
+    studentId: '64-14421', group: 'CSEN 605 Tutorial 2', daysAgo: 8, status: 'Pending',
+    note: 'I would like the later Monday tutorial.',
+  },
+  {
+    studentId: '61-13390', group: 'CSEN 605 Tutorial 1', daysAgo: 12, status: 'Withdrawn',
+    note: 'I submitted this by mistake.',
+  },
+];
