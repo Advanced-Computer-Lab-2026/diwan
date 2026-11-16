@@ -157,7 +157,7 @@ const replaceScheduleSlot = ({ studentId, termId, fromSlotId, toSlotId }) => Stu
       },
     },
   }],
-  { returnDocument: 'after' },
+  { updatePipeline: true, returnDocument: 'after' },
 );
 
 const loadSlot = (slotId) => Slot.findById(slotId).populate(COURSE_SLOT_POPULATE).lean();
