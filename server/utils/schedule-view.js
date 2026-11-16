@@ -72,6 +72,7 @@ export function buildScheduleView({ student, term, schedule, slots }) {
     },
     term: { id: String(term._id), season: term.season, academicYear: term.academicYear },
     status: schedule.status,
+    bachelorProject: schedule.bachelorProject ? { season: term.season, academicYear: term.academicYear } : null,
     canDownload: canDownloadSchedule(schedule),
     courses,
     // Each course counts once, however many lecture, tutorial and lab groups it has
