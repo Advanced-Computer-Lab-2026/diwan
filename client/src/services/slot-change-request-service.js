@@ -1,4 +1,5 @@
 import { request } from './api.js';
+import { getStudentSchedule } from './schedule-service.js';
 
 // Req 40: the server derives student identity, term and request status.
 export function createSlotChangeRequest(user, body) {
@@ -27,6 +28,21 @@ export function listSlotChangeRequests(user, filters, options) {
 // Reqs 46-47
 export function getSlotChangeRequest(user, requestId, options) {
   return request(`/slot-change-requests/${encodeURIComponent(requestId)}`, options);
+}
+
+// The decision page draws the student's week beside the alternatives. The schedule call is
+// separate, and a missing schedule still leaves the request and its alternatives usable.
+export async function getSlotChangeWorkspace(user, requestId, options) {
+  const detail = await getSlotChangeRequest(user, requestId, options);
+  const studentId = detail.request?.student?.studentId;
+  if (!studentId) return { ...detail, schedule: null };
+  try {
+    const schedule = await getStudentSchedule(user, studentId, options);
+    return { ...detail, schedule };
+  } catch (error) {
+    if (error.name === 'AbortError') throw error;
+    return { ...detail, schedule: null };
+  }
 }
 
 // Req 48

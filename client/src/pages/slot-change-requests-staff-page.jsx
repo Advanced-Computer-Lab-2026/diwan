@@ -43,6 +43,16 @@ export default function SlotChangeRequestsStaffPage() {
       render: (row) => <><strong>{row.student.fullName}</strong><div className="muted">{row.student.studentId}</div></>,
     },
     { key: 'course', label: 'Course', render: (row) => <span className="course-code">{row.currentSlot?.course?.code ?? 'Not available'}</span> },
+    {
+      key: 'slot',
+      label: 'Slot',
+      render: (row) => {
+        const slot = row.currentSlot;
+        const session = slot?.sessions?.[0];
+        if (!slot) return 'Not available';
+        return <><strong>{slot.type} {slot.groupNumber}</strong><div className="muted">{session ? `${session.day} ${session.startTime}–${session.endTime}` : 'Not available'}</div></>;
+      },
+    },
     { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
     { key: 'advisor', label: 'Advisor', render: (row) => row.advisor?.fullName ?? 'Not available' },
     { key: 'createdAt', label: 'Submitted', render: (row) => <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time> },
@@ -53,7 +63,7 @@ export default function SlotChangeRequestsStaffPage() {
         <Link
           className="button button-quiet"
           to={`/slot-change-requests/${encodeURIComponent(row.id)}`}
-          aria-label={`Open ${row.student.fullName}'s ${row.currentSlot?.course?.code ?? 'course'} request`}
+          aria-label={`Open ${row.student.fullName}'s ${row.currentSlot?.course?.code ?? 'course'} ${row.currentSlot ? `${row.currentSlot.type} ${row.currentSlot.groupNumber}` : ''} request`}
         >
           Open<ArrowRight size={15} aria-hidden="true" />
         </Link>

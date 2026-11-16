@@ -205,6 +205,7 @@ test('slot-change request requirements 40–42', async (t) => {
       call('PATCH', path, coordinator, { decision: 'Approved', replacementSlotId: String(clearReplacementSlot._id), responseNote: 'Moved to Monday.' }),
     ]);
     assert.deepEqual([first.status, second.status].sort(), [200, 409]);
+    assert.equal((await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).lean()).status, 'Ready for Student Review');
     assert.equal((await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).lean()).slotIds.some((id) => String(id) === String(clearReplacementSlot._id)), true);
     assert.equal((await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).lean()).slotIds.some((id) => String(id) === String(currentSlot._id)), false);
     assert.equal((await Slot.findById(clearReplacementSlot._id).lean()).assignedCount, 1);
@@ -221,6 +222,79 @@ test('slot-change request requirements 40–42', async (t) => {
     assert.equal((await call('PATCH', `/api/slot-change-requests/${otherRequest._id}/decision`, otherAdvisor, {
       decision: 'Rejected',
     })).status, 409);
+  });
+
+  await t.test('Req 48 rechecks clashes and the last seat, updates both capacities once, and does not process the schedule', async () => {
+    const held = await makeSlot(4, 'Thursday', { assignedCount: 1 });
+    const full = await makeSlot(5, 'Wednesday', { maxCapacity: 1, assignedCount: 1 });
+    const lastSeat = await makeSlot(6, 'Thursday', { maxCapacity: 1 });
+    await StudentSchedule.updateOne(
+      { studentId: student._id, termId: term._id },
+      { $set: { slotIds: [held._id, mathSlot._id], status: 'Ready for Student Review' } },
+    );
+    const clashRequest = await SlotChangeRequest.create({
+      studentId: student._id, termId: term._id, currentSlotId: held._id,
+    });
+
+    const clashing = await call('PATCH', `/api/slot-change-requests/${clashRequest._id}/decision`, advisor, {
+      decision: 'Approved', replacementSlotId: String(replacementSlot._id),
+    });
+    assert.equal(clashing.status, 409);
+    assert.match(clashing.body.message, /clash/i);
+    assert.equal((await SlotChangeRequest.findById(clashRequest._id).lean()).status, 'Pending');
+    assert.equal((await Slot.findById(held._id).lean()).assignedCount, 1);
+    assert.equal((await Slot.findById(replacementSlot._id).lean()).assignedCount, 0);
+    let schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).lean();
+    assert.equal(schedule.status, 'Ready for Student Review');
+    assert.equal(schedule.slotIds.some((id) => String(id) === String(held._id)), true);
+
+    const noSeat = await call('PATCH', `/api/slot-change-requests/${clashRequest._id}/decision`, advisor, {
+      decision: 'Approved', replacementSlotId: String(full._id),
+    });
+    assert.equal(noSeat.status, 409);
+    assert.match(noSeat.body.message, /seat/i);
+    assert.equal((await Slot.findById(full._id).lean()).assignedCount, 1);
+    assert.equal((await Slot.findById(held._id).lean()).assignedCount, 1);
+    assert.equal((await SlotChangeRequest.findById(clashRequest._id).lean()).status, 'Pending');
+
+    const otherPending = await SlotChangeRequest.create({
+      studentId: otherStudent._id, termId: term._id, currentSlotId: currentSlot._id,
+    });
+    const heldBefore = (await Slot.findById(held._id).lean()).assignedCount;
+    const currentBefore = (await Slot.findById(currentSlot._id).lean()).assignedCount;
+    const [first, second] = await Promise.all([
+      call('PATCH', `/api/slot-change-requests/${clashRequest._id}/decision`, advisor, {
+        decision: 'Approved', replacementSlotId: String(lastSeat._id),
+      }),
+      call('PATCH', `/api/slot-change-requests/${otherPending._id}/decision`, coordinator, {
+        decision: 'Approved', replacementSlotId: String(lastSeat._id),
+      }),
+    ]);
+    assert.deepEqual([first.status, second.status].sort(), [200, 409]);
+    const seat = await Slot.findById(lastSeat._id).lean();
+    assert.equal(seat.assignedCount, 1);
+    assert.ok(seat.assignedCount <= seat.maxCapacity);
+    const [sara, mona] = await Promise.all([
+      StudentSchedule.findOne({ studentId: student._id, termId: term._id }).lean(),
+      StudentSchedule.findOne({ studentId: otherStudent._id, termId: term._id }).lean(),
+    ]);
+    const holders = [sara, mona].filter((item) => item.slotIds.some((id) => String(id) === String(lastSeat._id)));
+    assert.equal(holders.length, 1);
+    assert.equal(sara.status, 'Ready for Student Review');
+    assert.equal(mona.status, 'Ready for Student Review');
+    const winnerIsSara = sara.slotIds.some((id) => String(id) === String(lastSeat._id));
+    assert.equal((await Slot.findById(held._id).lean()).assignedCount, winnerIsSara ? heldBefore - 1 : heldBefore);
+    assert.equal((await Slot.findById(currentSlot._id).lean()).assignedCount, winnerIsSara ? currentBefore : currentBefore - 1);
+
+    const leftover = await SlotChangeRequest.create({
+      studentId: student._id, termId: term._id, currentSlotId: mathSlot._id,
+    });
+    assert.equal((await call('PATCH', `/api/slot-change-requests/${leftover._id}/decision`, advisor, {
+      decision: 'Rejected', responseNote: 'No other lecture is offered.',
+    })).status, 200);
+    schedule = await StudentSchedule.findOne({ studentId: student._id, termId: term._id }).lean();
+    assert.equal(schedule.status, 'Ready for Student Review');
+    assert.equal(await SlotChangeRequest.countDocuments({ studentId: student._id, status: 'Pending' }), winnerIsSara ? 0 : 1);
   });
 
   await t.test('Req 42 withdraws only my pending request and only one concurrent withdrawal succeeds', async () => {

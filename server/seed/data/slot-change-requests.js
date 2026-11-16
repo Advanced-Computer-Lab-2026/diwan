@@ -16,21 +16,22 @@ export const extraGroups = [
 ];
 
 // Ready for Student Review, so these students can still submit a new request.
-// Youssef is Sherif Galal's student. Karim is Dina Mansour's. Omar (64-10234) is already seeded.
+// Omar (64-10234, Rania Fouad) already has a Winter schedule.
 export const reviewSchedules = [
-  {
-    studentId: '61-10561',
-    groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 3', 'DMET 501 Lecture 1', 'DMET 501 Tutorial 2'],
-  },
-  {
-    studentId: '61-13390',
-    groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 1', 'CSEN 503 Tutorial 3'],
-  },
+  { studentId: '61-10561', groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 3', 'DMET 501 Lecture 1', 'DMET 501 Tutorial 2'] },
+  { studentId: '61-13390', groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 1', 'CSEN 503 Tutorial 3'] },
+  // Nour Adel is Rania's second student, so her own list is not only Omar.
+  { studentId: '64-11872', groups: ['CSEN 502 Lecture 1', 'CSEN 502 Tutorial 2'] },
+  // Hussein Elrayes is Sherif's second student.
+  { studentId: '61-18102', groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 2'] },
+  // Ahmed Makhlouf is Dina's third student. The approved move below changes his tutorial.
+  { studentId: '58-18103', groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 2'] },
 ];
 
 // An approved request has already moved the student. The request keeps the old group.
 export const appliedMoves = [
   { studentId: '64-10234', from: 'MATH 501 Tutorial 2', to: 'MATH 501 Tutorial 1' },
+  { studentId: '58-18103', from: 'MATH 501 Tutorial 2', to: 'MATH 501 Tutorial 1' },
 ];
 
 export const slotChangeRequests = [
@@ -79,5 +80,33 @@ export const slotChangeRequests = [
   {
     studentId: '61-13390', group: 'CSEN 605 Tutorial 1', daysAgo: 12, status: 'Withdrawn',
     note: 'I submitted this by mistake.',
+  },
+  {
+    // Rania Fouad. A second student, a course nobody else requested, and a pending request.
+    studentId: '64-11872', group: 'CSEN 502 Tutorial 2', daysAgo: 2, status: 'Pending',
+    note: 'Tuesday morning is the only time I can attend.',
+  },
+  {
+    studentId: '64-11872', group: 'CSEN 502 Lecture 1', daysAgo: 9, status: 'Rejected',
+    note: 'Can the lecture move to another day?',
+    responseNote: 'This course has one lecture group, so the lecture stays where it is.',
+  },
+  {
+    // Sherif Galal. Withdrawn, so his students cover pending, rejected and withdrawn.
+    studentId: '61-18102', group: 'CSEN 605 Tutorial 2', daysAgo: 5, status: 'Withdrawn',
+    note: 'I no longer need a different tutorial.',
+  },
+  {
+    // Dina Mansour. Approved, so her students cover pending, withdrawn and approved.
+    studentId: '58-18103', group: 'MATH 501 Tutorial 2', replacement: 'MATH 501 Tutorial 1',
+    daysAgo: 11, status: 'Approved',
+    note: 'Saturday early afternoon is better.',
+    responseNote: 'Moved to Tutorial 1.',
+  },
+  {
+    // Khaled Zaki. Hassan already has a Winter draft, so this request uses that lecture.
+    studentId: '58-10987', group: 'CSEN 503 Lecture 1', daysAgo: 15, status: 'Rejected',
+    note: 'I need a different lecture day.',
+    responseNote: 'The draft has one lecture group, so this request is rejected.',
   },
 ];

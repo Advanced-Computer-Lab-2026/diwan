@@ -54,7 +54,6 @@ import MyPaymentPage from './pages/my-payment-page.jsx';
 import PaymentGatewayPage from './pages/payment-gateway-page.jsx';
 import FinancialRecordsPage from './pages/financial-records-page.jsx';
 import FinancialRecordDetailPage from './pages/financial-record-detail-page.jsx';
-import SlotChangeRequestFormPage from './pages/slot-change-request-form-page.jsx';
 import SlotChangeRequestsPage from './pages/slot-change-requests-page.jsx';
 import SlotChangeRequestsStaffPage, { SlotChangeRequestDetailPage } from './pages/slot-change-requests-staff-page.jsx';
 
@@ -154,7 +153,7 @@ export default function App() {
               <Route path="my-payments" element={<MyPaymentsPage />} />
               <Route path="my-payments/:paymentId" element={<MyPaymentPage />} />
               <Route path="payment-gateway/:sessionId" element={<PaymentGatewayPage />} />
-              <Route path="slot-change-requests/new" element={<SlotChangeRequestFormPage />} />
+              <Route path="slot-change-requests/new" element={<Navigate to="/slot-change-requests" replace />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student', 'advisor', 'coordinator']} />}>
               <Route path="slot-change-requests" element={<SlotChangeRequestsRoute />} />

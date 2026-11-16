@@ -1,101 +1,139 @@
 import { useState } from 'react';
-import { Undo2 } from 'lucide-react';
+import { Send, Undo2 } from 'lucide-react';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
-import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
+import UnsavedChangesGuard from '../components/unsaved-changes-guard.jsx';
+import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { getMySlotChangeRequests, withdrawSlotChangeRequest } from '../services/slot-change-request-service.js';
+import { createSlotChangeRequest, getMySlotChangeRequests, withdrawSlotChangeRequest } from '../services/slot-change-request-service.js';
+import { getMySchedule } from '../services/schedule-service.js';
 import { formatDateTime } from '../utils/format.js';
+import '../styles/schedule.css';
 import '../styles/slot-change-requests.css';
 
-function SlotSummary({ slot }) {
-  if (!slot) return 'Not available';
-  return (
-    <div className="slot-change-request-slot">
-      <strong><span className="course-code">{slot.course?.code ?? 'Not available'}</span> {slot.type} {slot.groupNumber}</strong>
-      {slot.sessions.length > 0 && (
-        <ul>
-          {slot.sessions.map((session) => (
-            <li key={`${session.day}-${session.startTime}`}>
-              {session.day}, {session.startTime}–{session.endTime}, room {session.room}
-            </li>
-          ))}
-        </ul>
-      )}
-    </div>
-  );
+const sessionText = (session) => `${session.day}, ${session.startTime}–${session.endTime}, room ${session.room}`;
+
+function slotIdFor(entry, courses) {
+  const course = courses.find((item) => item.code === entry.code);
+  return course?.groups.find((group) => group.type === entry.type && group.groupNumber === entry.groupNumber)?.slotId ?? null;
 }
 
-const COLUMNS = [
-  { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
-  { key: 'currentSlot', label: 'Requested slot', render: (row) => <SlotSummary slot={row.currentSlot} /> },
-  { key: 'replacementSlot', label: 'Approved replacement', render: (row) => <SlotSummary slot={row.replacementSlot} /> },
-  { key: 'note', label: 'Your preference', render: (row) => row.note || 'Not available' },
-  { key: 'responseNote', label: 'Staff response', render: (row) => row.responseNote || 'Not available' },
-  {
-    key: 'createdAt',
-    label: 'Submitted',
-    render: (row) => <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time>,
-  },
-  {
-    key: 'withdraw',
-    label: 'Action',
-    render: (row, onWithdraw) => row.status === 'Pending' && (
-      <button
-        type="button"
-        className="button button-quiet"
-        aria-label={`Withdraw request for ${row.currentSlot?.course?.code ?? 'course'}`}
-        onClick={() => onWithdraw(row)}
-      >
-        <Undo2 size={15} aria-hidden="true" />Withdraw
-      </button>
-    ),
-  },
-];
+function groupFor(slotId, courses) {
+  for (const course of courses) {
+    const group = course.groups.find((item) => item.slotId === slotId);
+    if (group) return { course, group };
+  }
+  return null;
+}
 
 export default function SlotChangeRequestsPage() {
   const { user } = useAuth();
-  const { data, status, error, retry } = useResource(getMySlotChangeRequests, []);
-  const [withdrawTarget, setWithdrawTarget] = useState(null);
+  const scheduleResource = useResource(getMySchedule, []);
+  const requestsResource = useResource(getMySlotChangeRequests, []);
+  const [currentSlotId, setCurrentSlotId] = useState('');
+  const [note, setNote] = useState('');
+  const [formError, setFormError] = useState('');
   const [message, setMessage] = useState('');
+  const [submitting, setSubmitting] = useState(false);
+  const [withdrawTarget, setWithdrawTarget] = useState(null);
 
-  const columns = COLUMNS.map((column) => column.key === 'withdraw'
-    ? { ...column, render: (row) => column.render(row, setWithdrawTarget) }
-    : column);
+  const schedule = scheduleResource.data;
+  const ready = schedule?.status === 'Ready for Student Review';
+  const courses = schedule?.courses ?? [];
+  const chosen = groupFor(currentSlotId, courses);
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    if (submitting || !currentSlotId) return;
+    setFormError('');
+    setSubmitting(true);
+    try {
+      await createSlotChangeRequest(user, { currentSlotId, note });
+      setCurrentSlotId('');
+      setNote('');
+      setMessage('Your slot-change request was submitted. Your Advisor or Coordinator can review it next.');
+      requestsResource.retry();
+    } catch (error) {
+      setFormError(error.message);
+    } finally {
+      setSubmitting(false);
+    }
+  }
 
   async function confirmWithdrawal() {
     await withdrawSlotChangeRequest(user, withdrawTarget.id);
     setWithdrawTarget(null);
     setMessage('Your slot-change request was withdrawn. You can submit another request while your schedule is ready for review and before the advising deadline.');
-    retry();
+    requestsResource.retry();
   }
 
   return (
-    <section className="page-stack" aria-label="My slot-change requests">
+    <section className="page-stack slot-change-page" aria-label="Slot-change requests">
       <PageHeading
         eyebrow="Requests"
-        title="My slot-change requests"
-        description="View each request, any staff response, and an approved replacement slot. Only pending requests can be withdrawn."
+        title="Slot-change requests"
+        description="Choose one assigned slot and add an optional preference note. An Advisor or Coordinator chooses the replacement slot."
         backTo="/schedule"
         backLabel="Back to my schedule"
       />
+      <UnsavedChangesGuard dirty={Boolean(currentSlotId) || note !== ''} busy={submitting} />
       {message && <div className="notice" role="status">{message}</div>}
-      <section className="panel">
-        <ResourceState status={status} error={error} onRetry={retry}>
-          {data && (
-            <DataTable
-              columns={columns}
-              rows={data.items}
-              caption="My slot-change requests"
-              emptyTitle="No slot-change requests yet"
-              emptyDescription="Requests appear here after you submit one."
-            />
-          )}
-        </ResourceState>
-      </section>
+      <WeekPanel
+        resource={scheduleResource}
+        ready={ready}
+        currentSlotId={currentSlotId}
+        onSelect={setCurrentSlotId}
+        chosen={chosen}
+        note={note}
+        onNote={setNote}
+        formError={formError}
+        submitting={submitting}
+        onSubmit={handleSubmit}
+      />
+      <ResourceState status={requestsResource.status} error={requestsResource.error} onRetry={requestsResource.retry}>
+        {requestsResource.data && (
+          <section className="panel">
+            <div className="panel-header"><h2>Your requests</h2></div>
+            {requestsResource.data.items.length === 0 ? (
+              <>
+                <p><strong>No slot-change requests yet</strong></p>
+                <p className="muted">Requests appear here after you submit one.</p>
+              </>
+            ) : (
+              <ul className="slot-change-request-list" aria-label="Your slot-change requests">
+                {requestsResource.data.items.map((item) => (
+                  <li key={item.id}>
+                    <article className="slot-change-request-card">
+                      <header>
+                        <h3>
+                          <span className="course-code">{item.currentSlot?.course?.code ?? 'Not available'}</span>
+                          {' '}{item.currentSlot ? `${item.currentSlot.type} ${item.currentSlot.groupNumber}` : ''}
+                        </h3>
+                        <StatusBadge status={item.status} />
+                      </header>
+                      {item.currentSlot?.sessions?.length > 0 && (
+                        <ul>{item.currentSlot.sessions.map((session) => <li key={`${session.day}-${session.startTime}`}>{sessionText(session)}</li>)}</ul>
+                      )}
+                      <p>Preference note: {item.note || 'Not available'}</p>
+                      {item.replacementSlot && <p>Approved replacement slot: {`${item.replacementSlot.type} ${item.replacementSlot.groupNumber}, ${item.replacementSlot.sessions.map(sessionText).join('; ')}`}</p>}
+                      {item.responseNote && <p>Response note: {item.responseNote}</p>}
+                      <p>Submitted <time dateTime={item.createdAt}>{formatDateTime(item.createdAt)}</time></p>
+                      {item.status === 'Pending' && (
+                        <button type="button" className="button button-quiet" aria-label={`Withdraw request for ${item.currentSlot?.course?.code ?? 'course'}`} onClick={() => setWithdrawTarget(item)}>
+                          <Undo2 size={15} aria-hidden="true" />Withdraw
+                        </button>
+                      )}
+                    </article>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </section>
+        )}
+      </ResourceState>
       <ConfirmationDialog
         open={Boolean(withdrawTarget)}
         title="Withdraw this request?"
@@ -106,6 +144,62 @@ export default function SlotChangeRequestsPage() {
       >
         <p>This request will be marked Withdrawn and cannot be reopened.</p>
       </ConfirmationDialog>
+    </section>
+  );
+}
+
+function WeekPanel({ resource, ready, currentSlotId, onSelect, chosen, note, onNote, formError, submitting, onSubmit }) {
+  if (resource.status === 'loading') return <ResourceState status="loading" />;
+  if (resource.status === 'error') {
+    return (
+      <section className="panel">
+        <h2>Weekly schedule</h2>
+        <p className="notice">{resource.error?.message || 'Your schedule could not be loaded.'}</p>
+      </section>
+    );
+  }
+
+  const schedule = resource.data;
+  const boxes = (schedule.calendar ?? []).map((entry) => {
+    const slotId = slotIdFor(entry, schedule.courses ?? []);
+    const selected = slotId && slotId === currentSlotId;
+    return {
+      key: `${entry.code}-${entry.type}-${entry.groupNumber}-${entry.day}-${entry.startTime}`,
+      day: entry.day,
+      startTime: entry.startTime,
+      group: `${entry.type} ${entry.groupNumber}`,
+      course: entry.code,
+      room: entry.room,
+      state: selected ? 'selected' : entry.type.toLowerCase(),
+      onClick: ready && slotId ? () => onSelect(slotId) : undefined,
+    };
+  });
+
+  return (
+    <section className="panel">
+      <div className="panel-header">
+        <div>
+          <h2>Weekly schedule</h2>
+          <p className="muted">{ready ? 'Select the assigned slot you want changed.' : 'A slot change can be requested only while your schedule is ready for review.'}</p>
+        </div>
+      </div>
+      {boxes.length > 0 && <WeeklyGrid boxes={boxes} caption="Your weekly schedule" />}
+      {ready && chosen && (
+        <form className="slot-change-request-form" onSubmit={onSubmit} noValidate>
+          {formError && <div className="form-error" role="alert">{formError}</div>}
+          <p>
+            Original slot: <span className="course-code">{chosen.course.code}</span> {chosen.group.type} {chosen.group.groupNumber}{chosen.group.sessions?.length > 0 ? `, ${chosen.group.sessions.map(sessionText).join('; ')}` : ''}.
+          </p>
+          <div className="slot-change-request-field">
+            <label htmlFor="preference-note">Preference note (optional)</label>
+            <textarea id="preference-note" value={note} maxLength={500} onChange={(event) => onNote(event.target.value)} disabled={submitting} />
+          </div>
+          <button className="button button-primary" type="submit" disabled={submitting || !currentSlotId}>
+            <Send size={16} aria-hidden="true" />
+            {submitting ? 'Submitting...' : 'Submit request'}
+          </button>
+        </form>
+      )}
     </section>
   );
 }
