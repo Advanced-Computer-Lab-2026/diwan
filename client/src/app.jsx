@@ -54,6 +54,7 @@ import MyPaymentPage from './pages/my-payment-page.jsx';
 import PaymentGatewayPage from './pages/payment-gateway-page.jsx';
 import FinancialRecordsPage from './pages/financial-records-page.jsx';
 import FinancialRecordDetailPage from './pages/financial-record-detail-page.jsx';
+import SwapRequestsPage from './pages/swap-requests-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -134,6 +135,7 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
+              <Route path="swap-requests" element={<SwapRequestsPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
