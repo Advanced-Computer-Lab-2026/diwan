@@ -15,7 +15,7 @@ import Slot from '../models/slot.js';
 import ScheduleTemplate from '../models/schedule-template.js';
 import StudentSchedule from '../models/student-schedule.js';
 
-// Req 34: a normal student sees the published study groups of the same term with exactly the same courses
+// Req 34: a normal student sees the published groups (Group 1 · Tutorial T) of the same term with exactly the same courses
 test('eligible swap groups API', async (t) => {
   process.env.JWT_SECRET = 'isolated-test-signing-key-not-a-production-credential';
   process.env.NODE_ENV = 'test';
@@ -78,8 +78,8 @@ test('eligible swap groups API', async (t) => {
   for (const n of [1, 2, 3, 4, 5]) csenTutorials.push(await slot(csenOffering, 'Tutorial', n, 'Tuesday'));
   const nextLecture = await slot(nextOffering, 'Lecture', 1, 'Saturday');
 
-  const template = (studyGroup, slots, extra = {}) => ScheduleTemplate.create({
-    termId: term._id, major: 'CS', semester: 5, studyGroup, slotIds: slots.map((s) => s._id),
+  const template = (tutorialGroup, slots, extra = {}) => ScheduleTemplate.create({
+    termId: term._id, major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup, slotIds: slots.map((s) => s._id),
     isPublished: true, createdBy: coordinator._id, ...extra,
   });
   const mine = await template(1, [csenLecture, csenTutorials[0], mathLecture]);
@@ -95,8 +95,8 @@ test('eligible swap groups API', async (t) => {
   await t.test('lists only published groups of the same term with exactly the same courses', async () => {
     const { status, body } = await request('/api/swaps/eligible-groups', student);
     assert.equal(status, 200);
-    assert.deepEqual(body.currentGroup, { major: 'CS', semester: 5, studyGroup: 1 });
-    assert.deepEqual(body.groups.map((group) => group.studyGroup), [2]);
+    assert.deepEqual(body.currentGroup, { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 1 });
+    assert.deepEqual(body.groups.map((group) => [group.lectureGroup, group.tutorialGroup]), [[1, 2]]);
     const [group] = body.groups;
     assert.deepEqual(group.courses.map((c) => c.code), ['CSEN 501', 'MATH 501']);
     assert.deepEqual(group.calendar.map((entry) => `${entry.code} ${entry.type} ${entry.groupNumber}`),
@@ -104,10 +104,10 @@ test('eligible swap groups API', async (t) => {
     assert.equal(group.totalCreditHours, 8);
   });
 
-  await t.test('only normal students who are in a study group', async () => {
+  await t.test('only normal students who are in a group', async () => {
     const none = await request('/api/swaps/eligible-groups', unassigned);
     assert.equal(none.status, 404);
-    assert.match(none.body.message, /not in a study group/);
+    assert.match(none.body.message, /not in a group/);
     assert.equal((await request('/api/swaps/eligible-groups', advising)).status, 403);
     assert.equal((await request('/api/swaps/eligible-groups', coordinator)).status, 403);
   });

@@ -476,7 +476,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
     const humanity = await makeSlots(humanities[0], ['Lecture']);
     const slots = [...first.slots, ...second.slots, ...humanity.slots];
     const template = await ScheduleTemplate.create({
-      termId: winter._id, major: 'CS', semester: 8, studyGroup: 1,
+      termId: winter._id, major: 'CS', semester: 8, lectureGroup: 1, tutorialGroup: 1,
       slotIds: slots.map(({ _id }) => _id), createdBy: coordinator._id,
     });
     const schedule = await makeSchedule({
