@@ -17,7 +17,7 @@ try {
   await sendEmail({
     to,
     subject: 'Diwan test email',
-    text: 'Hello,\n\nThis is a test email from Diwan. Reset codes and notifications will be sent the same way.',
+    text: 'Hello,\n\nThis is a test email from Diwan. Reset codes and important notifications will be sent the same way.',
   });
   console.log(`Test email sent to ${to} through ${process.env.SMTP_HOST}.`);
 } catch (error) {

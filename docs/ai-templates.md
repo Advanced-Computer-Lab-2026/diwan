@@ -221,7 +221,8 @@ export const createSlotChangeRequest = async (req, res) => {
     studentId: student._id, termId: term._id, scope: 'changeRequest', referenceId: String(request._id), state: 'Pending',
   });
   if (student.advisorId) {
-    await notify(student.advisorId, `${student.fullName} (${student.studentId}) requested a slot change.`);
+    // Needs the advisor's decision, so it is important enough to email (AGENTS.md section 6)
+    await notify(student.advisorId, `${student.fullName} (${student.studentId}) requested a slot change.`, { email: 'A slot-change request needs your decision' });
   }
 
   await request.populate('studentId', STUDENT_FIELDS);
@@ -275,7 +276,8 @@ export const decideSlotChangeRequest = async (req, res) => {
     studentId: request.studentId._id, termId: request.termId, scope: 'changeRequest',
     referenceId: String(request._id), state: 'Resolved',
   });
-  await notify(request.studentId._id, `Your slot-change request was ${decision.toLowerCase()}.`);
+  // A decision on the student's own request: emailed too. Confirmations of the user's own action stay in-app only.
+  await notify(request.studentId._id, `Your slot-change request was ${decision.toLowerCase()}.`, { email: 'Your slot-change request was decided' });
 
   return res.json({ request: slotChangeRequestDto(request) });
 };

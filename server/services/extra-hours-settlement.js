@@ -374,7 +374,7 @@ export const requestReversal = async (advisor, requestId, note) => {
   if (!updated) throw new AppError(409, 'A cancellation was already requested for this charge');
   const coordinators = await Coordinator.find({ isActive: true }).distinct('_id');
   for (const coordinatorId of coordinators) {
-    await notify(coordinatorId, `${studentLabel(record.studentId)} has a cancellation request for extra-hours charge ${record.reference}.`);
+    await notify(coordinatorId, `${studentLabel(record.studentId)} has a cancellation request for extra-hours charge ${record.reference}.`, { email: 'A charge cancellation needs your action' });
   }
   return record._id;
 };
@@ -428,6 +428,7 @@ export const reverseCharge = async (actor, id, responseNote) => {
   await writePaymentEvent(request, 'Resolved');
   await notify(record.studentId._id, isPayment
     ? `Your extra-hours payment ${record.reference} was refunded to your wallet (${egp(record.amount)}). The extra hours were removed.`
-    : `Your deferred extra-hours charge ${record.reference} was cancelled and removed from your next installment. The extra hours were removed.`);
+    : `Your deferred extra-hours charge ${record.reference} was cancelled and removed from your next installment. The extra hours were removed.`,
+  { email: isPayment ? 'Your extra-hours payment was refunded' : 'Your extra-hours charge was cancelled' });
   return record._id;
 };

@@ -114,9 +114,9 @@ export const assignAdvisor = async (req, res) => {
       { $push: { advisorHistory: { advisorId: advisor._id, assignedBy: req.user._id, assignedAt: now } } }
     );
 
-    await notify(advisor._id, `You were assigned ${student.fullName} (${student.studentId}) as an advising student.`);
+    await notify(advisor._id, `You were assigned ${student.fullName} (${student.studentId}) as an advising student.`, { email: 'You were assigned an advising student' });
     // Sprint 1 feedback: the student is told (in-app and by email) who their advisor now is
-    await notify(student._id, `Your advisor is now ${advisor.fullName} (${advisor.email}).`);
+    await notify(student._id, `Your advisor is now ${advisor.fullName} (${advisor.email}).`, { email: 'Your advisor has changed' });
 
     res.status(200).json({
       message: previousAdvisor

@@ -94,7 +94,7 @@ Use these paths and file names. "New" means not yet created; if it exists when y
 | 98–102, 127 | Financial records, refunds, export | `/api/financial-records` | new route, controller | new `financial-records-page.jsx` |
 | 103–115 | Graduation plans, exit exams | `/api/graduation-plans`, `/api/exit-exam-requests` | new `models/graduation-plan.js`, `models/exit-exam-request.js` | new pages |
 | 116 | Calendar sync (OAuth) | `/api/calendar` | new route, controller, `utils/calendar-events.js` | button on `weekly-schedule-page.jsx` |
-| 117–121 | Notifications, reminders | none | call `notify()` / `sendEmail()` from each feature | `notifications-page.jsx` |
+| 117–121 | Notifications, reminders | none | call `notify()` from each feature; `{ email }` only for important ones (section 6) | `notifications-page.jsx` |
 | 122 | Pending-work dashboard | `/api/workflow-dashboard` | reads `services/student-workflow.js` | new `workflow-dashboard-page.jsx` |
 | 123–126 | Schedule activity history | `/api/schedule-activity` | new `models/schedule-activity.js` | new `schedule-activity-page.jsx` |
 
@@ -114,8 +114,10 @@ with a unit test beside it:
 | Extra-hours limit and price (new) | `server/utils/extra-hours-pricing.js` | `getExtraHoursLimit`, `priceExtraHours` |
 | Bachelor eligibility (new) | `server/utils/bachelor-eligibility.js` | `isBachelorEligible(records, courses)` |
 | Course eligibility for a term (new) | `server/utils/course-eligibility.js` | `getEligibleCourses` |
-| In-app notification | `server/utils/notify.js` | `notify(userId, message)` |
+| In-app notification (and its email, if important) | `server/utils/notify.js` | `notify(userId, message, { email: subject })` |
+| Notification email and which ones are emailed | `server/utils/notification-emails.js` | `emailNotification(userId, subject, message)` |
 | Email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
+| GUC teaching slots (client) | `client/src/config/guc-slots.js` | `GUC_SLOTS`, `gucSlotFor`, `formatTimeRange` |
 | Client formats | `client/src/utils/format.js` | `formatDate`, `formatDateTime`, `formatEgp`, `formatCreditHours` |
 | Client status badge | `client/src/components/status-badge.jsx` | `StatusBadge` |
 
@@ -191,9 +193,24 @@ with a unit test beside it:
 - **Handler names:** `list<Things>`, `getMy<Things>`, `get<Thing>`, `create<Thing>`,
   `update<Thing>`, `delete<Thing>`, `decide<Thing>`, `withdraw<Thing>`. Clients use the same verbs.
 - **Notify** after the write succeeds, one sentence: to students `Your ...`; to staff
-  `Sara Ali (64-12345) ...`. **Email** only where a requirement says so; templates in
-  `utils/<feature>-emails.js` like `utils/advisor-emails.js` (subject names Diwan, text starts
-  `Hello <name>,`); a failed email is `console.error`-logged and never fails the request.
+  `Sara Ali (64-12345) ...`. Every notification is in-app; emailing is opt-in.
+- **Email** only (a) where a requirement says so (req 2 reset code, req 13 advisor membership,
+  req 118 probation warning), with templates in `utils/<feature>-emails.js` like
+  `utils/advisor-emails.js` (subject names Diwan, text starts `Hello <name>,`); or (b) for an
+  **important** notification, by passing `notify(userId, message, { email: '<short subject>' })`.
+  Important means: a decision on the recipient's own request, their schedule or advisor changing,
+  money moving, or something that needs the recipient's action. Not important (in-app only):
+  confirmations of the user's own action and for-your-information updates. Keep the per-persona
+  table in `utils/notification-emails.js` current:
+
+  | Recipient | Emailed | In-app only |
+  | --- | --- | --- |
+  | Student | schedule assigned or moved, new advisor, slot-change / extra-hours / graduation-plan / exit-exam decisions, payments, refunds, cancelled or deferred charges, schedule processed or reopened | own withdrawals and submissions |
+  | Advisor | assigned a student; a student's request that needs a decision | a student paid or deferred |
+  | Coordinator | a request that needs action (req 120) | |
+  | Administrator | a lecture-pairing time conflict | |
+
+  A failed email is `console.error`-logged and never fails the request.
 - **Style:** ES modules, async/await, 2 spaces, single quotes, semicolons, trailing commas.
   Controllers stay thin; any rule longer than a few lines is a pure function in `utils/` with a test.
   Comments: one short line of *why* or `// Req N`; never narrate. No `console.log` outside

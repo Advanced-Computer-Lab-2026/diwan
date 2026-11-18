@@ -319,7 +319,7 @@ export const decideSlotChangeRequest = async (req, res) => {
       referenceId: String(rejected._id),
       state: 'Resolved',
     });
-    await notify(rejected.studentId._id, 'Your slot-change request was rejected.');
+    await notify(rejected.studentId._id, 'Your slot-change request was rejected.', { email: 'Your slot-change request was decided' });
     return res.json({ request: staffRequestDto(rejected) });
   }
 
@@ -415,7 +415,7 @@ export const decideSlotChangeRequest = async (req, res) => {
     referenceId: String(approved._id),
     state: 'Resolved',
   });
-  await notify(approved.studentId._id, 'Your slot-change request was approved and your schedule was updated.');
+  await notify(approved.studentId._id, 'Your slot-change request was approved and your schedule was updated.', { email: 'Your slot-change request was decided' });
   return res.json({ request: staffRequestDto(approved) });
 };
 
@@ -485,6 +485,7 @@ export const createSlotChangeRequest = async (req, res) => {
     await notify(
       student.advisorId,
       `${student.fullName} (${student.studentId}) requested a slot change.`,
+      { email: 'A slot-change request needs your decision' },
     );
   }
 

@@ -33,7 +33,7 @@ const notifyAdministrators = async (actor, offeringId, slot, lecture, clash) => 
     const course = await Course.findById(offering?.courseId).select('code').lean();
     const message = `${actor.fullName} paired ${describePairingClash(course?.code, slot, lecture, clash)}. Please move one of these groups.`;
     const admins = await User.find({ role: 'admin', isActive: true }).select('_id').lean();
-    await Promise.all(admins.map((admin) => notify(admin._id, message)));
+    await Promise.all(admins.map((admin) => notify(admin._id, message, { email: 'Lecture pairing time conflict' })));
   } catch (error) {
     console.error(`Pairing conflict notice failed: ${error.message}`);
   }
