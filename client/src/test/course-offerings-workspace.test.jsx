@@ -53,8 +53,7 @@ function workspace(path, overrides = {}, records = [offering]) {
 const mutations = (fetch) => fetch.mock.calls.filter(([, options]) => ['POST', 'PATCH', 'DELETE'].includes(options.method));
 const change = (label, value) => fireEvent.change(screen.getByLabelText(label), { target: { value } });
 function fillSession(index = 0, room = ' C7.02 ') {
-  fireEvent.change(screen.getAllByLabelText('Start time')[index], { target: { value: '08:15' } });
-  fireEvent.change(screen.getAllByLabelText('End time')[index], { target: { value: '09:45' } });
+  fireEvent.change(screen.getAllByLabelText('Time slot')[index], { target: { value: '1' } });
   fireEvent.change(screen.getAllByLabelText('Room')[index], { target: { value: room } });
 }
 
@@ -210,6 +209,7 @@ describe('Teaching-group forms', () => {
     await screen.findByRole('form', { name: 'Create tutorial group' });
     change('Tutorial group number', '3');
     change('Maximum capacity', '2.5');
+    change('Time slot', 'custom');
     change('Start time', '12:00');
     change('End time', '10:00');
     fireEvent.click(screen.getByRole('button', { name: 'Create group' }));

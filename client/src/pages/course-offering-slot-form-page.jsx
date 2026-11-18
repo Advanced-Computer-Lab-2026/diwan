@@ -67,7 +67,7 @@ function SlotForm({ offering, slot, type, setup }) {
     if (offering.slots.some((record) => record.type === type && Number(record.groupNumber) === Number(form.groupNumber) && idOf(record) !== idOf(slot))) details.push({ path: 'groupNumber', message: `This ${type.toLowerCase()} group number already exists.` });
     if (!Number.isInteger(Number(form.maxCapacity)) || Number(form.maxCapacity) < Math.max(1, assignedCount)) details.push({ path: 'maxCapacity', message: `Enter a whole capacity of at least ${Math.max(1, assignedCount)}.` });
     form.sessions.forEach((session, index) => {
-      if (!session.startTime) details.push({ path: `sessions.${index}.startTime`, message: 'Enter a start time.' });
+      if (!session.startTime) details.push({ path: `sessions.${index}.startTime`, message: 'Choose a slot or enter a custom start time.' });
       if (!session.endTime || (session.startTime && session.endTime <= session.startTime)) details.push({ path: `sessions.${index}.endTime`, message: 'End time must be after start time.' });
       if (!session.room.trim()) details.push({ path: `sessions.${index}.room`, message: 'Enter a room.' });
     });

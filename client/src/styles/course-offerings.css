@@ -15,7 +15,8 @@
 .offering-rows { display: grid; gap: 14px; }
 .offering-row { display: grid; gap: 12px; align-items: end; }
 .offering-group-row { grid-template-columns: minmax(0, 180px) minmax(0, 200px) auto; justify-content: start; }
-.offering-session-row { grid-template-columns: 1fr 1fr 1fr 1.2fr auto; }
+.offering-session-row { grid-template-columns: 1fr 1.4fr 1.2fr auto; }
+.offering-session-row-custom { grid-template-columns: 1fr 1.4fr 1fr 1fr 1.2fr auto; }
 .offering-session { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 16px; min-width: 0; }
 .offering-session legend { padding: 0 6px; color: var(--teal); font-weight: 600; font-size: 13px; }
 .offering-session-list { display: grid; gap: 10px; }

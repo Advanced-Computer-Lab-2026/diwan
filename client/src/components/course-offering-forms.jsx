@@ -1,5 +1,7 @@
 import { useId } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { SlotTimePicker } from './slot-time-picker.jsx';
+import { CUSTOM_SLOT, slotChoiceFor } from '../config/guc-slots.js';
 import { MAJORS, SLOT_DAYS, SLOT_TYPES } from '../services/course-offering-service.js';
 
 const SEMESTERS = Array.from({ length: 10 }, (_, index) => index + 1);
@@ -19,7 +21,7 @@ export const toSlotBody = (slot) => ({
   type: slot.type, groupNumber: Number(slot.groupNumber),
   lectureGroup: slot.type === 'Lecture' || slot.lectureGroup === '' ? null : Number(slot.lectureGroup),
   maxCapacity: Number(slot.maxCapacity),
-  sessions: slot.sessions.map((session) => ({ ...session, room: session.room.trim() })),
+  sessions: slot.sessions.map(({ day, startTime, endTime, room }) => ({ day, startTime, endTime, room: room.trim() })),
 });
 export const formatTerm = (term) => term?.season ? `${term.season} ${term.academicYear}` : idOf(term) || 'Unknown term';
 export const formatGroups = (groups = []) => groups.length ? groups.map((group) => `${group.major} semester ${group.semester}`).join(', ') : 'None selected';
@@ -199,19 +201,22 @@ export function SlotFields({ value, onChange, disabled, lectures = [], requiresP
       </fieldset>
       <fieldset className="offering-fieldset" disabled={disabled}>
         <legend>{value.type} sessions</legend>
-        <p className="muted">Add each weekly meeting. Sessions must end after they start; rooms cannot overlap in the same term.</p>
+        <p className="muted">Add each weekly meeting in a standard GUC slot, or choose Custom time for a different range. Rooms cannot overlap in the same term.</p>
         <div className="offering-rows offering-sessions">
           {value.sessions.map((session, index) => (
             <fieldset className="offering-session" key={index}>
               <legend>{value.type} session {index + 1}</legend>
-              <div className="offering-row offering-session-row">
-                {['day', 'startTime', 'endTime', 'room'].map((field) => {
+              <div className={`offering-row offering-session-row${slotChoiceFor(session) === CUSTOM_SLOT ? ' offering-session-row-custom' : ''}`}>
+                {['day', 'time', 'room'].map((field) => {
                   const inputId = `${id}-${field}-${index}`;
+                  if (field === 'time') {
+                    return <SlotTimePicker key={field} id={inputId} value={session} errors={{ startTime: errors[`sessions.${index}.startTime`], endTime: errors[`sessions.${index}.endTime`] }} onChange={(next) => update('sessions', value.sessions.map((current, position) => position === index ? next : current))} />;
+                  }
                   const error = errors[`sessions.${index}.${field}`];
                   const props = { ...fieldProps(inputId, error), required: true, value: session[field], onChange: (event) => updateSession(index, field, event.target.value) };
                   return (
-                    <OfferingField key={field} id={inputId} label={{ day: 'Day', startTime: 'Start time', endTime: 'End time', room: 'Room' }[field]} error={error}>
-                      {field === 'day' ? <select {...props}>{SLOT_DAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select> : <input {...props} type={field === 'room' ? 'text' : 'time'} />}
+                    <OfferingField key={field} id={inputId} label={{ day: 'Day', room: 'Room' }[field]} error={error}>
+                      {field === 'day' ? <select {...props}>{SLOT_DAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select> : <input {...props} type="text" />}
                     </OfferingField>
                   );
                 })}

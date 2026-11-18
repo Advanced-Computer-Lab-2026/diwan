@@ -122,13 +122,11 @@ describe('Course offerings', () => {
     fireEvent.change(within(form).getByLabelText('Tutorial group number'), { target: { value: '3' } });
     fireEvent.change(within(form).getByLabelText('Maximum capacity'), { target: { value: '25' } });
     fireEvent.change(within(form).getByLabelText('Parent lecture group (required)'), { target: { value: '1' } });
-    fireEvent.change(within(form).getByLabelText('Start time'), { target: { value: '08:15' } });
-    fireEvent.change(within(form).getByLabelText('End time'), { target: { value: '09:45' } });
+    fireEvent.change(within(form).getByLabelText('Time slot'), { target: { value: '1' } });
     fireEvent.change(within(form).getByLabelText('Room'), { target: { value: ' C7.03 ' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Add tutorial session' }));
     fireEvent.change(within(form).getAllByLabelText('Day')[1], { target: { value: 'Wednesday' } });
-    fireEvent.change(within(form).getAllByLabelText('Start time')[1], { target: { value: '08:15' } });
-    fireEvent.change(within(form).getAllByLabelText('End time')[1], { target: { value: '09:45' } });
+    fireEvent.change(within(form).getAllByLabelText('Time slot')[1], { target: { value: '1' } });
     fireEvent.change(within(form).getAllByLabelText('Room')[1], { target: { value: 'C7.04' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create group' }));
 
