@@ -159,6 +159,14 @@ export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
           reasons.push('Assign the matching Lecture group before assigning this child group.');
         }
       }
+      // Req 76-77: when a course has both, the Lab number must equal the Tutorial number (Tutorial 8 -> Lab 8)
+      const partnerType = { Tutorial: 'Lab', Lab: 'Tutorial' }[slot.type];
+      if (!assigned && partnerType && requiredTypes.includes('Tutorial') && requiredTypes.includes('Lab')) {
+        const partner = courseSlots.find((other) => other.type === partnerType && idOf(other.offeringId?._id) === idOf(slot.offeringId));
+        if (partner && partner.groupNumber !== slot.groupNumber) {
+          reasons.push(`The ${partnerType} ${partner.groupNumber} is assigned: the Tutorial and Lab must have the same number.`);
+        }
+      }
       if (!assigned && slot.type === 'Lecture' && courseSlots.some((child) =>
         idOf(child.offeringId?._id) === idOf(slot.offeringId) &&
         (!Object.hasOwn(COMPONENTS, child.type) || (child.type !== 'Lecture' &&
