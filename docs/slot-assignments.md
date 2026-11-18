@@ -1,9 +1,14 @@
 # Slot Assignments (Requirements 75-78)
 
-Active advising-member Advisors and Coordinators can preview a selected or
-eligible course's weekly groups from **Eligible courses**, then assign, change,
-or remove one Lecture, Tutorial, or Lab component at a time. Previewing an
-unselected course never selects it, creates a draft, or reserves a seat.
+Active advising-member Advisors and Coordinators open a selected or eligible
+course's slots from **Eligible courses** (the calendar icon). This opens its own
+page, `/eligible-courses/:studentId/courses/:courseId/slots?termId=`, with every
+group placed on the Saturday–Thursday × five-period `WeeklyGrid` (assigned groups
+filled, available ones in their type colour, blocked ones faded). Clicking a box
+shows its sessions, remaining seats, lecture group and blocking reasons, and its
+one action: assign, change, or remove that Lecture, Tutorial, or Lab component.
+Previewing an unselected course never selects it, creates a draft, or reserves a
+seat.
 
 ## Rules
 
