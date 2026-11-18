@@ -1,0 +1,17 @@
+/* Transcript (components/transcript-year.jsx, pages/academic-history-page.jsx) */
+.transcript-header { flex-wrap: wrap; gap: var(--space-4); }
+.transcript-year-picker { display: flex; align-items: center; gap: var(--space-3); }
+.transcript-year { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: var(--space-5); margin-bottom: var(--space-5); }
+.transcript-term { min-width: 0; border: 1px solid var(--border); border-radius: 8px; padding: var(--space-4); background: var(--surface); }
+.transcript-term h3 { margin: 0 0 var(--space-3); color: var(--navy); }
+.transcript-table { width: 100%; }
+.transcript-table td:not(:first-child), .transcript-table th:not(:first-child) { text-align: right; white-space: nowrap; }
+.transcript-table tfoot th { text-align: right; font-weight: 600; }
+.transcript-table tfoot td { font-weight: 700; color: var(--navy); }
+.transcript-course-name { display: block; color: var(--muted); font-size: 12px; }
+.transcript-failed td { color: var(--danger); }
+.transcript-failed .course-code { color: var(--danger); }
+.transcript-summary { margin-bottom: var(--space-3); }
+@media (max-width: 850px) { .transcript-year { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .transcript-year-picker { flex-direction: column; align-items: flex-start; width: 100%; } }
+@media (max-width: 600px) { .transcript-term { padding: var(--space-3); } }
