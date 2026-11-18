@@ -488,7 +488,8 @@ describe('requirements 75-78 inline slot assignment', () => {
     await screen.findByRole('table', { name: 'Other eligible courses' });
     fireEvent.click(preview());
     await waitFor(() => expect(pending).toHaveLength(1));
-    expect(screen.getByRole('status')).toHaveTextContent('Loading records');
+    // The sticky credit-hour bar is also a status region, so target the slot panel's loading state
+    expect(screen.getByRole('heading', { name: 'Loading records' }).closest('[role="status"]')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: 'Back to courses' }));
     expect(pending[0].signal.aborted).toBe(true);
     fireEvent.click(preview());

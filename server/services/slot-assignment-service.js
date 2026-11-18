@@ -89,7 +89,7 @@ const pinRules = async ({ context, course, offering, groups }, actor, action, sl
     await pin(Slot, raw, ['offeringId', 'type', 'groupNumber', 'lectureGroup', 'sessions', 'maxCapacity', 'assignedCount'], session);
   }
   if (action !== 'remove') {
-    const courseIds = new Set(context.selectedCourseIds.map(idOf));
+    const courseIds = new Set(context.courseIds.map(idOf));
     courseIds.add(idOf(course._id));
     for (const id of course.prerequisites ?? []) courseIds.add(idOf(id));
     for (const value of context.courses.filter((item) => courseIds.has(idOf(item._id)))) {
@@ -142,16 +142,16 @@ export const mutateSlotAssignment = async (studentId, courseId, body, actor, act
       const { schedule } = context;
       const slotIds = (schedule.slotIds ?? []).filter((id) => idOf(id) !== outgoingId);
       if (action !== 'remove') slotIds.push(groups.find((slot) => idOf(slot._id) === slotId)._id);
-      const explicit = [...(schedule.selectedCourseIds ?? []), ...(schedule.courseIds ?? [])].some((id) => idOf(id) === courseId);
-      // Req 78: the last legacy slot must not implicitly remove its selected course.
+      const explicit = (schedule.courseIds ?? []).some((id) => idOf(id) === courseId);
+      // Req 78: removing a course's last slot keeps the course in the draft.
       const retainSelection = action === 'remove' && !explicit && !context.slots.some((slot) =>
         idOf(slot._id) !== outgoingId && idOf(slot.offeringId?.courseId) === courseId);
       const result = await StudentSchedule.collection.updateOne({
         _id: schedule._id, studentId: schedule.studentId, termId: schedule.termId, status: 'Draft', __v: body.version,
-        ...observed(schedule, ['updatedAt', 'selectedCourseIds', 'courseIds', 'slotIds', 'bachelorProject', 'templateId']),
+        ...observed(schedule, ['updatedAt', 'courseIds', 'slotIds', 'bachelorProject', 'templateId']),
       }, {
         $set: { slotIds, updatedAt: new Date() }, $inc: { __v: 1 },
-        ...(retainSelection ? { $addToSet: { selectedCourseIds: new mongoose.Types.ObjectId(courseId) } } : {}),
+        ...(retainSelection ? { $addToSet: { courseIds: new mongoose.Types.ObjectId(courseId) } } : {}),
       }, { session });
       if (result.matchedCount !== 1) throw changed();
       if (!isDeadlineOpen(new Date(context.term.advisingDeadline))) throw new AppError(409, 'The advising period is closed.');

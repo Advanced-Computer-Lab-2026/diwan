@@ -91,10 +91,10 @@ try {
     base: { offeringId: offerings.base._id, type: 'Lecture', groupNumber: 1, assignedCount: 1, sessions: [meeting('Tuesday', '14:00', '16:00')] },
     final: { offeringId: offerings.eligible._id, type: 'Lecture', groupNumber: 1, maxCapacity: 1, sessions: [meeting('Wednesday', '12:00', '14:00')] },
   }).map(async ([key, definition]) => [key, await Slot.create({ offeringId: offerings.main._id, maxCapacity: 2, assignedCount: 0, ...definition })])));
-  // Persist the upstream draft boundary directly; no draft creation, Group3, or lifecycle flow is exercised.
+  // Persist the draft's courseIds directly; draft creation and lifecycle flows are not exercised.
   await StudentSchedule.create(['main', 'recovery', 'raceA', 'raceB'].map((key) => ({
     studentId: students[key]._id, termId: term._id, status: 'Draft',
-    selectedCourseIds: key === 'main' ? [courses.main._id, courses.base._id]
+    courseIds: key === 'main' ? [courses.main._id, courses.base._id]
       : [courses[key === 'recovery' ? 'main' : 'eligible']._id],
     slotIds: key === 'main' ? [slots.base._id] : [], createdAt: day(-2), updatedAt: day(-1),
   })));
@@ -188,11 +188,11 @@ try {
     const schedule = stored(target);
     expect(data.student).toEqual({ studentId: target.studentId, fullName: target.fullName, major: 'CS', currentSemester: 7 });
     expect(data.term).toEqual({ id: String(term._id), season: term.season, academicYear: term.academicYear });
-    const selectedHours = schedule.selectedCourseIds.reduce((sum, id) => sum + Object.values(courses).find(({ _id }) => String(_id) === id).creditHours, 0);
+    const selectedHours = schedule.courseIds.reduce((sum, id) => sum + Object.values(courses).find(({ _id }) => String(_id) === id).creditHours, 0);
     expect(data.draft).toMatchObject({ id: schedule._id, status: 'Draft', version: schedule.__v, lastSavedAt: schedule.updatedAt,
       selectedCreditHours: selectedHours, allowedCreditHours: 28, remainingCreditHours: 28 - selectedHours,
       extraCreditHoursRequired: 0, activatedExtraCreditHours: null });
-    expect(data.selectedCourses.map(({ id }) => id).sort()).toEqual([...schedule.selectedCourseIds].sort());
+    expect(data.selectedCourses.map(({ id }) => id).sort()).toEqual([...schedule.courseIds].sort());
     for (const course of data.selectedCourses) {
       const offering = expectedDb[CourseOffering.collection.name].find(({ courseId }) => courseId === course.id);
       const assigned = expectedDb[Slot.collection.name].filter(({ _id, offeringId }) => schedule.slotIds.includes(_id) && offeringId === offering._id);
@@ -237,7 +237,7 @@ try {
     expect(Object.keys(data).sort()).toEqual(['blockingReasons', 'course', 'groups', 'transactionsSupported', 'workspace']);
     expect(data.transactionsSupported).toBe(true);
     expect(data.course).toEqual({ id: String(courses[key]._id), code: courses[key].code, name: courses[key].name,
-      selected: stored(actor).selectedCourseIds.includes(String(courses[key]._id)),
+      selected: stored(actor).courseIds.includes(String(courses[key]._id)),
       requiredTypes: key === 'main' ? ['Lecture', 'Tutorial', 'Lab'] : ['Lecture'] });
     const definitions = expectedDb[Slot.collection.name].filter(({ offeringId }) => offeringId === String(offerings[key]._id));
     expect(data.groups.map(({ id }) => id).sort()).toEqual(definitions.map(({ _id }) => _id).sort());
@@ -266,7 +266,7 @@ try {
 
   async function preview(target, actor, key = 'main') {
     const before = writes().length;
-    const table = key === 'eligible' && !stored(actor).selectedCourseIds.includes(String(courses[key]._id)) ? eligibleTable(target) : selectedTable(target);
+    const table = key === 'eligible' && !stored(actor).courseIds.includes(String(courses[key]._id)) ? eligibleTable(target) : selectedTable(target);
     const [response] = await Promise.all([
       target.waitForResponse((response) => new URL(response.url()).pathname === slotPath(actor, key) && response.request().method() === 'GET'),
       table.getByRole('button', { name: `Preview slots for ${courses[key].code}`, exact: true }).click(),
@@ -314,7 +314,7 @@ try {
       pin(Slot, id);
       pin(CourseOffering, expectedDb[Slot.collection.name].find(({ _id }) => _id === id).offeringId);
     }
-    if (action !== 'Remove') for (const id of previous.selectedCourseIds) pin(Course, id);
+    if (action !== 'Remove') for (const id of previous.courseIds) pin(Course, id);
     // The authoritative service pins observed rule documents. Only their metadata may change.
     for (const [name, ids] of pinned) for (const id of ids) {
       const index = next[name].findIndex(({ _id }) => _id === id);
@@ -501,7 +501,7 @@ try {
     await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
     const data = await mutate(page, student, advisor, 'lecture2', 'Remove');
     expect(data.workspace.draft).toMatchObject({ version: 8, selectedCreditHours: 9, remainingCreditHours: 19 });
-    expect(stored(student)).toMatchObject({ selectedCourseIds: [String(courses.main._id), String(courses.base._id)], slotIds: [String(slots.base._id)], status: 'Draft' });
+    expect(stored(student)).toMatchObject({ courseIds: [String(courses.main._id), String(courses.base._id)], slotIds: [String(slots.base._id)], status: 'Draft' });
     expect(await readWorkspace(page, student, () => page.reload())).toEqual(data.workspace);
     expect(new URL(page.url()).searchParams.get('returnTo')).toBe(returnTo);
   });

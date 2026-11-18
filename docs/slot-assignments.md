@@ -84,12 +84,10 @@ resources 404, stale or blocked actions 409, and unsupported transactions 503.
 
 ## Workflow Boundary
 
-No Group 3 draft creation, mandatory selection, or removal workflow is added or
-modified. Persisted `courseIds` selections are recognized at the workspace read
-boundary, without schema changes, migration, or dual-writes. Their slots can be
-edited independently. Whole-course removal for these upstream selections is
-explicitly blocked until its owning workflow is integrated; the older removal
-writer is not allowed to report success while leaving those selections behind.
+No draft creation, mandatory selection, or removal workflow is added or modified.
+Slot assignment reads and writes the draft's shared `courseIds` list (the same list
+used by mandatory-course selection and course addition/removal). Removing a course's
+last slot keeps the course in `courseIds` (Req 78).
 
 Every slot mutation has a confirmation dialog. Course and slot actions share one
 in-flight lock and navigation guard. A successful response replaces the full

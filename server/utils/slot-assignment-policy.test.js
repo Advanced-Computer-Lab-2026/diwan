@@ -17,9 +17,9 @@ const fixture = () => {
   };
   const alternative = { ...lecture, _id: id(6), groupNumber: 2 };
   const tutorial = { ...lecture, _id: id(7), type: 'Tutorial', lectureGroup: 1, sessions: [session('Monday')] };
-  const schedule = { _id: id(8), status: 'Draft', __v: 0, slotIds: [], selectedCourseIds: [course._id] };
+  const schedule = { _id: id(8), status: 'Draft', __v: 0, slotIds: [], courseIds: [course._id] };
   const context = { student, term, schedule, courses: [course], records: [], offerings: [offering],
-    slots: [], selectedCourseIds: [course._id], transactionsSupported: true,
+    slots: [], courseIds: [course._id], transactionsSupported: true,
   };
   return { context, course, offering, groups: [lecture, alternative, tutorial], lecture, alternative, tutorial };
 };
@@ -222,7 +222,7 @@ test('malformed retained sessions block assignment without crashing or preventin
     const offering = { ...f.offering, _id: id(92), courseId: course._id };
     const raw = { ...f.lecture, _id: id(93), offeringId: offering._id, sessions, assignedCount: 1 };
     f.context.courses.push(course);
-    f.context.selectedCourseIds.push(course._id);
+    f.context.courseIds.push(course._id);
     assign(f, [f.lecture]);
     f.context.slots.push({ ...raw, offeringId: offering, offeringReference: offering._id });
     f.context.schedule.slotIds.push(raw._id);
@@ -238,7 +238,6 @@ test('malformed retained sessions block assignment without crashing or preventin
 
 test('raw selection markers count once, and malformed records or references never grant entitlement', () => {
   const f = fixture();
-  delete f.context.schedule.selectedCourseIds;
   f.context.schedule.courseIds = [f.course._id];
   assert.equal(policy(f).groups[0].canAssign, true);
   for (const ref of [null, 'bad', id(99)]) {

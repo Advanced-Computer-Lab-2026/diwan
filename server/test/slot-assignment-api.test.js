@@ -82,7 +82,7 @@ const fixture = async (t, replicaSet) => {
     sessions: [{ day: 'Sunday', startTime: '08:00', endTime: '10:00', room: 'B1' }], ...extra,
   });
   f.makeSchedule = (target = student, extra = {}) => StudentSchedule.create({
-    studentId: target._id, termId: f.term._id, status: 'Draft', selectedCourseIds: [f.course._id], slotIds: [], ...extra,
+    studentId: target._id, termId: f.term._id, status: 'Draft', courseIds: [f.course._id], slotIds: [], ...extra,
   });
   f.path = (course = f.course, target = student) => `/api/slot-assignments/students/${target.studentId}/courses/${course._id}`;
   f.call = async (method, path, body, actor = advisor) => {
@@ -181,7 +181,7 @@ test('slot assignments on an isolated replica set', { timeout: 180000 }, async (
     assert.equal(removed.workspace.draft.version, 3);
     assert.equal(await f.count(f.second), 0);
     assert.deepEqual((await f.saved()).slotIds, []);
-    assert.deepEqual((await f.saved()).selectedCourseIds.map(String), [String(f.course._id)]);
+    assert.deepEqual((await f.saved()).courseIds.map(String), [String(f.course._id)]);
     assert.equal(removed.course.selected, true);
     assert.deepEqual(expect(await f.get()), removed);
   });
@@ -488,7 +488,7 @@ test('slot assignments on an isolated replica set', { timeout: 180000 }, async (
     const anotherMandatory = await f.makeCourse();
     await f.record(anotherMandatory, 'unattended');
     expect(await f.call('POST', f.path(), body), 409);
-    await StudentSchedule.updateOne({ _id: f.schedule._id }, { $push: { selectedCourseIds: anotherMandatory._id } });
+    await StudentSchedule.updateOne({ _id: f.schedule._id }, { $push: { courseIds: anotherMandatory._id } });
     expect(await f.call('POST', f.path(), body));
   });
 
@@ -505,18 +505,15 @@ test('slot assignments on an isolated replica set', { timeout: 180000 }, async (
     assert.equal(expect(await f.get()).course.selected, true);
   });
 
-  await t.test('last-slot cleanup adds only the legacy selection marker and respects raw Group3 courseIds', async () => {
+  await t.test('Req 78: removing the last slot keeps the course in courseIds', async () => {
     await f.assignStored([f.lecture]);
-    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $unset: { selectedCourseIds: '' } });
+    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: { courseIds: [] } });
     const removed = expect(await f.write('DELETE'));
     assert.equal(removed.course.selected, true);
-    assert.deepEqual((await f.saved()).selectedCourseIds.map(String), [String(f.course._id)]);
-    await f.assignStored([f.lecture]);
-    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $unset: { selectedCourseIds: '' }, $set: { courseIds: [f.course._id] } });
-    expect(await f.write('DELETE'));
     const saved = await f.saved();
-    assert.equal(Object.hasOwn(saved, 'selectedCourseIds'), false);
     assert.deepEqual(saved.courseIds.map(String), [String(f.course._id)]);
+    assert.equal(Object.hasOwn(saved, 'selectedCourseIds'), false, 'never writes the removed field');
+    assert.equal(await f.count(), 0);
     const view = expect(await f.get());
     assert.equal(view.course.selected, true);
     assert.equal(view.workspace.selectedCourses[0].id, String(f.course._id));
@@ -524,50 +521,10 @@ test('slot assignments on an isolated replica set', { timeout: 180000 }, async (
     expect(await f.write());
   });
 
-  await t.test('Req 72 refuses upstream selections before writes, while slot assignment and cleanup stay available', async () => {
-    const ownedCourse = await f.makeCourse();
-    const original = await f.saved();
-    for (const slotted of [false, true]) {
-      for (const explicitlySelected of [undefined, false, true]) {
-        const schedule = {
-          ...original, courseIds: [f.course._id],
-          selectedCourseIds: [ownedCourse._id, ...(explicitlySelected ? [f.course._id] : [])],
-        };
-        if (explicitlySelected === undefined) delete schedule.selectedCourseIds;
-        await StudentSchedule.collection.replaceOne({ _id: f.schedule._id }, schedule);
-        if (slotted) await f.assignStored([f.lecture]);
-        const view = expect(await f.get());
-        const row = view.workspace.selectedCourses.find(({ id }) => id === String(f.course._id));
-        assert.equal(row.canRemove, false);
-        assert.match(row.blockingReasons.join(' '), /Course removal for upstream draft selections is not integrated/);
-        assert.equal(view.workspace.draft.canRemove, true);
-        if (explicitlySelected !== undefined) {
-          assert.equal(view.workspace.selectedCourses.find(({ id }) => id === String(ownedCourse._id)).canRemove, true);
-        }
-        const before = await f.snapshot();
-        const response = await f.call('DELETE', `/api/schedules/students/${f.student.studentId}/courses`, {
-          termId: String(f.term._id), courseId: String(f.course._id), version: view.workspace.draft.version,
-        });
-        assert.match(expect(response, 409).message, /upstream draft selections/);
-        assert.deepEqual(await f.snapshot(), before);
-        const assignedSlot = slotted ? f.second : f.lecture;
-        if (slotted) expect(await f.write('PATCH', f.second, { currentSlotId: String(f.lecture._id) }));
-        else expect(await f.write());
-        const removed = expect(await f.write('DELETE', assignedSlot));
-        assert.equal(removed.course.selected, true);
-        assert.equal(removed.workspace.selectedCourses.find(({ id }) => id === String(f.course._id)).canRemove, false);
-        assert.deepEqual((await f.saved()).courseIds.map(String), [String(f.course._id)]);
-        if (explicitlySelected === undefined) assert.equal(Object.hasOwn(await f.saved(), 'selectedCourseIds'), false);
-        assert.equal(await f.count(), 0);
-        assert.equal(await f.count(f.second), 0);
-      }
-    }
-  });
-
   await t.test('malformed selections, unresolved ownership, duplicates and invalid counters fail without corruption', async () => {
     const original = await f.saved();
     for (const fields of [
-      { selectedCourseIds: [f.course._id, null] }, { courseIds: 'bad' }, { slotIds: [null] },
+      { courseIds: [f.course._id, null] }, { courseIds: 'bad' }, { slotIds: [null] },
       { slotIds: [new mongoose.Types.ObjectId()] }, { slotIds: [f.lecture._id, f.lecture._id] },
     ]) {
       await StudentSchedule.collection.replaceOne({ _id: original._id }, { ...original, ...fields });

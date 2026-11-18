@@ -40,7 +40,7 @@ const validDefinition = (slot, course) => {
 
 // Req 75-78: removal is cleanup, not a new academic or financial entitlement.
 export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
-  const { student, term, schedule, courses, records, slots, selectedCourseIds, transactionsSupported } = context;
+  const { student, term, schedule, courses, records, slots, courseIds, transactionsSupported } = context;
   const base = [];
   if (!schedule) base.push('Create a Draft schedule before assigning groups.');
   else {
@@ -56,14 +56,12 @@ export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
   if (!transactionsSupported) base.push('Group changes require a replica-set MongoDB transaction.');
 
   const courseId = idOf(course._id);
-  const selected = selectedCourseIds.some((id) => idOf(id) === courseId);
+  const selected = courseIds.some((id) => idOf(id) === courseId);
   if (!selected) base.push('Select this course in the draft before assigning groups.');
   const catalogue = new Map(courses.map((item) => [idOf(item._id), item]));
-  for (const field of ['selectedCourseIds', 'courseIds']) {
-    if (schedule?.[field] !== undefined && (!Array.isArray(schedule[field]) ||
-        schedule[field].some((id) => !idOf(id) || !catalogue.has(idOf(id))))) {
-      base.push('The schedule contains unknown or malformed course references.');
-    }
+  if (schedule?.courseIds !== undefined && (!Array.isArray(schedule.courseIds) ||
+      schedule.courseIds.some((id) => !idOf(id) || !catalogue.has(idOf(id))))) {
+    base.push('The schedule contains unknown or malformed course references.');
   }
   const assignedIds = Array.isArray(schedule?.slotIds) ? schedule.slotIds.map(idOf) : [];
   if (schedule?.slotIds !== undefined && !Array.isArray(schedule.slotIds)) base.push('The stored slot references are invalid.');
@@ -96,11 +94,11 @@ export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
   } else if (Object.values(COMPONENTS).some((field) => course[field] > 0 && !Number.isInteger(course[field] / 2))) {
     assignment.push('Course component hours must describe whole weekly sessions (2 hours = 1 session).');
   }
-  if (mandatoryCandidates(normalizedRecords).some((record) => !selectedCourseIds.some((id) => idOf(id) === record.courseId))) {
+  if (mandatoryCandidates(normalizedRecords).some((record) => !courseIds.some((id) => idOf(id) === record.courseId))) {
     assignment.push('Select all mandatory courses before assigning groups.');
   }
   let hours = 0;
-  for (const id of new Set(selectedCourseIds.map(idOf))) {
+  for (const id of new Set(courseIds.map(idOf))) {
     const selectedCourse = catalogue.get(id);
     if (!selectedCourse || !Number.isFinite(selectedCourse.creditHours) || selectedCourse.creditHours < 0) {
       hours = null;
