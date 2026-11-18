@@ -115,6 +115,8 @@ export const assignAdvisor = async (req, res) => {
     );
 
     await notify(advisor._id, `You were assigned ${student.fullName} (${student.studentId}) as an advising student.`);
+    // Sprint 1 feedback: the student is told (in-app and by email) who their advisor now is
+    await notify(student._id, `Your advisor is now ${advisor.fullName} (${advisor.email}).`);
 
     res.status(200).json({
       message: previousAdvisor
