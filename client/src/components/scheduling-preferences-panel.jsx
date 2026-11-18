@@ -1,5 +1,6 @@
 import { useResource } from '../hooks/use-resource.js';
 import { ResourceState } from './resource-state.jsx';
+import { formatTimeRange } from '../config/guc-slots.js';
 import { cairoTimestamp } from '../services/student-service.js';
 import { getStudentSchedulingPreferences } from '../services/scheduling-preference-service.js';
 
@@ -9,7 +10,7 @@ const preferenceLabels = {
 };
 
 function preferenceValue(category, preferences) {
-  return preferences[category].map((value) => typeof value === 'string' ? value : `${value.start}-${value.end}`).join(', ');
+  return preferences[category].map((value) => typeof value === 'string' || typeof value === 'number' ? value : formatTimeRange(value.start, value.end)).join(', ');
 }
 
 export default function SchedulingPreferencesPanel({ studentId }) {

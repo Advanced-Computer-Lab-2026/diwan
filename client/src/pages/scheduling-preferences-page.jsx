@@ -1,11 +1,13 @@
 import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { PageHeading } from '../components/page-heading.jsx';
+import { SlotTimePicker } from '../components/slot-time-picker.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { cairoTimestamp } from '../services/student-service.js';
 import { getSchedulingPreferences, saveSchedulingPreferences } from '../services/scheduling-preference-service.js';
+import '../styles/scheduling-preferences.css';
 
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 const CATEGORY_LABELS = {
@@ -39,7 +41,7 @@ function validatePreferences(preferences) {
   for (const key of ['preferredTimes', 'avoidedTimes']) {
     if (preferences[key].length > 10) return `${CATEGORY_LABELS[key]} can contain at most 10 ranges.`;
     if (preferences[key].some(({ start, end }) => !start || !end || start >= end)) {
-      return `${CATEGORY_LABELS[key]} must contain valid ranges with a start before the end.`;
+      return `${CATEGORY_LABELS[key]}: choose a slot, or a custom time with a start before the end.`;
     }
   }
   if (preferences.preferredGroups.length > 20) return 'Preferred groups can contain at most 20 groups.';
@@ -61,26 +63,33 @@ function DaySection({ category, preferences, disabled, onChange }) {
   </fieldset>;
 }
 
+// Sprint 1 feedback: times use the standard GUC slots, with Custom for any other range
 function TimeSection({ category, preferences, disabled, onChange }) {
   const addRange = () => onChange(category, [...preferences[category], { start: '', end: '' }]);
+  const setRange = (index, { startTime, endTime, custom }) => onChange(category, preferences[category].map((item, itemIndex) =>
+    itemIndex === index ? { start: startTime, end: endTime, custom } : item));
   return <fieldset className="preference-section">
     <legend>{CATEGORY_LABELS[category]}</legend>
     <div className="preference-list">
-      {preferences[category].map((range, index) => <div className="preference-row" key={`${category}-${index}`}>
-        <label><span className="sr-only">Start time</span><input type="time" value={range.start} disabled={disabled}
-          onChange={(event) => onChange(category, preferences[category].map((item, itemIndex) => itemIndex === index ? { ...item, start: event.target.value } : item))} /></label>
-        <span aria-hidden="true">to</span>
-        <label><span className="sr-only">End time</span><input type="time" value={range.end} disabled={disabled}
-          onChange={(event) => onChange(category, preferences[category].map((item, itemIndex) => itemIndex === index ? { ...item, end: event.target.value } : item))} /></label>
+      {preferences[category].map((range, index) => <div className="preference-row preference-time-row" key={`${category}-${index}`}>
+        <SlotTimePicker id={`${category}-${index}`} label={`${CATEGORY_LABELS[category]} ${index + 1}`} fieldClassName="preference-time-field" errorClassName="field-error"
+          value={{ startTime: range.start, endTime: range.end, custom: range.custom }} disabled={disabled} onChange={(next) => setRange(index, next)} />
         <button type="button" className="icon-button" aria-label={`Remove ${CATEGORY_LABELS[category]} range ${index + 1}`} disabled={disabled}
-          onClick={() => onChange(category, preferences[category].filter((_item, itemIndex) => itemIndex !== index))}><Trash2 size={16} /></button>
+          onClick={() => onChange(category, preferences[category].filter((_item, itemIndex) => itemIndex !== index))}><Trash2 size={16} aria-hidden="true" /></button>
       </div>)}
     </div>
     <button type="button" className="button button-secondary" disabled={disabled || preferences[category].length >= 10} onClick={addRange}>
-      <Plus size={15} />Add time range
+      <Plus size={15} aria-hidden="true" />Add time slot
     </button>
   </fieldset>;
 }
+
+// The picker's Custom flag is only for the form; the server stores { start, end }
+const toPreferenceBody = (preferences) => ({
+  ...preferences,
+  preferredTimes: preferences.preferredTimes.map(({ start, end }) => ({ start, end })),
+  avoidedTimes: preferences.avoidedTimes.map(({ start, end }) => ({ start, end })),
+});
 
 export default function SchedulingPreferencesPage() {
   const { user } = useAuth();
@@ -135,7 +144,7 @@ export default function SchedulingPreferencesPage() {
     setFormError('');
     setSaved(false);
     try {
-      await saveSchedulingPreferences(user, preferences);
+      await saveSchedulingPreferences(user, toPreferenceBody(preferences));
       setSaved(true);
       retry();
     } catch (saveError) {
