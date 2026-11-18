@@ -154,7 +154,7 @@ try {
     expect(stored.status).toBe('Draft');
     expect(stored.__v).toBe(row.version);
     expect(stored.slotIds).toEqual([]);
-    expect(stored.selectedCourseIds).toEqual([]);
+    expect(stored.courseIds).toEqual([]);
     expect(stored.templateId).toBeNull();
     if (selected) {
       expect(String(stored.bachelorProject.selectedBy)).toBe(String(actor._id));

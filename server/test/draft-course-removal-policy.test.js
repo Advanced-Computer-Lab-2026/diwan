@@ -12,7 +12,7 @@ const record = (courseId, result, academicYear = '2025/2026', season = 'Winter')
 });
 const context = (courses = [course()], overrides = {}) => ({
   term: { _id: new Types.ObjectId(), advisingDeadline: new Date('2099-12-31T00:00:00Z') },
-  schedule: { status: 'Draft', __v: 0, selectedCourseIds: courses.map(({ _id }) => _id), slotIds: [] },
+  schedule: { status: 'Draft', __v: 0, courseIds: courses.map(({ _id }) => _id), slotIds: [] },
   courses, records: [], slots: [], ...overrides,
 });
 const slot = (input, courseId, overrides = {}) => ({
@@ -56,7 +56,7 @@ test('cleanup stays available when GPA, semester, budget, mandatory-other, eligi
   const selected = course('CSEN 301', { creditHours: 100, prerequisites: [new Types.ObjectId()] });
   const mandatoryOther = course('CSEN 101');
   const input = context([selected, mandatoryOther]);
-  input.schedule.selectedCourseIds = [selected._id];
+  input.schedule.courseIds = [selected._id];
   input.records = [record(mandatoryOther._id, 'failed')];
   input.schedule.bachelorProject = { selectedBy: new Types.ObjectId(), selectedAt: new Date() };
   const additions = [
@@ -67,7 +67,7 @@ test('cleanup stays available when GPA, semester, budget, mandatory-other, eligi
   ];
   for (const overrides of additions) {
     const addition = getDraftCoursePolicy({
-      ...input, selectedCourseIds: [selected._id], eligibility: { courses: [], unavailableReasons: [] }, ...overrides,
+      ...input, courseIds: [selected._id], eligibility: { courses: [], unavailableReasons: [] }, ...overrides,
     });
     assert.equal(addition.draft.canAdd, false);
     const actual = getDraftCourseRemovalPolicy({ ...input, ...overrides });
@@ -107,7 +107,7 @@ test('valid orphan IDs remain removable rows with null catalogue fields, but sti
   const known = course();
   const orphan = new Types.ObjectId();
   const input = context([known]);
-  input.schedule.selectedCourseIds.push(orphan, new Types.ObjectId(String(orphan)));
+  input.schedule.courseIds.push(orphan, new Types.ObjectId(String(orphan)));
   const actual = getDraftCourseRemovalPolicy(input);
   assert.deepEqual(actual.selectedCourses[1], {
     id: String(orphan), code: null, name: null, creditHours: null,
@@ -126,7 +126,7 @@ test('valid orphan IDs remain removable rows with null catalogue fields, but sti
 test('unions explicit and slot-only courses and deduplicates raw IDs and repeated slots, not teaching sessions', () => {
   const courses = [course('CSEN 301'), course('CSEN 302'), course('CSEN 303')];
   const input = context(courses, { transactionsSupported: true });
-  input.schedule.selectedCourseIds = [courses[0]._id, new Types.ObjectId(String(courses[0]._id)),
+  input.schedule.courseIds = [courses[0]._id, new Types.ObjectId(String(courses[0]._id)),
     String(courses[0]._id).toUpperCase(), courses[1]._id];
   const lecture = slot(input, courses[0]._id, { sessions: [{}, {}, {}] });
   const tutorial = slot(input, courses[0]._id, { type: 'Tutorial' });
@@ -145,7 +145,7 @@ test('unions explicit and slot-only courses and deduplicates raw IDs and repeate
 
 test('malformed explicit references report issues without fabricating rows or blocking unrelated cleanup', () => {
   const input = context();
-  input.schedule.selectedCourseIds.push(null, undefined, '', ' ', 'not-an-id', 'g'.repeat(24),
+  input.schedule.courseIds.push(null, undefined, '', ' ', 'not-an-id', 'g'.repeat(24),
     'a'.repeat(12), 123, {}, { _id: input.courses[0]._id }, [input.courses[0]._id]);
   const actual = getDraftCourseRemovalPolicy(input);
   assert.equal(actual.selectedCourses.length, 1);
@@ -184,7 +184,7 @@ test('wrong-term known slot courses stay visible while all removal is globally b
   const slotOnly = course('CSEN 302');
   const orphan = new Types.ObjectId();
   const input = context([selected, slotOnly], { transactionsSupported: true });
-  input.schedule.selectedCourseIds = [selected._id];
+  input.schedule.courseIds = [selected._id];
   const wrongTerm = new Types.ObjectId();
   const slots = [slotOnly._id, orphan].map((courseId) => slot(input, courseId, {
     offeringId: { _id: new Types.ObjectId(), courseId, termId: wrongTerm },
@@ -297,7 +297,7 @@ test('requires an existing Draft and a nonnegative safely incrementable revision
     const candidate = { ...input, schedule: { ...input.schedule, __v } };
     assertBaseBlocked(getDraftCourseRemovalPolicy(candidate), /version/);
     assert.equal(getDraftCoursePolicy({
-      ...candidate, student: { currentSemester: 3, gpa: 2 }, selectedCourseIds: [],
+      ...candidate, student: { currentSemester: 3, gpa: 2 }, courseIds: [],
       eligibility: { courses: [], unavailableReasons: [] },
     }).draft.version, null);
   }
@@ -341,11 +341,11 @@ test('sorts stably by case-insensitive code then ID, with unresolved summaries l
   ];
   const orphan = new Types.ObjectId();
   const input = context(courses);
-  input.schedule.selectedCourseIds.push(orphan);
+  input.schedule.courseIds.push(orphan);
   const actual = getDraftCourseRemovalPolicy(input);
   const reordered = getDraftCourseRemovalPolicy({
     ...input, courses: [...courses].reverse(),
-    schedule: { ...input.schedule, selectedCourseIds: [...input.schedule.selectedCourseIds].reverse() },
+    schedule: { ...input.schedule, courseIds: [...input.schedule.courseIds].reverse() },
   });
   assert.deepEqual(actual.selectedCourses, reordered.selectedCourses);
   assert.deepEqual(actual.selectedCourses.slice(0, 3).map(({ id }) => id),

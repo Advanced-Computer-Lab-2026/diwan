@@ -172,7 +172,7 @@ test('catalogue and term API', async (t) => {
       studyPlan: [{ major: 'CS', semester: 9 }], offeringSeasons: ['Winter'], createdBy: admin._id,
     });
     const term = await AcademicTerm.findOne();
-    await StudentSchedule.create({ studentId: student._id, termId: term._id, selectedCourseIds: [course._id] });
+    await StudentSchedule.create({ studentId: student._id, termId: term._id, courseIds: [course._id] });
     const result = await request(`/api/courses/${course._id}`, admin, { method: 'DELETE' });
     assert.equal(result.status, 409);
     assert.ok(result.body.details.some(({ source }) => source === 'student-schedule'));

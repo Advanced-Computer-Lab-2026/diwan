@@ -143,7 +143,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
   const makeSchedule = async (extra = {}) => {
     const schedule = await StudentSchedule.create({
       studentId: student._id, termId: winter._id, templateId: null, slotIds: [],
-      selectedCourseIds: [], status: 'Draft', ...extra,
+      courseIds: [], status: 'Draft', ...extra,
     });
     if (extra.__v !== undefined) {
       // Mongoose initializes __v to zero on creation, even when supplied explicitly.
@@ -238,7 +238,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
     assert.equal(stored.status, 'Draft');
     assert.equal(stored.templateId, null);
     assert.deepEqual(stored.slotIds, []);
-    assert.deepEqual(stored.selectedCourseIds, []);
+    assert.deepEqual(stored.courseIds, []);
     assert.equal(stored.__v, 0);
     assert.deepEqual(Object.keys(stored.bachelorProject).sort(), ['selectedAt', 'selectedBy']);
     assert.equal(String(stored.bachelorProject.selectedBy), String(advisor._id));
@@ -374,7 +374,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
       ...[null, false, 123, {}, [], 'bad', 'abcdefghijkl', 'g'.repeat(24)].map((termId) => ({ ...valid, termId })),
       ...[null, 0, 1, 'true', 'false', {}, []].map((selected) => ({ ...valid, selected })),
       ...['0', false, true, -1, 0.5, {}, []].map((version) => ({ ...valid, version })),
-      ...['unknown', 'studentId', 'selectedBy', 'bachelorProject', 'slotIds', 'selectedCourseIds',
+      ...['unknown', 'studentId', 'selectedBy', 'bachelorProject', 'slotIds', 'courseIds',
         'templateId', 'status', 'walletBalance', '__v'].map((field) => ({ ...valid, [field]: null })),
     ];
     const before = await otherCollections();
@@ -458,7 +458,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
 
   await t.test('selected courses without slots count toward all companion totals', async () => {
     const courses = [lateCore[0], lateCore[1], humanities[0], humanities[4]];
-    await makeSchedule({ selectedCourseIds: courses.map(({ _id }) => _id) });
+    await makeSchedule({ courseIds: courses.map(({ _id }) => _id) });
     const companions = termRow(expect(await get(), 200)).companions;
     assert.deepEqual(companions.courses.map(({ id }) => id).sort(), courses.map(({ _id }) => String(_id)).sort());
     assert.equal(companions.coreCount, 2);
@@ -481,7 +481,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
     });
     const schedule = await makeSchedule({
       templateId: template._id, slotIds: slots.map(({ _id }) => _id), __v: 6,
-      selectedCourseIds: [lateCore[0]._id, humanities[0]._id, humanities[4]._id],
+      courseIds: [lateCore[0]._id, humanities[0]._id, humanities[4]._id],
     });
     await WalletTransaction.create({
       studentId: student._id, type: 'credit', amount: 500, reference: 'Existing isolated test credit', balanceAfter: 500,
@@ -517,14 +517,14 @@ test('bachelor project API on isolated MongoDB', async (t) => {
     assert.equal(cleared.bachelorProject, null);
     assert.equal(cleared.__v, 8);
     assert.deepEqual(cleared.slotIds, before.slotIds);
-    assert.deepEqual(cleared.selectedCourseIds, before.selectedCourseIds);
+    assert.deepEqual(cleared.courseIds, before.courseIds);
     assert.equal(String(cleared.templateId), String(template._id));
     assert.equal(termRow(undone).selected, false);
     assert.equal(termRow(undone).selectedAt, null);
     assert.deepEqual(await otherCollections(), untouched);
   });
 
-  await t.test('slot-only courses are counted even when selectedCourseIds is empty', async () => {
+  await t.test('slot-only courses are counted even when courseIds is empty', async () => {
     const { slots } = await makeSlots(lateCore[0]);
     await makeSchedule({ slotIds: slots.map(({ _id }) => _id) });
     const dto = expect(await put(selection({ version: 0 })), 200);
@@ -539,7 +539,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
   for (const [index, code] of [...humanitiesCodes, 'Seminar'].entries()) {
     await t.test(`${code} is an allowed humanities companion`, async () => {
       const course = index < humanitiesCodes.length ? humanities[index] : seminar;
-      await makeSchedule({ selectedCourseIds: [course._id] });
+      await makeSchedule({ courseIds: [course._id] });
       const dto = expect(await put(selection({ version: 0 })), 200);
       const companions = termRow(dto).companions;
       assert.equal(companions.coreCount, 0);
@@ -561,7 +561,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
         'other humanities': [otherHumanity],
         'Seminar lookalike': [seminarLookalike],
       }[kind];
-      const schedule = await makeSchedule({ selectedCourseIds: courses.map(({ _id }) => _id) });
+      const schedule = await makeSchedule({ courseIds: courses.map(({ _id }) => _id) });
       const before = await StudentSchedule.findById(schedule._id).lean();
       const companions = termRow(expect(await get(), 200)).companions;
       assert.equal(companions.totalCount, courses.length);
@@ -573,7 +573,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
 
   await t.test('the exact Seminar name is case-insensitive for humanities classification', async () => {
     await Course.updateOne({ _id: seminar._id }, { $set: { name: 'seminar' } });
-    await makeSchedule({ selectedCourseIds: [seminar._id] });
+    await makeSchedule({ courseIds: [seminar._id] });
     const companions = termRow(expect(await get(), 200)).companions;
     assert.equal(companions.coreCount, 0);
     assert.equal(companions.humanitiesCount, 1);
@@ -591,7 +591,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
       let schedule;
       if (missing === 'selected course' || missing === 'deleted selected course') {
         const id = missing === 'selected course' ? new mongoose.Types.ObjectId() : lateCore[0]._id;
-        schedule = await makeSchedule({ selectedCourseIds: [id] });
+        schedule = await makeSchedule({ courseIds: [id] });
         if (missing === 'deleted selected course') await Course.deleteOne({ _id: id });
       } else if (missing === 'slot') {
         schedule = await makeSchedule({ slotIds: [new mongoose.Types.ObjectId()] });
@@ -615,7 +615,7 @@ test('bachelor project API on isolated MongoDB', async (t) => {
       expect(await put(selection()), 200);
       if (invalid === 'academic eligibility') await setResult(english[3], 'failed');
       else await StudentSchedule.updateOne({ studentId: student._id, termId: winter._id }, {
-        $set: { selectedCourseIds: [new mongoose.Types.ObjectId()] },
+        $set: { courseIds: [new mongoose.Types.ObjectId()] },
       });
       const before = await otherCollections();
       const dto = expect(await put(selection({ selected: false, version: 0 })), 200);

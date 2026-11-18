@@ -145,8 +145,8 @@ try {
     ready: [courses.base._id], processed: [courses.base._id], shared: [], otherGroup: [],
   };
   await StudentSchedule.create([
-    ...Object.entries(selections).map(([key, selectedCourseIds]) => ({
-      studentId: students[key]._id, termId: winter._id, selectedCourseIds,
+    ...Object.entries(selections).map(([key, courseIds]) => ({
+      studentId: students[key]._id, termId: winter._id, courseIds,
       status: key === 'ready' ? 'Ready for Student Review' : key === 'processed' ? 'Processed' : 'Draft',
       slotIds: key === 'main' ? [...assignedSlots.flatMap(({ _id }) => [_id, _id]), baseSlot._id]
         : key === 'shared' ? assignedSlots.map(({ _id }) => _id)
@@ -154,7 +154,7 @@ try {
       bachelorProject: ['cleanup', 'bachelor'].includes(key) ? { selectedBy: advisor._id, selectedAt: day(-1) } : null,
       createdAt: day(-2), updatedAt: day(-1),
     })),
-    { studentId: student._id, termId: closed._id, status: 'Draft', selectedCourseIds: [courses.base._id],
+    { studentId: student._id, termId: closed._id, status: 'Draft', courseIds: [courses.base._id],
       slotIds: [], createdAt: day(-400), updatedAt: day(-399) },
   ]);
   await StudentSchedule.collection.updateMany({}, { $set: { __v: 4 } });
@@ -269,7 +269,7 @@ try {
     const slots = expectedDb[Slot.collection.name].filter(({ _id }) => slotIds.has(_id));
     const courseSlots = (id) => slots.filter(({ offeringId }) => expectedDb[CourseOffering.collection.name]
       .find(({ _id }) => _id === offeringId)?.courseId === id);
-    const selectedIds = new Set([...(schedule?.selectedCourseIds ?? []), ...slots.map(({ offeringId }) =>
+    const selectedIds = new Set([...(schedule?.courseIds ?? []), ...slots.map(({ offeringId }) =>
       expectedDb[CourseOffering.collection.name].find(({ _id }) => _id === offeringId).courseId)]);
     const expectedSelected = [...selectedIds].map((id) => {
       const course = Object.values(courses).find(({ _id }) => String(_id) === id);
@@ -279,7 +279,7 @@ try {
       if (mandatory === true) blockingReasons.push('Mandatory courses with a latest failed or unattended result cannot be removed.');
       if (mandatory === null) blockingReasons.push('The latest academic-record result is unknown or invalid; mandatory status cannot be determined.');
       return { id, code: course?.code ?? null, name: course?.name ?? null, creditHours: course?.creditHours ?? null,
-        explicitlySelected: schedule.selectedCourseIds.includes(id), assignedSlotCount: courseSlots(id).length,
+        explicitlySelected: schedule.courseIds.includes(id), assignedSlotCount: courseSlots(id).length,
         mandatory, canRemove: blockingReasons.length === 0, blockingReasons };
     }).sort((a, b) => a.code === null ? 1 : b.code === null ? -1 : a.code.localeCompare(b.code) || a.id.localeCompare(b.id));
     expect(data.selectedCourses).toEqual(expectedSelected);
@@ -367,7 +367,7 @@ try {
       previous.slotIds.includes(_id) && expectedDb[CourseOffering.collection.name].find((entry) => entry._id === offeringId)?.courseId === id) : [];
     expect(Date.parse(current.updatedAt)).toBeGreaterThan(Date.parse(previous.updatedAt));
     next[StudentSchedule.collection.name][next[StudentSchedule.collection.name].findIndex(({ _id }) => _id === previous._id)] = {
-      ...previous, selectedCourseIds: method === 'POST' ? [...previous.selectedCourseIds, id] : previous.selectedCourseIds.filter((ref) => ref !== id),
+      ...previous, courseIds: method === 'POST' ? [...previous.courseIds, id] : previous.courseIds.filter((ref) => ref !== id),
       slotIds: previous.slotIds.filter((ref) => !released.some(({ _id }) => _id === ref)),
       __v: previous.__v + 1, updatedAt: current.updatedAt,
     };
@@ -523,7 +523,7 @@ try {
     } finally { transport.release(); }
     expect(removedDto.draft).toMatchObject({ version: 5, selectedCreditHours: 9, remainingCreditHours: 19, canAdd: true });
     await expect(removeButton(page, 'assigned')).toHaveCount(0);
-    expect(storedSchedule(student).selectedCourseIds).not.toContain(String(courses.assigned._id));
+    expect(storedSchedule(student).courseIds).not.toContain(String(courses.assigned._id));
     expect(storedSchedule(student).slotIds).toEqual([String(baseSlot._id)]);
     for (const slot of assignedSlots) expect(expectedDb[Slot.collection.name].find(({ _id }) => _id === String(slot._id)).assignedCount).toBe(1);
     await expect(page.getByLabel('Academic term', { exact: true })).toBeEnabled();

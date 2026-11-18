@@ -32,7 +32,7 @@ test('returns exact flat DTOs with raw ObjectId references and selected flags', 
   const other = course('CSEN 302');
   const input = context([candidate, other, prerequisite], {
     records: [record(prerequisite._id, 'passed')],
-    selectedCourseIds: [new Types.ObjectId(String(candidate._id))],
+    courseIds: [new Types.ObjectId(String(candidate._id))],
   });
   assert.deepEqual(getEligibleCourses(input), {
     courses: [candidate, other].map((entry, index) => ({
@@ -51,7 +51,7 @@ test('sorts codes case-insensitively and breaks ties by ID without merging cours
   const first = course('csen 301', { _id: new Types.ObjectId('000000000000000000000001') });
   const second = course('CSEN 301', { _id: new Types.ObjectId('000000000000000000000002') });
   const last = course('DMET 502');
-  const input = context([last, second, first], { selectedCourseIds: [second._id] });
+  const input = context([last, second, first], { courseIds: [second._id] });
   const actual = getEligibleCourses(input);
   assert.deepEqual(ids(actual), [first, second, last].map((entry) => String(entry._id)));
   assert.deepEqual(actual.courses.map(({ selected }) => selected), [false, true, false]);
@@ -143,7 +143,7 @@ test('excludes latest passed and mandatory results, permits current and fails cl
   const unrecorded = course('CSEN 400');
   const input = context([...courses, unrecorded], {
     records: courses.map((entry, index) => record(entry._id, results[index])),
-    selectedCourseIds: courses.map((entry) => entry._id),
+    courseIds: courses.map((entry) => entry._id),
   });
   assert.deepEqual(ids(getEligibleCourses(input)), [courses[3], unrecorded].map((entry) => String(entry._id)));
 });
@@ -174,7 +174,7 @@ test('every prerequisite must resolve and be latest-passed, never merely selecte
   const second = course('CSEN 102');
   const candidate = course('CSEN 301', { prerequisites: [first._id, second._id] });
   const input = context([candidate, first, second], {
-    selectedCourseIds: [first._id, second._id], records: [record(first._id, 'passed')],
+    courseIds: [first._id, second._id], records: [record(first._id, 'passed')],
   });
   assert.equal(ids(getEligibleCourses(input)).includes(String(candidate._id)), false);
   for (const result of [undefined, 'current', 'failed', 'unattended', null, 'unknown', 'passed']) {
@@ -220,7 +220,7 @@ test('skips malformed DTO data and unresolved offering courses instead of fabric
 });
 
 test('unresolved selections do not block normal reads but explain unavailability with a project', () => {
-  const input = context([course()], { selectedCourseIds: [null, new Types.ObjectId()] });
+  const input = context([course()], { courseIds: [null, new Types.ObjectId()] });
   assert.equal(getEligibleCourses(input).courses.length, 1);
   assert.deepEqual(getEligibleCourses({ ...input, bachelorProjectSelected: true }), {
     courses: [], unavailableReasons: bachelorCompanions([null, null]).issues,
@@ -247,24 +247,24 @@ test('project candidate unions respect two-core, two-humanities and four-total c
   const cores = [course('CSEN 301'), course('CSEN 302'), course('CSEN 303')];
   const humanities = ['DE 101', 'DE 202', 'DE 303'].map((code) => course(code, { type: 'huma' }));
   const input = context([...cores, ...humanities], { bachelorProjectSelected: true });
-  input.selectedCourseIds = [cores[0]._id, new Types.ObjectId(String(cores[0]._id)), cores[1]._id];
+  input.courseIds = [cores[0]._id, new Types.ObjectId(String(cores[0]._id)), cores[1]._id];
   let actual = getEligibleCourses(input);
   assert.equal(actual.courses.length, 5);
   assert.ok(!ids(actual).includes(String(cores[2]._id)));
   assert.ok(actual.courses.filter(({ selected }) => selected).length === 2);
 
-  input.selectedCourseIds = [humanities[0]._id, humanities[1]._id];
+  input.courseIds = [humanities[0]._id, humanities[1]._id];
   actual = getEligibleCourses(input);
   assert.equal(actual.courses.length, 5);
   assert.ok(!ids(actual).includes(String(humanities[2]._id)));
 
   const selected = [cores[0], cores[1], humanities[0], humanities[1]];
-  input.selectedCourseIds = selected.map((entry) => entry._id);
+  input.courseIds = selected.map((entry) => entry._id);
   actual = getEligibleCourses(input);
-  assert.deepEqual(new Set(ids(actual)), new Set(input.selectedCourseIds.map(String)));
+  assert.deepEqual(new Set(ids(actual)), new Set(input.courseIds.map(String)));
   assert.ok(actual.courses.every(({ selected, requiresExtraHours }) => selected && requiresExtraHours));
 
-  input.selectedCourseIds = [...input.selectedCourseIds, cores[2]._id];
+  input.courseIds = [...input.courseIds, cores[2]._id];
   const expectedIssues = bachelorCompanions([...selected, cores[2]]).issues;
   assert.ok(expectedIssues.some((issue) => /four courses/.test(issue)));
   assert.deepEqual(getEligibleCourses(input), { courses: [], unavailableReasons: expectedIssues });
@@ -276,7 +276,7 @@ test('invalid existing project selections block the list with shared-policy expl
   const invalidHours = course('CSEN 302', { creditHours: -1 });
   const input = context([valid, unsupported, invalidHours], { bachelorProjectSelected: true });
   for (const entry of [unsupported, invalidHours]) {
-    input.selectedCourseIds = [entry._id];
+    input.courseIds = [entry._id];
     assert.deepEqual(getEligibleCourses(input), {
       courses: [], unavailableReasons: bachelorCompanions([entry]).issues,
     });
@@ -287,7 +287,7 @@ test('reads do not mutate inputs and returned arrays do not alias catalogue arra
   const prerequisite = course('CSEN 102');
   const candidate = course('CSEN 301', { prerequisites: [prerequisite._id] });
   const input = context([candidate, prerequisite], {
-    records: [record(prerequisite._id, 'passed')], selectedCourseIds: [candidate._id],
+    records: [record(prerequisite._id, 'passed')], courseIds: [candidate._id],
     bachelorProjectSelected: true,
   });
   const before = JSON.stringify(input);

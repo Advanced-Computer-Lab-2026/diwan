@@ -83,7 +83,7 @@ export async function findCourseUsage(courseId) {
     Course.find({ prerequisites: courseId }).select('code name').sort({ code: 1 }),
     CourseOffering.find({ courseId }).populate('termId', 'season academicYear'),
     AcademicRecord.find({ courseId }).populate('studentId', 'fullName studentId'),
-    StudentSchedule.find({ selectedCourseIds: courseId })
+    StudentSchedule.find({ courseIds: courseId })
       .populate('studentId', 'fullName studentId').populate('termId', 'season academicYear'),
   ]);
 

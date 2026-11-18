@@ -3,7 +3,7 @@ import { mandatoryCandidates } from './mandatory-courses.js';
 import { isAdvisingOpen } from './scheduling-preferences.js';
 
 export const getDraftCoursePolicy = ({
-  student, term, schedule, courses, records, selectedCourseIds, eligibility,
+  student, term, schedule, courses, records, courseIds, eligibility,
 }) => {
   const idOf = (id) => {
     if (typeof id?.toHexString === 'function') return id.toHexString();
@@ -34,7 +34,7 @@ export const getDraftCoursePolicy = ({
 
   const catalogue = new Map(courses.filter((course) => idOf(course?._id))
     .map((course) => [idOf(course._id), course]));
-  const selectedIds = new Set(selectedCourseIds.map(idOf));
+  const selectedIds = new Set(courseIds.map(idOf));
   let selectedCreditHours = 0;
   for (const id of selectedIds) {
     const course = id === null ? null : catalogue.get(id);

@@ -146,8 +146,8 @@ try {
   const processedSlot = slots.get(`${oldWinter._id}:selected`);
   await Slot.updateMany({ _id: { $in: [slotOnly._id, processedSlot._id] } }, { $inc: { assignedCount: 1 } });
   await StudentSchedule.create([
-    { studentId: student._id, termId: winter._id, status: 'Draft', selectedCourseIds: [courses.selected._id], slotIds: [slotOnly._id] },
-    { studentId: student._id, termId: oldWinter._id, status: 'Processed', selectedCourseIds: [], slotIds: [processedSlot._id] },
+    { studentId: student._id, termId: winter._id, status: 'Draft', courseIds: [courses.selected._id], slotIds: [slotOnly._id] },
+    { studentId: student._id, termId: oldWinter._id, status: 'Processed', courseIds: [], slotIds: [processedSlot._id] },
   ]);
   async function snapshot() {
     const [schedules, storedSlots, balances, transactions] = await Promise.all([
@@ -355,7 +355,7 @@ try {
       'wrongMajor', 'wrongSemester', 'splitCohort', 'later', 'wrongSeason', 'noOffering', 'spring', 'summer', 'archived'];
     for (const key of excluded) await expect(table(page).getByRole('cell', { name: courses[key].code, exact: true })).toHaveCount(0);
   });
-  await scenario('Explicit selectedCourseIds and a full-capacity slot-only selection both show Selected in schedule', async () => {
+  await scenario('Explicit courseIds and a full-capacity slot-only selection both show Selected in schedule', async () => {
     await readCourses(page, winter, () => page.goto(courseUrl(winter)));
     for (const key of ['selected', 'slotOnly']) await expect(row(page, key).getByRole('cell', { name: 'Selected in schedule', exact: true })).toBeVisible();
     await expect(table(page).getByRole('cell', { name: 'Selected in schedule', exact: true })).toHaveCount(2);

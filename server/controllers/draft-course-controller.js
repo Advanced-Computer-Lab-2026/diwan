@@ -15,7 +15,7 @@ export const addStudentDraftCourse = (req, res) => withTermMutation(req.body.ter
   if (view.draft.version !== version) {
     return res.status(409).json({ message: 'The schedule changed. Reload courses before adding again.' });
   }
-  if (context.selectedCourseIds.some((id) => String(id) === String(course._id))) {
+  if (context.courseIds.some((id) => String(id) === String(course._id))) {
     return res.status(409).json({ message: 'The course is already selected' });
   }
   const candidate = view.courses.find(({ id }) => id === String(course._id));
@@ -26,9 +26,9 @@ export const addStudentDraftCourse = (req, res) => withTermMutation(req.body.ter
 
   const result = await StudentSchedule.updateOne({
     _id: schedule._id, status: 'Draft', __v: version, updatedAt: schedule.updatedAt,
-    selectedCourseIds: schedule.selectedCourseIds ?? { $exists: false },
+    courseIds: schedule.courseIds ?? { $exists: false },
     slotIds: schedule.slotIds, bachelorProject: schedule.bachelorProject ?? null,
-  }, { $addToSet: { selectedCourseIds: course._id }, $inc: { __v: 1 } }, { runValidators: true });
+  }, { $addToSet: { courseIds: course._id }, $inc: { __v: 1 } }, { runValidators: true });
   if (result.matchedCount !== 1) {
     return res.status(409).json({ message: 'The schedule changed. Reload courses before adding again.' });
   }
@@ -40,14 +40,14 @@ export const addStudentDraftCourse = (req, res) => withTermMutation(req.body.ter
       !Number.isFinite(hours?.selectedCreditHours) || hours.selectedCreditHours > hours.allowedCreditHours) {
     const filter = {
       _id: schedule._id, status: 'Draft', __v: version + 1,
-      selectedCourseIds: [...(schedule.selectedCourseIds ?? []), course._id],
+      courseIds: [...(schedule.courseIds ?? []), course._id],
       slotIds: schedule.slotIds, bachelorProject: schedule.bachelorProject ?? null,
     };
-    const saved = await StudentSchedule.findOne(filter).select('selectedCourseIds updatedAt').lean();
+    const saved = await StudentSchedule.findOne(filter).select('courseIds updatedAt').lean();
     const rollback = saved && await StudentSchedule.updateOne({
-      ...filter, selectedCourseIds: saved.selectedCourseIds, updatedAt: saved.updatedAt,
+      ...filter, courseIds: saved.courseIds, updatedAt: saved.updatedAt,
     }, {
-      ...(schedule.selectedCourseIds ? { $set: { selectedCourseIds: schedule.selectedCourseIds } } : { $unset: { selectedCourseIds: '' } }),
+      ...(schedule.courseIds ? { $set: { courseIds: schedule.courseIds } } : { $unset: { courseIds: '' } }),
       $inc: { __v: 1 },
     });
     return res.status(409).json({ message: rollback?.matchedCount === 1

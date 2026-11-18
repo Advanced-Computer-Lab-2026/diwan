@@ -32,13 +32,10 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
     CourseOffering.find({ termId: term._id, isPublished: true }).select('courseId termId isPublished eligibleGroups updatedAt __v').session(session).lean(),
     StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session).lean(),
   ]);
-  const selectedCourseIds = Array.isArray(schedule?.selectedCourseIds) ? [...schedule.selectedCourseIds] : [];
-  if (schedule && schedule.selectedCourseIds !== undefined && !Array.isArray(schedule.selectedCourseIds)) selectedCourseIds.push(null);
-  // Persisted Group3 selections are read from lean data, never added to its schema or dual-written.
-  if (Array.isArray(schedule?.courseIds)) selectedCourseIds.push(...schedule.courseIds);
-  else if (schedule?.courseIds !== undefined) selectedCourseIds.push(null);
+  const courseIds = Array.isArray(schedule?.courseIds) ? [...schedule.courseIds] : [];
+  if (schedule && schedule.courseIds !== undefined && !Array.isArray(schedule.courseIds)) courseIds.push(null);
   const slotIds = Array.isArray(schedule?.slotIds) ? schedule.slotIds : [];
-  if (schedule && schedule.slotIds !== undefined && !Array.isArray(schedule.slotIds)) selectedCourseIds.push(null);
+  if (schedule && schedule.slotIds !== undefined && !Array.isArray(schedule.slotIds)) courseIds.push(null);
   let slots = [];
   let transactionsSupported = supported === true;
   if (slotIds.length) {
@@ -55,7 +52,7 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
     const slotMap = new Map(slots.map((slot) => [String(slot._id), slot]));
     for (const id of slotIds) {
       const offering = slotMap.get(String(id).toLowerCase())?.offeringId;
-      selectedCourseIds.push(String(offering?.termId) === String(term._id) ? offering.courseId : null);
+      courseIds.push(String(offering?.termId) === String(term._id) ? offering.courseId : null);
     }
     if (supported === undefined) {
       const hello = await StudentSchedule.db.db.admin().command({ hello: 1 });
@@ -63,27 +60,11 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
     }
   }
   const bachelorProjectSelected = Boolean(schedule?.bachelorProject);
-  const eligibility = getEligibleCourses({ student, term, courses, offerings, records, selectedCourseIds, bachelorProjectSelected });
-  const policy = getDraftCoursePolicy({ student, term, schedule, courses, records, selectedCourseIds, eligibility });
-  const removalSchedule = schedule?.courseIds === undefined ? schedule : {
-    ...schedule,
-    selectedCourseIds: [
-      ...(Array.isArray(schedule.selectedCourseIds) ? schedule.selectedCourseIds : schedule.selectedCourseIds === undefined ? [] : [null]),
-      ...(Array.isArray(schedule.courseIds) ? schedule.courseIds : [null]),
-    ],
-  };
-  const removal = getDraftCourseRemovalPolicy({ term, schedule: removalSchedule, courses, records, slots, transactionsSupported });
-  // Req 72: the existing removal writer does not own upstream courseIds selections.
-  const upstreamCourseIds = new Set((Array.isArray(schedule?.courseIds) ? schedule.courseIds : [])
-    .filter(mongoose.isObjectIdOrHexString).map((id) => String(id).toLowerCase()));
-  for (const course of removal.selectedCourses) {
-    if (upstreamCourseIds.has(course.id)) {
-      course.canRemove = false;
-      course.blockingReasons.push('Course removal for upstream draft selections is not integrated; its slots can still be edited independently.');
-    }
-  }
+  const eligibility = getEligibleCourses({ student, term, courses, offerings, records, courseIds, bachelorProjectSelected });
+  const policy = getDraftCoursePolicy({ student, term, schedule, courses, records, courseIds, eligibility });
+  const removal = getDraftCourseRemovalPolicy({ term, schedule, courses, records, slots, transactionsSupported });
   return {
-    student, term, schedule, courses, records, offerings, selectedCourseIds, slots, transactionsSupported,
+    student, term, schedule, courses, records, courseIds, slots, transactionsSupported,
     view: {
       student: {
         studentId: student.studentId, fullName: student.fullName,

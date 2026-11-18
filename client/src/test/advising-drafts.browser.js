@@ -89,9 +89,9 @@ try {
     advisingDeadline: '2024-09-30', swapDeadline: '2024-10-15' });
   const missingTerm = new mongoose.Types.ObjectId();
   await StudentSchedule.create([
-    { studentId: primary._id, termId: closed._id, selectedCourseIds: [courseIds.get('MATH 501')], slotIds: [],
+    { studentId: primary._id, termId: closed._id, courseIds: [courseIds.get('MATH 501')], slotIds: [],
       status: 'Draft', createdAt: '2024-09-10T09:00:00Z', updatedAt: '2024-09-10T10:15:00Z' },
-    { studentId: primary._id, termId: missingTerm, selectedCourseIds: [], slotIds: [],
+    { studentId: primary._id, termId: missingTerm, courseIds: [], slotIds: [],
       status: 'Draft', createdAt: '2024-09-01T09:00:00Z', updatedAt: '2024-09-01T10:15:00Z' },
   ]);
   const normal = await Student.create({ studentId: '99-73999', fullName: 'QA Normal Draft Access Control',
@@ -188,7 +188,7 @@ try {
     expect(data.student).toEqual({ studentId: actor.studentId, fullName: actor.fullName, major: 'CS', currentSemester: actor.currentSemester });
     expect(data.term).toEqual({ id: String(term._id), season: term.season, academicYear: term.academicYear });
     const schedule = stored(actor, term);
-    const ids = new Set(schedule?.selectedCourseIds ?? []);
+    const ids = new Set(schedule?.courseIds ?? []);
     const selectedHours = [...ids].reduce((sum, id) => sum + initialDb[Course.collection.name].find(({ _id }) => _id === id).creditHours, 0);
     const allowance = actor.gpa === null ? null : actor.currentSemester === 5 ? actor.gpa >= 3.7 ? 23 : 30 : 24;
     expect(data.draft).toMatchObject({ id: schedule?._id ?? null, status: schedule?.status ?? null,
@@ -290,7 +290,7 @@ try {
     expect(Date.parse(current.updatedAt)).toBeGreaterThan(Date.parse(previous.updatedAt));
     const next = structuredClone(expectedDb);
     next[StudentSchedule.collection.name][next[StudentSchedule.collection.name].findIndex(({ _id }) => _id === previous._id)] = {
-      ...previous, selectedCourseIds: method === 'POST' ? [...previous.selectedCourseIds, id] : previous.selectedCourseIds.filter((ref) => ref !== id),
+      ...previous, courseIds: method === 'POST' ? [...previous.courseIds, id] : previous.courseIds.filter((ref) => ref !== id),
       __v: previous.__v + 1, updatedAt: current.updatedAt,
     };
     expect(after).toEqual(next);
@@ -415,7 +415,7 @@ try {
     await mutate(page, primary, 'CSEN 501', 'DELETE');
     const empty = await mutate(page, primary, 'MATH 501', 'DELETE');
     expect(empty.draft).toMatchObject({ version: 3, status: 'Draft', selectedCreditHours: 0, remainingCreditHours: 30, extraCreditHoursRequired: 0 });
-    expect(stored(primary)).toMatchObject({ selectedCourseIds: [], slotIds: [], status: 'Draft' });
+    expect(stored(primary)).toMatchObject({ courseIds: [], slotIds: [], status: 'Draft' });
     const list = await readList(page, primary);
     expect(list.items[0]).toMatchObject({ id: empty.draft.id, version: 3, canEdit: true, lastSavedAt: empty.draft.lastSavedAt });
     expect(await readCourses(page, primary, winter, () => savedTable(page).getByRole('link', { name: 'Continue draft', exact: true }).click())).toEqual(empty);

@@ -34,10 +34,10 @@ export const getDraftCourseRemovalPolicy = ({
     .map((course) => [idOf(course._id), course]));
   const selectedIds = new Set();
   const explicitIds = new Set();
-  if (schedule?.selectedCourseIds !== undefined && !Array.isArray(schedule.selectedCourseIds)) {
+  if (schedule?.courseIds !== undefined && !Array.isArray(schedule.courseIds)) {
     selectionIssues.push('Selected courses contain invalid explicit course references.');
   }
-  for (const ref of Array.isArray(schedule?.selectedCourseIds) ? schedule.selectedCourseIds : []) {
+  for (const ref of Array.isArray(schedule?.courseIds) ? schedule.courseIds : []) {
     const id = idOf(ref);
     if (id) {
       selectedIds.add(id);

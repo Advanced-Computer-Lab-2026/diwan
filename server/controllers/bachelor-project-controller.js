@@ -24,7 +24,7 @@ const loadContext = async (student) => {
   const courseMap = new Map(courses.map((course) => [String(course._id), course]));
   const slotMap = new Map(slots.map((slot) => [String(slot._id), slot]));
   const companions = new Map(schedules.map((schedule) => {
-    const selected = (schedule.selectedCourseIds ?? []).map((id) => courseMap.get(String(id)));
+    const selected = (schedule.courseIds ?? []).map((id) => courseMap.get(String(id)));
     // Existing schedules also carry course selections through their assigned slots.
     for (const id of schedule.slotIds) {
       const offering = slotMap.get(String(id))?.offeringId;
@@ -91,7 +91,7 @@ export const saveBachelorProject = (req, res) => withTermMutation(req.body.termI
     const result = await StudentSchedule.updateOne({
       _id: schedule._id, status: 'Draft', __v: version, updatedAt: schedule.updatedAt,
       slotIds: schedule.slotIds,
-      selectedCourseIds: schedule.selectedCourseIds ?? { $exists: false },
+      courseIds: schedule.courseIds ?? { $exists: false },
     }, { $set: { bachelorProject }, $inc: { __v: 1 } }, { runValidators: true });
     if (result.matchedCount !== 1) {
       return res.status(409).json({ message: 'The schedule changed. Reload the bachelor-project panel and try again.' });

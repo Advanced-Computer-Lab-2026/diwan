@@ -17,7 +17,7 @@ const context = (courses = [course()], overrides = {}) => {
     student: { major: 'CS', currentSemester: 3, gpa: 2 },
     term: { _id: new Types.ObjectId(), season: 'Winter', advisingDeadline: new Date('2099-12-31T00:00:00Z') },
     schedule: { status: 'Draft', __v: 0, bachelorProject: null },
-    courses, records: [], selectedCourseIds: [], ...overrides,
+    courses, records: [], courseIds: [], ...overrides,
   };
   return {
     ...input,
@@ -166,10 +166,10 @@ test('latest failed and unattended courses must be in the effective union, even 
     ],
     schedule: { status: 'Draft', __v: 0, approvedMandatoryRemovals: [failed._id, unattended._id] },
   });
-  for (const selectedCourseIds of [[], [failed._id], [unattended._id]]) {
-    assertBlocked(getDraftCoursePolicy({ ...input, selectedCourseIds }), /mandatory.*selected/);
+  for (const courseIds of [[], [failed._id], [unattended._id]]) {
+    assertBlocked(getDraftCoursePolicy({ ...input, courseIds }), /mandatory.*selected/);
   }
-  const actual = getDraftCoursePolicy({ ...input, selectedCourseIds: [failed._id, unattended._id] });
+  const actual = getDraftCoursePolicy({ ...input, courseIds: [failed._id, unattended._id] });
   assert.equal(actual.draft.canAdd, true);
   assert.equal(actual.draft.selectedCreditHours, 8);
   assert.equal(actual.courses.length, 1);
@@ -180,7 +180,7 @@ test('unknown mandatory references block even when selected, null, empty or abse
   for (const courseId of [new Types.ObjectId(), null, undefined, '', ' ', {}]) {
     for (const result of ['failed', 'unattended']) {
       const actual = getDraftCoursePolicy({
-        ...input, records: [record(courseId, result)], selectedCourseIds: [courseId],
+        ...input, records: [record(courseId, result)], courseIds: [courseId],
       });
       assertBlocked(actual, /Mandatory courses.*unknown or unresolved/);
     }
@@ -195,8 +195,8 @@ test('deduplicates raw ObjectIds across explicit, mandatory and slot-only select
   const slotOnly = course('CSEN 302', { creditHours: 3 });
   const input = context([mandatory, slotOnly, course()], {
     records: [record(mandatory._id, 'failed')],
-    schedule: { status: 'Draft', __v: 0, selectedCourseIds: [mandatory._id], slotIds: [new Types.ObjectId()] },
-    selectedCourseIds: [mandatory._id, new Types.ObjectId(String(mandatory._id)),
+    schedule: { status: 'Draft', __v: 0, courseIds: [mandatory._id], slotIds: [new Types.ObjectId()] },
+    courseIds: [mandatory._id, new Types.ObjectId(String(mandatory._id)),
       slotOnly._id, new Types.ObjectId(String(slotOnly._id))],
   });
   const actual = getDraftCoursePolicy(input);
@@ -208,7 +208,7 @@ test('deduplicates raw ObjectIds across explicit, mandatory and slot-only select
   assert.equal(selected.selected, true);
   assert.equal(selected.canAdd, false);
   assert.match(selected.blockingReasons.join(' '), /already selected/);
-  const flagOnly = getDraftCoursePolicy({ ...input, selectedCourseIds: [mandatory._id] });
+  const flagOnly = getDraftCoursePolicy({ ...input, courseIds: [mandatory._id] });
   assert.equal(flagOnly.courses.find(({ id }) => id === String(slotOnly._id)).canAdd, false);
 });
 
@@ -216,7 +216,7 @@ test('unresolved selections and invalid selected credit hours produce null total
   const input = context();
   const known = input.courses[0];
   for (const ref of [null, undefined, '', new Types.ObjectId()]) {
-    const actual = getDraftCoursePolicy({ ...input, selectedCourseIds: [known._id, ref, known._id] });
+    const actual = getDraftCoursePolicy({ ...input, courseIds: [known._id, ref, known._id] });
     assertBlocked(actual, /Selected courses.*unknown or unresolved/);
     assert.equal(actual.draft.selectedCreditHours, null);
     assert.equal(actual.draft.remainingCreditHours, null);
@@ -225,7 +225,7 @@ test('unresolved selections and invalid selected credit hours produce null total
   for (const creditHours of [undefined, null, '4', -1, NaN, Infinity]) {
     const invalid = course('CSEN 302', { creditHours });
     const actual = getDraftCoursePolicy({
-      ...input, courses: [known, invalid], selectedCourseIds: [known._id, invalid._id, known._id],
+      ...input, courses: [known, invalid], courseIds: [known._id, invalid._id, known._id],
     });
     assertBlocked(actual, /Selected courses.*invalid credit hours/);
     assert.equal(actual.draft.selectedCreditHours, null);
@@ -233,7 +233,7 @@ test('unresolved selections and invalid selected credit hours produce null total
     assert.equal(actual.draft.extraCreditHoursRequired, null);
   }
   const huge = [course('CSEN 302', { creditHours: 1e308 }), course('CSEN 303', { creditHours: 1e308 })];
-  const overflow = getDraftCoursePolicy({ ...input, courses: huge, selectedCourseIds: huge.map(({ _id }) => _id) });
+  const overflow = getDraftCoursePolicy({ ...input, courses: huge, courseIds: huge.map(({ _id }) => _id) });
   assertBlocked(overflow, /invalid credit hours/);
   assert.equal(overflow.draft.selectedCreditHours, null);
   assert.equal(overflow.draft.extraCreditHoursRequired, null);
@@ -243,7 +243,7 @@ test('mandatory selections at or above the allowance globally block even zero-ho
   for (const creditHours of [34, 35]) {
     const mandatory = course('CSEN 101', { creditHours });
     const input = context([mandatory, course('CSEN 302', { creditHours: 0 })], {
-      records: [record(mandatory._id, 'failed')], selectedCourseIds: [mandatory._id],
+      records: [record(mandatory._id, 'failed')], courseIds: [mandatory._id],
     });
     const actual = getDraftCoursePolicy(input);
     assertBlocked(actual, /consume all allowed credit hours/);
@@ -257,7 +257,7 @@ test('mandatory selections at or above the allowance globally block even zero-ho
 test('candidate limits allow an exact fit and distinguish global usability from whether any candidate fits', () => {
   const selected = course('CSEN 300', { creditHours: 30 });
   const input = context([selected, course('CSEN 301'), course('CSEN 302', { creditHours: 5 }),
-    course('CSEN 303', { creditHours: 0 })], { selectedCourseIds: [selected._id] });
+    course('CSEN 303', { creditHours: 0 })], { courseIds: [selected._id] });
   const actual = getDraftCoursePolicy(input);
   assert.equal(actual.draft.canAdd, true);
   assert.equal(actual.draft.remainingCreditHours, 4);
@@ -297,15 +297,15 @@ test('a selected project always blocks activation while the existing eligibility
     status: 'Draft', __v: 0, bachelorProject: { selectedBy: new Types.ObjectId(), selectedAt: new Date() },
     extraHoursApproved: true, extraHoursPaid: true,
   };
-  for (const selectedCourseIds of [[], [candidates[0]._id]]) {
+  for (const courseIds of [[], [candidates[0]._id]]) {
     const input = context(candidates, {
-      schedule, selectedCourseIds,
+      schedule, courseIds,
       student: { major: 'CS', currentSemester: 3, gpa: 2, walletBalance: 1e6 },
     });
     const actual = getDraftCoursePolicy(input);
     assertBlocked(actual, /extra hours.*financial settlement/i);
     assert.ok(actual.draft.remainingCreditHours > 0);
-    assert.equal(actual.draft.extraCreditHoursRequired, selectedCourseIds.length === 0 ? 0 : 4);
+    assert.equal(actual.draft.extraCreditHoursRequired, courseIds.length === 0 ? 0 : 4);
     assert.deepEqual(actual.courses.map(({ id }) => id), candidates.slice(0, 2).map(({ _id }) => String(_id)));
     assert.ok(actual.courses.every(({ requiresExtraHours }) => requiresExtraHours));
     assert.equal(actual.courses.length, input.eligibility.courses.length);
@@ -316,7 +316,7 @@ test('normal overage uses the effective standard allowance without granting extr
   for (const [currentSemester, gpa, allowedCreditHours, expected] of [[5, 2, 30, 2], [3, 3.7, 26, 6]]) {
     const selected = course('CSEN 300', { creditHours: 32 });
     const input = context([selected, course()], {
-      selectedCourseIds: [selected._id, new Types.ObjectId(String(selected._id))],
+      courseIds: [selected._id, new Types.ObjectId(String(selected._id))],
       student: { major: 'CS', currentSemester, gpa, walletBalance: 1e6, activatedExtraCreditHours: 100 },
       schedule: { status: 'Draft', __v: 0, extraHoursApproved: true, extraHoursPaid: true, activatedExtraCreditHours: 100 },
     });
@@ -332,14 +332,14 @@ test('normal overage uses the effective standard allowance without granting extr
 test('bachelor requirements count all unique companion hours even with unknown GPA, but never invent project hours', () => {
   const companions = [course('CSEN 301', { creditHours: 4 }), course('DE 101', { type: 'huma', creditHours: 3 })];
   for (const gpa of [2, 3.7, null]) {
-    for (const selectedCourseIds of [[], [companions[0]._id, new Types.ObjectId(String(companions[0]._id)), companions[1]._id]]) {
+    for (const courseIds of [[], [companions[0]._id, new Types.ObjectId(String(companions[0]._id)), companions[1]._id]]) {
       const input = context(companions, {
-        selectedCourseIds,
+        courseIds,
         student: { major: 'CS', currentSemester: 3, gpa },
         schedule: { status: 'Draft', __v: 0, bachelorProject: { selectedBy: new Types.ObjectId(), selectedAt: new Date() } },
       });
       const actual = getDraftCoursePolicy(input);
-      const expected = selectedCourseIds.length === 0 ? 0 : 7;
+      const expected = courseIds.length === 0 ? 0 : 7;
       assertBlocked(actual, /extra hours.*financial settlement/i);
       assert.equal(actual.draft.selectedCreditHours, expected);
       assert.equal(actual.draft.extraCreditHoursRequired, expected);
@@ -348,7 +348,7 @@ test('bachelor requirements count all unique companion hours even with unknown G
     }
   }
   const input = context(companions, {
-    selectedCourseIds: [companions[0]._id, new Types.ObjectId()],
+    courseIds: [companions[0]._id, new Types.ObjectId()],
     schedule: { status: 'Draft', __v: 0, bachelorProject: {} },
   });
   const actual = getDraftCoursePolicy(input);
@@ -358,7 +358,7 @@ test('bachelor requirements count all unique companion hours even with unknown G
 
 test('does not mutate frozen inputs or share mutable annotation reason arrays', () => {
   const selected = course('CSEN 300');
-  const input = context([selected, course()], { selectedCourseIds: [selected._id] });
+  const input = context([selected, course()], { courseIds: [selected._id] });
   const before = JSON.stringify(input);
   const freeze = (value) => {
     if (!value || typeof value !== 'object' || value instanceof Types.ObjectId) return;

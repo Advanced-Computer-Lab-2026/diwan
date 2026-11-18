@@ -35,6 +35,7 @@ svg { flex-shrink: 0; }
 .badge-neutral { background: #eef0eb; color: #54616e; }
 .badge-info, .badge-success { background: var(--teal-light); color: #16635d; }
 .badge-warning { background: var(--warning-light); color: var(--warning); }
+.badge-danger { background: #fbeaea; color: var(--danger); }
 .inline-link { color: var(--teal); text-underline-offset: 3px; }
 .inline-link:hover { color: var(--teal-hover); }
 .brand { display: inline-flex; align-items: center; gap: 12px; color: white; font-family: var(--font-display); font-size: 33px; line-height: 1; letter-spacing: -.04em; }
@@ -112,6 +113,8 @@ svg { flex-shrink: 0; }
 .filter-select { flex: 1 1 125px; }
 label { display: block; font-size: 12px; font-weight: 500; margin-bottom: 6px; }
 input, select { width: 100%; min-height: 41px; padding: 9px 11px; border: 1px solid #dce0dc; border-radius: 6px; background: #fffefa; color: var(--text); font-size: 12px; }
+/* Checkboxes and radios keep their normal size; the text-field style above is for typing inputs only */
+input[type="checkbox"], input[type="radio"] { width: 16px; height: 16px; min-height: 0; padding: 0; margin: 0; accent-color: var(--teal); cursor: pointer; }
 select {
   appearance: none;
   padding-right: 36px;

@@ -154,7 +154,7 @@ const slotsInUse = async (slotIds) => {
 const offeringInUse = async (offering, slotIds) => {
   const [reasons, selections] = await Promise.all([
     slotsInUse(slotIds),
-    StudentSchedule.countDocuments({ termId: offering.termId, selectedCourseIds: offering.courseId }),
+    StudentSchedule.countDocuments({ termId: offering.termId, courseIds: offering.courseId }),
   ]);
   if (selections) reasons.push(`${selections} student schedule(s) select this course`);
   return reasons;

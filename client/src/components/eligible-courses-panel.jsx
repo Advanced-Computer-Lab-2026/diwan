@@ -11,6 +11,7 @@ import { addStudentDraftCourse, getStudentEligibleCourses, removeStudentDraftCou
 import { ApiError } from '../services/api.js';
 import { assignStudentCourseSlot, changeStudentCourseSlot, removeStudentCourseSlot } from '../services/slot-assignment-service.js';
 import { formatCreditHours, formatDateTime } from '../utils/format.js';
+import '../styles/eligible-courses.css';
 
 const TYPE_LABELS = { core: 'Core', huma: 'Humanities', elective: 'Elective' };
 const columns = [
@@ -178,7 +179,6 @@ export default function EligibleCoursesPanel({ studentId, termId, onPendingChang
       <p>Save unconfirmed. The server may already have applied this change. Reload courses before making another change; the request will not be replayed.</p>
       <button type="button" className="button button-secondary" disabled={status === 'loading'} onClick={reload}>Reload courses</button>
     </div>}
-    {success && <div className="notice" role="status">{success}</div>}
     <ResourceState status={status} error={error} onRetry={needsReload ? undefined : retry}>
     {data && <>
       <section className="panel">
@@ -212,6 +212,17 @@ export default function EligibleCoursesPanel({ studentId, termId, onPendingChang
           <h3>Removing courses is unavailable</h3>
           <ul>{data.draft.removalBlockingReasons.map((reason, index) => <li key={index}>{reason}</li>)}</ul>
         </div>}
+      </section>
+      {/* Stays on screen while scrolling the course lists, so every add or remove shows its effect */}
+      <section className="panel eligible-courses-hours" aria-label="Credit-hour summary">
+        <dl>
+          {Object.entries({ selectedCreditHours: 'Selected', allowedCreditHours: 'Allowed', remainingCreditHours: 'Remaining', extraCreditHoursRequired: 'Extra required' }).map(([key, label]) => (
+            <div key={key} className={key === 'extraCreditHoursRequired' && data.draft[key] > 0 ? 'eligible-courses-hours-over' : undefined}>
+              <dt>{label}</dt><dd>{data.draft[key] === null ? 'Not available' : formatCreditHours(data.draft[key])}</dd>
+            </div>
+          ))}
+        </dl>
+        <p className="eligible-courses-hours-status" role="status">{saving ? 'Saving...' : success}</p>
       </section>
       <section className="panel">
         <div className="panel-header"><h2>Selected courses</h2></div>

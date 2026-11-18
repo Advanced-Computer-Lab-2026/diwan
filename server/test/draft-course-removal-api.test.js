@@ -96,7 +96,7 @@ const fixture = async (t, replicaSet) => {
     maxCapacity: 30, assignedCount: 30, ...extra,
   });
   f.makeSchedule = (extra = {}) => StudentSchedule.create({
-    studentId: student._id, termId: f.term._id, selectedCourseIds: [f.course._id], slotIds: [], status: 'Draft', ...extra,
+    studentId: student._id, termId: f.term._id, courseIds: [f.course._id], slotIds: [], status: 'Draft', ...extra,
   });
   f.attempt = (course = f.course, result = 'failed', extra = {}) => AcademicRecord.create({
     studentId: student._id, courseId: course._id, result, academicYear: '2025/2026', season: 'Winter',
@@ -132,7 +132,7 @@ const fixture = async (t, replicaSet) => {
     const after = await f.snapshot();
     const saved = documents(after, StudentSchedule).find(({ _id }) => String(_id) === String(targetSchedule._id));
     const expected = documents(before, StudentSchedule).find(({ _id }) => String(_id) === String(targetSchedule._id));
-    if (Array.isArray(expected.selectedCourseIds)) expected.selectedCourseIds = expected.selectedCourseIds.filter((id) => String(id).toLowerCase() !== String(course._id));
+    if (Array.isArray(expected.courseIds)) expected.courseIds = expected.courseIds.filter((id) => String(id).toLowerCase() !== String(course._id));
     if (Array.isArray(expected.slotIds)) expected.slotIds = expected.slotIds.filter((id) => !slots.some((slot) => String(slot._id) === String(id).toLowerCase()));
     expected.__v++;
     assert.ok(saved.updatedAt >= expected.updatedAt);
@@ -289,9 +289,9 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     const before = await f.snapshot();
     for (const [key, value] of Object.entries({
       unknown: true, studentId: f.unassigned.studentId, selectedBy: String(f.coordinator._id), status: 'Processed',
-      selectedCourseIds: [], slotIds: [], __v: 0, canRemove: true, mandatory: false,
+      courseIds: [], slotIds: [], __v: 0, canRemove: true, mandatory: false,
       approvedMandatoryRemovals: [String(f.course._id)], refund: 500, walletBalance: 999,
-      extraHoursApproved: true, extraHoursPaid: true, allowedCreditHours: 999, $pull: { selectedCourseIds: String(f.course._id) },
+      extraHoursApproved: true, extraHoursPaid: true, allowedCreditHours: 999, $pull: { courseIds: String(f.course._id) },
     })) expect(await f.remove({ [key]: value }), 400);
     for (const key of ['constructor', '__proto__']) {
       const body = JSON.parse(`{"termId":"${f.term._id}","courseId":"${f.course._id}","version":0,"${key}":{}}`);
@@ -370,7 +370,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     t.mock.timers.setTime(Date.parse('2026-11-09T21:59:59Z'));
     assert.equal(f.row(expect(await f.get(), 200)).canRemove, true);
     expect(await f.remove(), 200);
-    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: { selectedCourseIds: [f.course._id] } });
+    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: { courseIds: [f.course._id] } });
     t.mock.timers.setTime(Date.parse('2026-11-09T22:00:00Z'));
     const before = await f.snapshot();
     expect(await f.remove({ version: 1 }), 409);
@@ -383,7 +383,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     const recovered = await f.makeCourse();
     const current = await f.makeCourse();
     await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: {
-      selectedCourseIds: [failed._id, unattended._id, recovered._id, current._id],
+      courseIds: [failed._id, unattended._id, recovered._id, current._id],
       approvedMandatoryRemovals: [failed._id, unattended._id],
     } });
     await f.attempt(failed, 'failed', { season: 'Makeup 2' });
@@ -488,7 +488,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
       termId: f.term._id, major: 'CS', semester: 8, studyGroup: 1, slotIds: [lecture._id, otherSlot._id], createdBy: f.coordinator._id,
     });
     await StudentSchedule.updateOne({ _id: f.schedule._id }, { $set: {
-      selectedCourseIds: [f.course._id, other._id, f.course._id, other._id],
+      courseIds: [f.course._id, other._id, f.course._id, other._id],
       slotIds: [lecture._id, otherSlot._id, lecture._id, tutorial._id, lab._id, lab._id],
       bachelorProject: f.project(), templateId: template._id,
     } });
@@ -516,7 +516,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
       const session = args[1]?.session;
       if (!session || !args[0]._id) return find.apply(this, args);
       assert.ok(sessions.has(session));
-      assert.deepEqual(args[1].projection, { selectedCourseIds: 1, slotIds: 1 });
+      assert.deepEqual(args[1].projection, { courseIds: 1, slotIds: 1 });
       readbacks++;
       reads++;
       assert.equal(++active, 1, 'raw readback must not overlap another transaction query');
@@ -553,14 +553,14 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
 
   await t.test('legacy slot-only selections remove without inventing an explicit array', async () => {
     const slot = await f.makeSlot();
-    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: { slotIds: [slot._id, slot._id] }, $unset: { selectedCourseIds: '' } });
+    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: { slotIds: [slot._id, slot._id] }, $unset: { courseIds: '' } });
     const previous = expect(await f.get(), 200);
     assert.equal(f.row(previous).explicitlySelected, false);
     assert.equal(f.row(previous).assignedSlotCount, 1);
     const before = await f.snapshot();
     const dto = expect(await f.remove(), 200);
     assert.deepEqual(dto.selectedCourses, []);
-    assert.equal(Object.hasOwn(await f.stored(), 'selectedCourseIds'), false);
+    assert.equal(Object.hasOwn(await f.stored(), 'courseIds'), false);
     await f.assertRemoved(before, [slot]);
   });
 
@@ -579,7 +579,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     assert.equal(dto.draft.version, 1);
     assert.deepEqual(dto.selectedCourses, []);
     assert.deepEqual(dto.selectionIssues, []);
-    assert.deepEqual((await f.stored()).selectedCourseIds, []);
+    assert.deepEqual((await f.stored()).courseIds, []);
     assert.deepEqual((await f.stored()).slotIds, []);
     assert.equal((await Slot.collection.findOne({ _id: lecture._id })).assignedCount, 29);
     assert.equal((await Slot.collection.findOne({ _id: tutorial._id })).assignedCount, 0);
@@ -597,7 +597,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
       await Slot.collection.updateOne({ _id: slot._id }, { $set: { offeringId: String(f.offering._id).toUpperCase() } });
     }
     await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: {
-      selectedCourseIds: [other._id],
+      courseIds: [other._id],
       slotIds: [
         lecture._id, String(lecture._id), String(lecture._id).toUpperCase(),
         String(otherSlot._id).toUpperCase(), String(tutorial._id).toUpperCase(), tutorial._id, String(tutorial._id),
@@ -629,9 +629,9 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     const neighbors = ['bad', { broken: true }, null, orphan, { $ne: null }, `prefix${id}`, `${id}suffix`];
     await Student.collection.updateOne({ _id: f.student._id }, { $set: { gpa: null } });
     for (const assigned of [false, true]) {
-      const selectedCourseIds = [f.course._id, ...neighbors, id, id.toUpperCase(), f.course._id];
+      const courseIds = [f.course._id, ...neighbors, id, id.toUpperCase(), f.course._id];
       const slotIds = assigned ? [slot._id] : [];
-      await StudentSchedule.collection.replaceOne({ _id: f.schedule._id }, { ...original, selectedCourseIds, slotIds });
+      await StudentSchedule.collection.replaceOne({ _id: f.schedule._id }, { ...original, courseIds, slotIds });
       const before = await f.snapshot();
       const previous = expect(await f.get(), 200);
       assert.equal(previous.draft.canAdd, false);
@@ -650,9 +650,9 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
         writes++;
         assert.deepEqual(args[0], {
           _id: original._id, status: 'Draft', __v: 0, updatedAt: { $eq: original.updatedAt },
-          selectedCourseIds: { $eq: selectedCourseIds }, slotIds: { $eq: slotIds }, bachelorProject: { $eq: null },
+          courseIds: { $eq: courseIds }, slotIds: { $eq: slotIds }, bachelorProject: { $eq: null },
         });
-        assert.deepEqual(args[1].$pull.selectedCourseIds, { $in: [f.course._id, new RegExp(`^${id}$`, 'i')] });
+        assert.deepEqual(args[1].$pull.courseIds, { $in: [f.course._id, new RegExp(`^${id}$`, 'i')] });
         assert.ok(args[1].$set.updatedAt instanceof Date);
         assert.equal(Boolean(args[2].session), assigned);
         return update.apply(this, args);
@@ -664,7 +664,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
         assert.equal(f.row(dto), undefined);
         assert.deepEqual(dto.selectedCourses, [f.row(previous, { _id: orphan })]);
         assert.deepEqual(dto.selectionIssues, previous.selectionIssues);
-        assert.deepEqual((await f.stored()).selectedCourseIds, neighbors);
+        assert.deepEqual((await f.stored()).courseIds, neighbors);
         assert.deepEqual((await f.stored()).slotIds, []);
         assert.deepEqual(expect(await f.get(), 200), dto);
         await f.assertRemoved(before, assigned ? [slot] : []);
@@ -847,14 +847,14 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
       assert.equal(writes, 1);
       const saved = await f.stored();
       assert.equal(saved.__v, 1);
-      assert.deepEqual(saved.selectedCourseIds.map(String), removeFirst ? [] : [f.course._id, other._id].map(String));
+      assert.deepEqual(saved.courseIds.map(String), removeFirst ? [] : [f.course._id, other._id].map(String));
     }
   });
 
   await t.test('an external last-seat acquisition causes a real transaction retry without lost seats or double decrement', async (t) => {
     const slot = await f.makeSlot(f.offering, { maxCapacity: 2, assignedCount: 1 });
     await StudentSchedule.updateOne({ _id: f.schedule._id }, { $set: { slotIds: [slot._id] } });
-    const external = await f.makeSchedule({ studentId: f.unassigned._id, selectedCourseIds: [] });
+    const external = await f.makeSchedule({ studentId: f.unassigned._id, courseIds: [] });
     const update = Slot.collection.updateOne;
     let releases = 0, afterAcquisition;
     t.mock.method(Slot.collection, 'updateOne', async function (...args) {
@@ -911,7 +911,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     assert.deepEqual(expect(await f.get(), 200), added);
     const after = await f.snapshot();
     const expected = documents(afterRemoval, StudentSchedule).find(({ _id }) => String(_id) === String(f.schedule._id));
-    Object.assign(expected, { selectedCourseIds: [f.course._id], __v: 2, updatedAt: saved.updatedAt });
+    Object.assign(expected, { courseIds: [f.course._id], __v: 2, updatedAt: saved.updatedAt });
     assert.deepEqual(after, afterRemoval);
     assert.deepEqual(saved.slotIds, []);
     assert.equal((await Slot.collection.findOne({ _id: slot._id })).assignedCount, 29);
@@ -927,7 +927,7 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
     assert.notEqual(hello.msg, 'isdbgrid');
     const neighbors = ['bad', { broken: true }, null];
     await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: {
-      selectedCourseIds: [f.course._id, ...neighbors, String(f.course._id), String(f.course._id).toUpperCase(), f.course._id],
+      courseIds: [f.course._id, ...neighbors, String(f.course._id), String(f.course._id).toUpperCase(), f.course._id],
     } });
     await Course.deleteOne({ _id: f.course._id });
     await Student.collection.updateOne({ _id: f.student._id }, { $set: { gpa: null } });
@@ -942,7 +942,7 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
     const dto = expect(await f.remove(), 200);
     assert.equal(dto.draft.version, 1);
     assert.deepEqual(dto.selectedCourses, []);
-    assert.deepEqual((await f.stored()).selectedCourseIds, neighbors);
+    assert.deepEqual((await f.stored()).courseIds, neighbors);
     assert.deepEqual(expect(await f.get(), 200), dto);
     await f.assertRemoved(before);
   });
@@ -972,7 +972,7 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
     const other = await f.makeCourse();
     const slot = await f.makeSlot(await f.offer(other));
     await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: {
-      selectedCourseIds: [
+      courseIds: [
         f.course._id, 'bad', { broken: true }, null, other._id, new mongoose.Types.ObjectId(),
         String(f.course._id), String(f.course._id).toUpperCase(), f.course._id,
       ],
@@ -996,7 +996,7 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
           pulls++;
           removedAt = args[1].$set.updatedAt;
           assert.ok(removedAt instanceof Date);
-          assert.deepEqual(args[0].selectedCourseIds, { $eq: original.selectedCourseIds });
+          assert.deepEqual(args[0].courseIds, { $eq: original.courseIds });
           const result = await update.apply(this, args);
           assert.equal(result.modifiedCount, 1);
           if (mixedCase) await AcademicRecord.collection.insertOne({
@@ -1009,17 +1009,17 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
           external = await f.snapshot();
           return result;
         }
-        if (args[1]?.$set?.selectedCourseIds) {
+        if (args[1]?.$set?.courseIds) {
           restores++;
           assert.deepEqual(args[0].updatedAt, removedAt);
-          assert.deepEqual(args[0].selectedCourseIds, {
-            $eq: original.selectedCourseIds.filter((id) => String(id).toLowerCase() !== String(f.course._id)),
+          assert.deepEqual(args[0].courseIds, {
+            $eq: original.courseIds.filter((id) => String(id).toLowerCase() !== String(f.course._id)),
           });
           assert.deepEqual(args[0].slotIds, { $eq: original.slotIds });
           assert.deepEqual(args[0].bachelorProject, { $eq: original.bachelorProject });
           assert.ok(args[1].$set.updatedAt instanceof Date);
           assert.deepEqual(args[1], {
-            $set: { selectedCourseIds: original.selectedCourseIds, updatedAt: args[1].$set.updatedAt }, $inc: { __v: 1 },
+            $set: { courseIds: original.courseIds, updatedAt: args[1].$set.updatedAt }, $inc: { __v: 1 },
           });
         }
         return update.apply(this, args);
@@ -1029,11 +1029,11 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
         assert.equal(pulls, 1);
         assert.equal(restores, 1);
         const saved = await f.stored();
-        assert.deepEqual(saved.selectedCourseIds, original.selectedCourseIds);
+        assert.deepEqual(saved.courseIds, original.courseIds);
         assert.equal(saved.__v, 2);
         assert.ok(saved.updatedAt >= original.updatedAt);
         const expected = documents(external, StudentSchedule).find(({ _id }) => String(_id) === String(f.schedule._id));
-        Object.assign(expected, { selectedCourseIds: original.selectedCourseIds, __v: 2, updatedAt: saved.updatedAt });
+        Object.assign(expected, { courseIds: original.courseIds, __v: 2, updatedAt: saved.updatedAt });
         if (kind !== 'deadline') {
           const fresh = expect(await f.get(), 200);
           assert.equal(fresh.draft.version, 2);
@@ -1052,8 +1052,8 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
     const original = await f.stored();
     const term = await AcademicTerm.collection.findOne({ _id: f.term._id });
     for (const [timing, change] of [
-      ['CAS', { selectedCourseIds: [f.course._id, other._id], __v: 1 }],
-      ['compensation', { selectedCourseIds: [other._id] }],
+      ['CAS', { courseIds: [f.course._id, other._id], __v: 1 }],
+      ['compensation', { courseIds: [other._id] }],
       ['compensation', { slotIds: [slot._id] }],
       ['compensation', { status: 'Ready for Student Review' }],
       ['compensation', { __v: 2, bachelorProject: f.project() }],
@@ -1071,7 +1071,7 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
           } else {
             await AcademicTerm.collection.updateOne({ _id: f.term._id }, { $set: { advisingDeadline: new Date('2020-01-01') } });
           }
-        } else if (args[1]?.$set?.selectedCourseIds) {
+        } else if (args[1]?.$set?.courseIds) {
           restores++;
           await update.call(this, { _id: f.schedule._id }, { $set: change });
           external = await f.snapshot();
