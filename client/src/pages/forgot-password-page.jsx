@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
-import { BookOpen } from 'lucide-react';
+import { BookOpen, Eye, EyeOff } from 'lucide-react';
 import { Brand } from '../components/brand.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { forgotPassword, resetPassword } from '../services/auth-service.js';
@@ -15,6 +15,14 @@ export default function ForgotPasswordPage() {
   const [otp, setOtp] = useState('');
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
+  // Sprint 1 feedback: let the user see what they typed, like the login page
+  const [shown, setShown] = useState({ password: false, confirmPassword: false });
+  const toggleShown = (field) => setShown((current) => ({ ...current, [field]: !current[field] }));
+  const revealButton = (field, label) => (
+    <button type="button" className="icon-button" aria-label={`${shown[field] ? 'Hide' : 'Show'} ${label}`} aria-pressed={shown[field]} disabled={pending} onClick={() => toggleShown(field)}>
+      {shown[field] ? <EyeOff size={18} aria-hidden="true" /> : <Eye size={18} aria-hidden="true" />}
+    </button>
+  );
   const [errors, setErrors] = useState({});
   const [error, setError] = useState('');
   const [message, setMessage] = useState('');
@@ -100,8 +108,8 @@ export default function ForgotPasswordPage() {
         <div><label htmlFor="reset-email">GUC email</label><input ref={emailRef} id="reset-email" type="email" autoComplete="username" required value={email} disabled={pending} onChange={(event) => editEmail(event.target.value)} {...fieldProps('email')} />{fieldError('email')}</div>
         {step === 'reset' && <>
           <div><label htmlFor="reset-otp">Reset code</label><input ref={codeRef} id="reset-otp" className="auth-code" type="text" inputMode="numeric" autoComplete="one-time-code" maxLength={6} value={otp} disabled={pending} onChange={(event) => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} {...fieldProps('otp')} />{fieldError('otp')}</div>
-          <div><label htmlFor="reset-password">New password</label><input id="reset-password" type="password" autoComplete="new-password" minLength={8} value={password} disabled={pending} onChange={(event) => setPassword(event.target.value)} {...fieldProps('password')} />{fieldError('password')}</div>
-          <div><label htmlFor="reset-confirmPassword">Confirm new password</label><input id="reset-confirmPassword" type="password" autoComplete="new-password" value={confirmPassword} disabled={pending} onChange={(event) => setConfirmPassword(event.target.value)} {...fieldProps('confirmPassword')} />{fieldError('confirmPassword')}</div>
+          <div><label htmlFor="reset-password">New password</label><div className="password-input"><input id="reset-password" type={shown.password ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={password} disabled={pending} onChange={(event) => setPassword(event.target.value)} {...fieldProps('password')} />{revealButton('password', 'new password')}</div>{fieldError('password')}</div>
+          <div><label htmlFor="reset-confirmPassword">Confirm new password</label><div className="password-input"><input id="reset-confirmPassword" type={shown.confirmPassword ? 'text' : 'password'} autoComplete="new-password" value={confirmPassword} disabled={pending} onChange={(event) => setConfirmPassword(event.target.value)} {...fieldProps('confirmPassword')} />{revealButton('confirmPassword', 'confirmed password')}</div>{fieldError('confirmPassword')}</div>
         </>}
         {error && <p className="form-error" role="alert">{error}</p>}
         <button className="button button-primary login-submit" type="submit" disabled={pending || (step === 'email' && remaining > 0)}>{pending ? 'Please wait...' : step === 'email' ? (remaining ? `Try again in ${remaining}s` : 'Send reset code') : 'Reset password'}</button>
