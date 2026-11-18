@@ -1,12 +1,13 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { ChevronLeft, ChevronRight, Import, Pencil, Plus } from 'lucide-react';
+import { ChevronLeft, ChevronRight, Import, Pencil, Plus, Trash2 } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
+import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
-import { listCourses } from '../services/course-service.js';
+import { deleteCourse, listCourses } from '../services/course-service.js';
 import { COURSE_TYPE_LABELS, COURSE_TYPE_TONES, MAJORS, SEASONS, SEMESTERS, formatStudyPlan } from '../utils/course-format.js';
 import '../styles/catalogue.css';
 
@@ -21,7 +22,7 @@ const FILTER_OPTIONS = {
   season: [{ value: 'all', label: 'All seasons' }, ...SEASONS.map((season) => ({ value: season, label: season }))],
 };
 
-const columns = [
+const buildColumns = (onDelete) => [
   { key: 'code', label: 'Code', render: (course) => <Link className="course-code inline-link" to={`/catalogue/${course.id}`}>{course.code}</Link> },
   { key: 'name', label: 'Name', render: (course) => <span className="course-name">{course.name}</span> },
   { key: 'creditHours', label: 'Credit hours' },
@@ -39,12 +40,44 @@ const columns = [
     key: 'actions',
     label: <span className="sr-only">Actions</span>,
     render: (course) => (
-      <Link className="button button-quiet" to={`/catalogue/${course.id}/edit`} aria-label={`Edit ${course.code}`}>
-        <Pencil size={15} aria-hidden="true" />Edit
-      </Link>
+      <span className="course-row-actions">
+        <Link className="button button-quiet" to={`/catalogue/${course.id}/edit`} aria-label={`Edit ${course.code}`}>
+          <Pencil size={15} aria-hidden="true" />Edit
+        </Link>
+        <button className="button button-quiet course-row-delete" type="button" onClick={() => onDelete(course)} aria-label={`Delete ${course.code}`}>
+          <Trash2 size={15} aria-hidden="true" />Delete
+        </button>
+      </span>
     ),
   },
 ];
+
+// Sprint 1 feedback: delete straight from the catalogue row. Courses in use are refused by the server.
+function DeleteCourseDialog({ course, onDeleted, onCancel }) {
+  const [blockers, setBlockers] = useState([]);
+
+  async function confirmDelete() {
+    setBlockers([]);
+    try {
+      const { data } = await deleteCourse(course.id);
+      onDeleted(data);
+    } catch (error) {
+      if (error.code === 'COURSE_IN_USE') setBlockers(error.details ?? []);
+      throw error;
+    }
+  }
+
+  return (
+    <ConfirmationDialog open title="Delete this catalogue course?" confirmLabel="Delete course" tone="danger" onConfirm={confirmDelete} onCancel={onCancel}>
+      <p>Permanently delete <strong><span className="course-code">{course.code}</span> {course.name}</strong> from the catalogue? This cannot be undone. Courses in use cannot be deleted.</p>
+      {blockers.length > 0 && (
+        <ul className="course-blockers">
+          {blockers.map((blocker) => <li key={`${blocker.source}-${blocker.id}`}>{blocker.label} <span className="muted">({blocker.source})</span></li>)}
+        </ul>
+      )}
+    </ConfirmationDialog>
+  );
+}
 
 export default function CoursesPage() {
   const location = useLocation();
@@ -52,7 +85,8 @@ export default function CoursesPage() {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [page, setPage] = useState(1);
   const [state, setState] = useState({ status: 'loading', courses: [], total: 0, error: null });
-  const [message] = useState(location.state?.message);
+  const [message, setMessage] = useState(location.state?.message);
+  const [deleting, setDeleting] = useState(null);
 
   useEffect(() => {
     if (location.state?.message) navigate(location.pathname, { replace: true, state: null });
@@ -79,6 +113,13 @@ export default function CoursesPage() {
   }
 
   const pageCount = Math.max(1, Math.ceil(state.total / PAGE_SIZE));
+  const columns = buildColumns((course) => { setMessage(''); setDeleting(course); });
+
+  function handleDeleted(course) {
+    setDeleting(null);
+    setMessage(`${course.code} ${course.name} was deleted from the catalogue.`);
+    loadCourses();
+  }
 
   return (
     <div className="page-stack">
@@ -118,6 +159,7 @@ export default function CoursesPage() {
           )}
         </ResourceState>
       </section>
+      {deleting && <DeleteCourseDialog key={deleting.id} course={deleting} onDeleted={handleDeleted} onCancel={() => setDeleting(null)} />}
     </div>
   );
 }
