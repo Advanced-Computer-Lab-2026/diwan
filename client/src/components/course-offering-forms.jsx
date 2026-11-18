@@ -5,7 +5,10 @@ import { CUSTOM_SLOT, slotChoiceFor } from '../config/guc-slots.js';
 import { MAJORS, SLOT_DAYS, SLOT_TYPES } from '../services/course-offering-service.js';
 
 const SEMESTERS = Array.from({ length: 10 }, (_, index) => index + 1);
-export const OFFERING_TABS = ['overview', 'lectures', 'tutorials', 'labs'];
+// Sprint 1 feedback: one full weekly schedule replaces the separate Lectures, Tutorials and Labs tabs
+export const OFFERING_TABS = ['overview', 'schedule'];
+const LEGACY_SCHEDULE_TABS = ['lectures', 'tutorials', 'labs'];
+export const offeringTab = (value) => (LEGACY_SCHEDULE_TABS.includes(value) ? 'schedule' : OFFERING_TABS.includes(value) ? value : 'overview');
 export const idOf = (record) => typeof record === 'string' ? record : record?._id ?? record?.id ?? '';
 export const emptyGroup = () => ({ major: '', semester: '' });
 export const emptySession = () => ({ day: 'Saturday', startTime: '', endTime: '', room: '' });
@@ -29,7 +32,7 @@ export const courseFor = (offering, setup) => ({
   ...setup?.courses?.find((course) => idOf(course) === idOf(offering.courseId)),
   ...(typeof offering.courseId === 'object' ? offering.courseId : { _id: offering.courseId }),
 });
-export const tabForType = (type) => OFFERING_TABS[SLOT_TYPES.indexOf(type) + 1] || 'overview';
+export const tabForType = (type) => (SLOT_TYPES.includes(type) ? 'schedule' : 'overview');
 
 // Only local list URLs are valid return destinations; discard unrelated query parameters.
 export function offeringListPath(value, termId = '') {
@@ -47,7 +50,7 @@ export function offeringListPath(value, termId = '') {
 }
 
 export function offeringDetailPath(offeringId, returnTo, tab = 'overview') {
-  const params = new URLSearchParams({ tab: OFFERING_TABS.includes(tab) ? tab : 'overview', returnTo: offeringListPath(returnTo) });
+  const params = new URLSearchParams({ tab: offeringTab(tab), returnTo: offeringListPath(returnTo) });
   return `/course-offerings/${encodeURIComponent(offeringId)}?${params}`;
 }
 

@@ -90,7 +90,7 @@ describe('Offering drafts and metadata', () => {
     await screen.findByRole('heading', { level: 1, name: 'DMET 505 / Media Studio' });
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(JSON.parse(mutations(fetch)[0][1].body)).toEqual({ courseId: 'course2', termId: 'term1', instructorIds: ['instructor1'], eligibleGroups: [{ major: 'DMET', semester: 5 }] });
-    fireEvent.click(screen.getByRole('link', { name: /Labs/ }));
+    fireEvent.click(screen.getByRole('link', { name: /Schedule/ }));
     fireEvent.click(await screen.findByRole('link', { name: 'Add lab group' }));
     await screen.findByRole('form', { name: 'Create lab group' });
     expect(screen.queryByLabelText('Parent lecture group (optional)')).not.toBeInTheDocument();
@@ -105,7 +105,7 @@ describe('Offering drafts and metadata', () => {
       { day: 'Saturday', startTime: '08:15', endTime: '09:45', room: 'C7.02' },
       { day: 'Wednesday', startTime: '08:15', endTime: '09:45', room: 'C7.03' },
     ] });
-    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('labs');
+    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('schedule');
     expect(screen.getByRole('link', { name: 'Back to course offerings' })).toHaveAttribute('href', '/course-offerings?term=term1&search=media&status=draft');
   });
 
@@ -180,7 +180,7 @@ describe('Teaching-group forms', () => {
     expect(mutations(fetch)).toHaveLength(1);
     expect(mutations(fetch)[0][0]).toBe('/api/course-offerings/offering1/slots/tutorial3');
     expect(JSON.parse(mutations(fetch)[0][1].body)).toMatchObject({ type: 'Tutorial', groupNumber: 4, lectureGroup: 2, maxCapacity: 30 });
-    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('tutorials');
+    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('schedule');
   });
 
   it('retains sessions and server field errors after failed saves and prevents double submission', async () => {
@@ -267,7 +267,7 @@ describe('Teaching-group forms', () => {
     expect(screen.getByRole('button', { name: 'Create group' })).toBeDisabled();
     expect(screen.getByText(/every tutorial and lab group needs an existing parent lecture group/)).toBeInTheDocument();
     expect(screen.queryByText(/can be saved without a parent lecture/)).not.toBeInTheDocument();
-    expect(screen.getByRole('link', { name: 'Go to Lectures to add a group' })).toHaveAttribute('href', '/course-offerings/offering1?tab=lectures&returnTo=%2Fcourse-offerings%3Fterm%3Dterm1%26status%3Ddraft');
+    expect(screen.getByRole('link', { name: 'Go to the schedule to add a lecture group' })).toHaveAttribute('href', '/course-offerings/offering1?tab=schedule&returnTo=%2Fcourse-offerings%3Fterm%3Dterm1%26status%3Ddraft');
     change('Maximum capacity', '25'); fillSession();
     fireEvent.submit(form);
     expect(screen.getByRole('alert')).toHaveTextContent('Add a lecture group before saving');
@@ -302,8 +302,8 @@ describe('Teaching-group forms', () => {
     expect(router.state.location.pathname).toContain('/edit');
     fireEvent.click(screen.getByRole('link', { name: 'Cancel' }));
     fireEvent.click(screen.getByRole('button', { name: 'Discard changes' }));
-    await screen.findByRole('heading', { name: 'Tutorial groups' });
-    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('tutorials');
+    await screen.findByRole('heading', { name: 'Teaching groups' });
+    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('schedule');
     expect(new URLSearchParams(router.state.location.search).get('returnTo')).toBe('/course-offerings?term=term1&status=draft');
   });
 
@@ -343,7 +343,7 @@ describe('In-flight offering saves', () => {
     else fireEvent.click(screen.getByRole('link', { name: 'Course offerings sidebar' }));
     expect(await screen.findByRole('dialog')).toHaveTextContent('A save is in progress.');
     await act(async () => finish());
-    await screen.findByRole('heading', { name: kind === 'metadata' ? 'Offering overview' : 'Tutorial groups' });
+    await screen.findByRole('heading', { name: kind === 'metadata' ? 'Offering overview' : 'Teaching groups' });
     expect(router.state.location.pathname).toBe('/course-offerings/offering1');
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
   });
@@ -382,11 +382,11 @@ describe('List, sections and exact publication scope', () => {
     const { router } = workspace('/course-offerings?term=term1&search=structures&status=draft&major=CS');
     fireEvent.click(await screen.findByRole('link', { name: 'CSEN 301 Data Structures' }));
     await screen.findByRole('heading', { name: 'Offering overview' });
-    fireEvent.click(screen.getByRole('link', { name: /Tutorials/ }));
-    await screen.findByRole('heading', { name: 'Tutorial groups' });
-    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('tutorials');
-    expect(screen.getByRole('link', { name: /Tutorials/ })).toHaveAttribute('aria-current', 'page');
-    expect(screen.getByText('Parent: Lecture group 2')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('link', { name: /Schedule/ }));
+    await screen.findByRole('heading', { name: 'Teaching groups' });
+    expect(new URLSearchParams(router.state.location.search).get('tab')).toBe('schedule');
+    expect(screen.getByRole('link', { name: /Schedule/ })).toHaveAttribute('aria-current', 'page');
+    expect(screen.getByText('With Lecture group 2')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Back to course offerings' })).toHaveAttribute('href', '/course-offerings?term=term1&search=structures&status=draft&major=CS');
     await act(async () => router.navigate(-1));
     expect(await screen.findByRole('heading', { name: 'Offering overview' })).toBeInTheDocument();
@@ -400,12 +400,13 @@ describe('List, sections and exact publication scope', () => {
   it('orders groups numerically and displays maximum, assigned and remaining capacity separately', async () => {
     const extra = { ...tutorial, _id: 'tutorial1', groupNumber: 1, assignedCount: 25, remainingCapacity: 0 };
     workspace('/course-offerings/offering1?tab=tutorials', { 'GET /offering1': () => json(200, { ...offering, slots: [tutorial, extra, lecture] }) });
-    const region = await screen.findByRole('region', { name: 'Tutorial groups for CSEN 301' });
+    const region = await screen.findByRole('region', { name: 'Teaching groups for CSEN 301' });
     const rows = within(region).getAllByRole('row').slice(1);
-    expect(rows[0]).toHaveTextContent('Tutorial group 1');
-    expect(rows[1]).toHaveTextContent('Tutorial group 3');
-    expect(rows[1]).toHaveTextContent('Maximum25Assigned7Remaining18');
-    expect(rows[0]).toHaveTextContent('Remaining0');
+    expect(rows[0]).toHaveTextContent('Lecture group 2');
+    expect(rows[1]).toHaveTextContent('Tutorial group 1');
+    expect(rows[2]).toHaveTextContent('Tutorial group 3');
+    expect(rows[2]).toHaveTextContent('Maximum25Assigned7Remaining18');
+    expect(rows[1]).toHaveTextContent('Remaining0');
     expect(screen.queryByText('Seats assigned')).not.toBeInTheDocument();
   });
 
@@ -471,7 +472,7 @@ describe('Deletion, permissions and API safety', () => {
     const { fetch } = workspace('/course-offerings/offering1?tab=tutorials', {
       [`DELETE /offering1${scope === 'group' ? '/slots/tutorial3' : ''}`]: () => json(409, { message: 'This record is in use.', errors: ['7 students are assigned.', 'A schedule template uses this group.'] }),
     });
-    await screen.findByRole('heading', { name: 'Tutorial groups' });
+    await screen.findByRole('heading', { name: 'Teaching groups' });
     fireEvent.click(screen.getByRole('button', { name: scope === 'group' ? 'Delete Tutorial group 3' : 'Delete offering' }));
     const dialog = screen.getByRole('dialog');
     expect(dialog).toHaveTextContent('CSEN 301');

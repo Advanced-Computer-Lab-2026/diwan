@@ -1,18 +1,17 @@
+import { GUC_SLOTS } from '../config/guc-slots.js';
+
 // Weekly timetable: days down the side, periods across the top, one box per session.
 // Used by the schedule templates page (req 28) and later by req 34.
 
 export const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 
-export const PERIODS = [
-  { number: 1, label: '1st', start: '08:15', end: '09:45' },
-  { number: 2, label: '2nd', start: '10:00', end: '11:30' },
-  { number: 3, label: '3rd', start: '11:45', end: '13:15' },
-  { number: 4, label: '4th', start: '13:45', end: '15:15' },
-  { number: 5, label: '5th', start: '15:45', end: '17:15' },
-];
+// The standard GUC slots, shared with every slot picker (config/guc-slots.js)
+const ORDINALS = ['1st', '2nd', '3rd', '4th', '5th'];
+export const PERIODS = GUC_SLOTS.map((slot, index) => ({ number: slot.number, label: ORDINALS[index], start: slot.startTime, end: slot.endTime }));
 
 // Which period a session starting at this time falls in
-const periodOf = (time) => PERIODS.find((period) => period.start <= time && time < period.end) ?? PERIODS.at(-1);
+// (a custom time between or before slots goes in the next slot, so nothing lands in the wrong column)
+const periodOf = (time) => PERIODS.find((period) => time < period.end) ?? PERIODS.at(-1);
 
 // boxes: [{ key, day, startTime, group, course, room, state, onClick }]
 // state: 'available' | 'selected' | 'clash' | 'disabled' (or leave it out for a plain box)
@@ -61,7 +60,7 @@ function GridBox({ box }) {
       <span className="grid-box-group">{box.group}</span>
       <span className="course-code">{box.course}</span>
       <span className="grid-box-room">{box.room}</span>
-    </>
+      {box.time && <span className="grid-box-room">{box.time}</span>}    </>
   );
 
   // Clickable boxes are real buttons, so they also work with the keyboard

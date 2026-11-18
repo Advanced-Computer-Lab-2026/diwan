@@ -3,13 +3,16 @@ import { Pencil, Plus, Trash2 } from 'lucide-react';
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { ConfirmationDialog } from '../components/confirmation-dialog.jsx';
-import { CoursePreview, OFFERING_TABS, PublicationReadiness, RequestError, courseFor, formatGroups, formatTerm, idOf, offeringDetailPath, offeringListPath } from '../components/course-offering-forms.jsx';
+import { CoursePreview, OFFERING_TABS, PublicationReadiness, RequestError, courseFor, formatGroups, formatTerm, idOf, offeringDetailPath, offeringListPath, offeringTab } from '../components/course-offering-forms.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
+import { WeeklyGrid } from '../components/weekly-grid.jsx';
+import { formatTimeRange } from '../config/guc-slots.js';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { SLOT_TYPES, deleteCourseOffering, deleteSlot, getCourseOffering, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
+import { findOfferingClashes, offeringScheduleBoxes, sortGroups } from '../utils/offering-schedule.js';
 import '../styles/course-offerings.css';
 
 export default function CourseOfferingDetailPage() {
@@ -36,9 +39,10 @@ function OfferingDetail() {
   const course = offering ? courseFor(offering, options.data) : null;
   const term = typeof offering?.termId === 'object' ? offering.termId : options.data?.terms.find((record) => idOf(record) === idOf(offering?.termId));
   const listPath = offeringListPath(params.get('returnTo'), idOf(offering?.termId));
-  const tab = OFFERING_TABS.includes(params.get('tab')) ? params.get('tab') : 'overview';
-  const type = SLOT_TYPES[OFFERING_TABS.indexOf(tab) - 1];
-  const groupRows = (offering?.slots ?? []).filter((slot) => slot.type === type).sort((first, second) => first.groupNumber - second.groupNumber);
+  const tab = offeringTab(params.get('tab'));
+  const groupRows = sortGroups(offering?.slots ?? []);
+  const clashes = findOfferingClashes(offering?.slots ?? []);
+  const clashingIds = new Set(clashes.flatMap((clash) => [clash.slotId, clash.lectureId]));
   const instructors = offering?.instructorIds?.map((instructor) => instructor.fullName || options.data?.instructors.find((record) => idOf(record) === idOf(instructor))?.fullName || idOf(instructor)).join(', ') || 'None selected';
 
   function confirm(action, slot = null) { setRequestError(null); setConfirmation({ action, slot }); }
@@ -67,8 +71,8 @@ function OfferingDetail() {
   }
 
   const columns = [
-    { key: 'group', label: 'Group', render: (slot) => <><strong>{slot.type} group {slot.groupNumber}</strong>{slot.type !== 'Lecture' && <div className="muted">{slot.lectureGroup != null ? `Parent: Lecture group ${slot.lectureGroup}` : 'No parent lecture group'}</div>}</> },
-    { key: 'sessions', label: 'Weekly sessions', render: (slot) => <div className="offering-session-list">{slot.sessions.map((session, index) => <div key={index}>{session.day} {session.startTime} - {session.endTime}<div className="muted">Room {session.room}</div></div>)}</div> },
+    { key: 'group', label: 'Group', render: (slot) => <><strong>{slot.type} group {slot.groupNumber}</strong>{slot.type !== 'Lecture' && <div className="muted">{slot.lectureGroup != null ? `With Lecture group ${slot.lectureGroup}` : 'No paired lecture group'}</div>}{clashingIds.has(idOf(slot)) && <Badge tone="danger">Time conflict</Badge>}</> },
+    { key: 'sessions', label: 'Weekly sessions', render: (slot) => <div className="offering-session-list">{slot.sessions.map((session, index) => <div key={index}>{session.day}, {formatTimeRange(session.startTime, session.endTime)}<div className="muted">Room {session.room}</div></div>)}</div> },
     { key: 'capacity', label: 'Capacity', render: (slot) => <dl className="offering-capacity"><div><dt>Maximum</dt><dd>{slot.maxCapacity}</dd></div><div><dt>Assigned</dt><dd>{slot.assignedCount ?? 'Not provided'}</dd></div><div><dt>Remaining</dt><dd>{slot.remainingCapacity ?? (typeof slot.assignedCount === 'number' ? slot.maxCapacity - slot.assignedCount : 'Not provided')}</dd></div></dl> },
     { key: 'actions', label: 'Actions', render: (slot) => <div className="offering-actions"><Link className="button button-secondary button-small" aria-label={`Edit ${slot.type} group ${slot.groupNumber}`} to={`/course-offerings/${encodeURIComponent(offeringId)}/groups/${encodeURIComponent(idOf(slot))}/edit?${new URLSearchParams({ returnTo: listPath })}`}><Pencil size={14} aria-hidden="true" />Edit</Link><button type="button" className="icon-button" disabled={busy} aria-label={`Delete ${slot.type} group ${slot.groupNumber}`} onClick={() => confirm('delete-group', slot)}><Trash2 size={16} aria-hidden="true" /></button></div> },
   ];
@@ -90,17 +94,26 @@ function OfferingDetail() {
             </div>
           </section>
           <nav className="offering-tabs" aria-label="Offering sections">
-            {OFFERING_TABS.map((section, index) => <Link key={section} to={offeringDetailPath(offeringId, listPath, section)} aria-current={tab === section ? 'page' : undefined}>{section[0].toUpperCase() + section.slice(1)}{index > 0 && <span className="offering-tab-count">{offering.slots.filter((slot) => slot.type === SLOT_TYPES[index - 1]).length}</span>}</Link>)}
+            {OFFERING_TABS.map((section) => <Link key={section} to={offeringDetailPath(offeringId, listPath, section)} aria-current={tab === section ? 'page' : undefined}>{section[0].toUpperCase() + section.slice(1)}{section === 'schedule' && <span className="offering-tab-count">{offering.slots.length}</span>}</Link>)}
           </nav>
           {tab === 'overview' ? <section className="panel" aria-labelledby="offering-details-heading">
             <div className="panel-header offering-panel-header"><h2 id="offering-details-heading">Offering overview</h2><Link className="button button-secondary button-small" to={`/course-offerings/${encodeURIComponent(offeringId)}/edit?${new URLSearchParams({ returnTo: listPath })}`}><Pencil size={15} aria-hidden="true" />Edit metadata</Link></div>
             <dl className="detail-grid offering-details"><div><dt className="detail-label">Instructors</dt><dd>{instructors}</dd></div><div><dt className="detail-label">Eligible groups</dt><dd>{formatGroups(offering.eligibleGroups)}</dd></div></dl>
             <ResourceState status={options.status} error={options.error} onRetry={options.retry}><CoursePreview course={course} /></ResourceState>
-            <p className="muted">Course and term are fixed. Add lecture, tutorial and lab groups in their sections. Editing does not automatically unpublish an offering; the server refuses changes that would break schedules.</p>
-          </section> : <section className="panel offering-groups" aria-labelledby="offering-groups-heading">
-            <div className="panel-header offering-panel-header"><div><h2 id="offering-groups-heading">{type} groups</h2><p className="muted">Capacity is shown for each group, not summed across different teaching components.</p></div><Link className="button button-primary button-small" to={`/course-offerings/${encodeURIComponent(offeringId)}/groups/new?${new URLSearchParams({ type, returnTo: listPath })}`}><Plus size={15} aria-hidden="true" />Add {type.toLowerCase()} group</Link></div>
-            <DataTable columns={columns} rows={groupRows} rowKey="_id" caption={`${type} groups for ${course.code || idOf(offering.courseId)}`} emptyTitle={`No ${type.toLowerCase()} groups yet`} emptyDescription={`Add a ${type.toLowerCase()} group and its weekly sessions. Course-specific required components appear under publication readiness.`} />
-          </section>}
+            <p className="muted">Course and term are fixed. Add lecture, tutorial and lab groups on the Schedule. Editing does not automatically unpublish an offering; the server refuses changes that would break schedules.</p>
+          </section> : <>
+            <section className="panel offering-schedule" aria-labelledby="offering-schedule-heading">
+              <div className="panel-header offering-panel-header"><div><h2 id="offering-schedule-heading">Weekly schedule</h2><p className="muted">Every lecture, tutorial and lab group in the standard GUC slots. A tutorial or lab shows its paired lecture, for example (L1).</p></div></div>
+              {clashes.length > 0 && <div className="notice notice-warning" role="alert"><p><strong>{clashes.length === 1 ? 'One time conflict' : `${clashes.length} time conflicts`} in this offering.</strong> Students in these groups cannot attend both sessions.</p><ul className="offering-clash-list">{clashes.map((clash) => <li key={`${clash.slotId}-${clash.day}`}>{clash.message}</li>)}</ul></div>}
+              <WeeklyGrid boxes={offeringScheduleBoxes(offering.slots, course.code || '', clashes)} caption={`Weekly schedule for ${course.code || idOf(offering.courseId)}`} />
+            </section>
+            <section className="panel offering-groups" aria-labelledby="offering-groups-heading">
+              <div className="panel-header offering-panel-header"><div><h2 id="offering-groups-heading">Teaching groups</h2><p className="muted">Capacity is shown for each group, not summed across different teaching components.</p></div>
+                <div className="offering-actions">{SLOT_TYPES.map((type) => <Link key={type} className="button button-secondary button-small" to={`/course-offerings/${encodeURIComponent(offeringId)}/groups/new?${new URLSearchParams({ type, returnTo: listPath })}`}><Plus size={15} aria-hidden="true" />Add {type.toLowerCase()} group</Link>)}</div>
+              </div>
+              <DataTable columns={columns} rows={groupRows} rowKey="_id" caption={`Teaching groups for ${course.code || idOf(offering.courseId)}`} emptyTitle="No teaching groups yet" emptyDescription="Add a lecture, tutorial or lab group and its weekly sessions. Course-specific required components appear under publication readiness." />
+            </section>
+          </>}
           <ConfirmationDialog open={Boolean(confirmation)} title={titles[action] || 'Confirm change'} confirmLabel={isPublication ? action === 'publish' ? 'Confirm publication' : 'Confirm unpublish' : action === 'delete-group' ? 'Delete group' : 'Delete offering'} onConfirm={performAction} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={action === 'publish' ? 'neutral' : 'danger'}>
             <p>{course.code || idOf(offering.courseId)} / {course.name || 'Course'}, {formatTerm(term || offering.termId)}</p>
             {isPublication ? <><p>Only this offering will be {action === 'publish' ? 'published for students' : 'returned to draft'}. No other offering in the term changes.</p>{action === 'publish' ? <PublicationReadiness offering={offering} course={course} /> : <p>The server refuses unpublishing when students, schedules or templates use these groups.</p>}</> : action === 'delete-group' ? <><p>Delete {confirmation.slot.type} group {confirmation.slot.groupNumber} and its {confirmation.slot.sessions.length} weekly session(s)?</p><p>Assigned students: {confirmation.slot.assignedCount}. Deletion is blocked if students, schedules, templates or dependent groups use it.</p></> : <><p>Delete this offering and its {offering.slots.length} teaching group(s)? This cannot be undone.</p><p>No assigned groups are removed. The server refuses the entire deletion if students, schedules or templates use the offering.</p></>}

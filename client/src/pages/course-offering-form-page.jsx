@@ -98,7 +98,7 @@ function OfferingMetadataForm({ setup, offering }) {
       const savedContext = new URL(listPath, 'https://diwan.local');
       savedContext.searchParams.set('term', form.termId);
       flushSync(() => { setBaseline(JSON.stringify(form)); setBusy(false); });
-      navigate(offeringDetailPath(idOf(saved), `/course-offerings?${savedContext.searchParams}`), { replace: true, state: { notice: editing ? 'Offering metadata saved.' : `${course.code} was created as a draft. Add teaching groups in the Lectures, Tutorials and Labs sections.` } });
+      navigate(offeringDetailPath(idOf(saved), `/course-offerings?${savedContext.searchParams}`), { replace: true, state: { notice: editing ? 'Offering metadata saved.' : `${course.code} was created as a draft. Add lecture, tutorial and lab groups on its Schedule.` } });
     } catch (error) {
       if (attempt !== saveAttempt.current) return;
       flushSync(() => { setErrors(fieldErrorsFrom(error)); setRequestError(error); setBusy(false); });

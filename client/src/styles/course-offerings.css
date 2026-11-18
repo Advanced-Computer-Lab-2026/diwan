@@ -20,6 +20,7 @@
 .offering-session { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 16px; min-width: 0; }
 .offering-session legend { padding: 0 6px; color: var(--teal); font-weight: 600; font-size: 13px; }
 .offering-session-list { display: grid; gap: 10px; }
+.offering-clash-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 .offering-remove { width: 41px; height: 41px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); display: grid; place-items: center; }
 .offering-remove:hover:not(:disabled) { color: var(--danger); border-color: #ebc9c9; }
 .offering-add { justify-self: start; margin-top: 12px; padding-left: 8px; padding-right: 10px; min-height: 36px; }

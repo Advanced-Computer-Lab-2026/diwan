@@ -109,7 +109,7 @@ describe('Course offerings', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Tutorial group 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete group' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This slot is in use, so it cannot be deleted yet');
-    expect(screen.getByText(/C7\.02/)).toBeInTheDocument();
+    expect(screen.getAllByText(/C7\.02/).length).toBeGreaterThan(0);
   });
 
   it('adds a tutorial with its lecture group and two weekly sessions', async () => {
