@@ -10,7 +10,7 @@ export default function StudentSchedulingPreferencesPage() {
   const { studentId } = useParams();
   const [params] = useSearchParams();
   const returnTo = safeResultsUrl(params.get('returnTo'));
-  const { data, status, error, retry } = useResource(getStudentSchedulingPreferences, [studentId]);
+  const { data, status, error, retry } = useResource(getStudentSchedulingPreferences, [studentId, null]);
   return <section className="page-stack" aria-label="Student scheduling preferences">
     <PageHeading eyebrow="Student record" title="Scheduling preferences"
       description="Read-only preferences submitted by this advising student."

@@ -52,3 +52,32 @@ describe('scheduling preference times', () => {
     expect(body.avoidedTimes).toEqual([{ start: '17:30', end: '19:00' }]);
   });
 });
+
+// Sprint 1 feedback: preferences show up while staff view a student's schedule
+describe('scheduling preferences beside a schedule', () => {
+  const advisor = { _id: 'a1', role: 'advisor', fullName: 'Rania Fouad', email: 'rania.fouad@guc.edu.eg' };
+  const view = {
+    student: { studentId: '64-12345', fullName: 'Sara Ali', studentType: 'Advising', major: 'CS', currentSemester: 5 },
+    term: { id: 'term-1', season: 'Winter', academicYear: '2026/2027' },
+    status: 'Processed', canDownload: false, bachelorProject: null, daysOff: [], totalCreditHours: 0, courses: [], calendar: [],
+  };
+
+  it('loads the preferences for the term of the schedule on screen', async () => {
+    const preferences = { ...empty, preferredTimes: [{ start: '10:00', end: '11:30' }], priorityOrder: ['preferredTimes'], updatedAt: '2026-11-01T10:00:00.000Z' };
+    const routes = {
+      'GET /api/schedules/students/64-12345': () => response(view),
+      'GET /api/scheduling-preferences/students/64-12345?termId=term-1': () => response({ preferences, term: view.term }),
+    };
+    const fetch = vi.fn(async (path, options = {}) => {
+      const handler = routes[`${options.method ?? 'GET'} ${path}`];
+      if (handler) return handler(options);
+      if (path === '/api/auth/me') return response({ user: advisor });
+      if (path === '/api/notifications') return response({ notifications: [] });
+      throw new Error(`Unexpected request: ${options.method ?? 'GET'} ${path}`);
+    });
+    vi.stubGlobal('fetch', fetch);
+    render(<MemoryRouter initialEntries={['/students/64-12345/schedule']}><AuthProvider><App /></AuthProvider></MemoryRouter>);
+    expect(await screen.findByRole('heading', { name: 'Scheduling preferences' })).toBeInTheDocument();
+    expect(await screen.findByText('Slot 2 (10:00–11:30)')).toBeInTheDocument();
+  });
+});
