@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
-import { CalendarPlus, Pencil } from 'lucide-react';
+import { ArrowRight, CalendarPlus, Pencil } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -16,12 +16,12 @@ function DateRange({ from, to }) {
 }
 
 const columns = [
-  { key: 'name', label: 'Term', render: (term) => <span className="course-name">{term.name}</span> },
+  { key: 'name', label: 'Term', render: (term) => <Link className="course-name" to={`/terms/${term.id}`}>{term.name}</Link> },
   { key: 'termDates', label: 'Term dates', render: (term) => <DateRange from={term.termStart} to={term.termEnd} /> },
   { key: 'teaching', label: 'Teaching period', render: (term) => <DateRange from={term.teachingStart} to={term.teachingEnd} /> },
   { key: 'advisingDeadline', label: 'Advising deadline', render: (term) => <span className="term-deadline"><time dateTime={term.advisingDeadline}>{formatDate(term.advisingDeadline)}</time><Badge tone={term.isAdvisingOpen ? 'success' : 'neutral'}>{term.isAdvisingOpen ? 'Open' : 'Closed'}</Badge></span> },
   { key: 'swapDeadline', label: 'Swap deadline', render: (term) => <span className="term-deadline"><time dateTime={term.swapDeadline}>{formatDate(term.swapDeadline)}</time><Badge tone={term.isSwapOpen ? 'success' : 'neutral'}>{term.isSwapOpen ? 'Open' : 'Closed'}</Badge></span> },
-  { key: 'actions', label: <span className="sr-only">Actions</span>, render: (term) => <Link className="button button-quiet" to={`/terms/${term.id}/edit`} aria-label={`Edit ${term.name}`}><Pencil size={15} aria-hidden="true" />Edit</Link> },
+  { key: 'actions', label: <span className="sr-only">Actions</span>, render: (term) => <span className="term-row-actions"><Link className="button button-quiet" to={`/terms/${term.id}/edit`} aria-label={`Edit ${term.name}`}><Pencil size={15} aria-hidden="true" />Edit</Link><Link className="button button-quiet" to={`/terms/${term.id}`} aria-label={`View ${term.name}`}>View<ArrowRight size={15} aria-hidden="true" /></Link></span> },
 ];
 
 export default function TermsPage() {

@@ -56,6 +56,7 @@ import FinancialRecordsPage from './pages/financial-records-page.jsx';
 import FinancialRecordDetailPage from './pages/financial-record-detail-page.jsx';
 import SlotChangeRequestsPage from './pages/slot-change-requests-page.jsx';
 import SlotChangeRequestsStaffPage, { SlotChangeRequestDetailPage } from './pages/slot-change-requests-staff-page.jsx';
+import TermDetailPage from './pages/term-detail-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -184,6 +185,7 @@ export default function App() {
               <Route path="terms" element={<TermsPage />} />
               <Route path="terms/new" element={<TermFormPage />} />
               <Route path="terms/:termId/edit" element={<TermFormPage />} />
+              <Route path="terms/:termId" element={<TermDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advisor', 'coordinator']} />}>
               <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
