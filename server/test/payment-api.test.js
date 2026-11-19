@@ -22,11 +22,11 @@ import WalletTransaction from '../models/wallet-transaction.js';
 test('payment API', async (t) => {
   process.env.JWT_SECRET = 'isolated-test-signing-key-not-a-production-credential';
   process.env.NODE_ENV = 'test';
-  delete process.env.STRIPE_SECRET_KEY;
   const mongo = await MongoMemoryServer.create();
   t.after(async () => { await mongoose.disconnect(); await mongo.stop(); });
   await mongoose.connect(mongo.getUri('payment_test'));
   const { default: app } = await import('../app.js');
+  delete process.env.STRIPE_SECRET_KEY;
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
