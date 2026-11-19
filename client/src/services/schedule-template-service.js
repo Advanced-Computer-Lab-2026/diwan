@@ -9,19 +9,19 @@ export async function getAcademicTerms(user, options) {
   return data;
 }
 
-// The study groups of a major + semester, and whether each already has a template (req 28)
+// The groups of a major + semester: each tutorial with its lecture group, and whether it already has a template (req 28)
 export function getStudyGroups(user, termId, major, semester, options) {
   const query = new URLSearchParams({ termId, major, semester });
   return request(`/schedule-templates/study-groups?${query}`, options);
 }
 
-// Study group N's weekly schedule and any problems, before creating its template (req 28)
-export function getScheduleTemplatePreview(user, termId, major, semester, studyGroup, options) {
-  const query = new URLSearchParams({ termId, major, semester, studyGroup });
+// A tutorial group's weekly schedule, its lecture group and any problems, before creating its template (req 28)
+export function getScheduleTemplatePreview(user, termId, major, semester, tutorialGroup, options) {
+  const query = new URLSearchParams({ termId, major, semester, tutorialGroup });
   return request(`/schedule-templates/preview?${query}`, options);
 }
 
-// Saves a new template (req 28). The server works out the groups from the study group number
+// Saves a new template (req 28). The server works out the lecture group and the slots from the tutorial group
 export function createScheduleTemplate(user, template) {
   return request('/schedule-templates', { method: 'POST', body: template });
 }
@@ -36,12 +36,12 @@ export function setTemplatePublished(user, templateId, isPublished) {
   return request(`/schedule-templates/${templateId}`, { method: 'PATCH', body: { isPublished } });
 }
 
-// The active Normal students who can be in a template's study group, and the group each is in now (req 30)
+// The active Normal students who can be in a template's group, and the group each is in now (req 30)
 export function getTemplateStudents(user, templateId, options) {
   return request(`/schedule-templates/${templateId}/students`, options);
 }
 
-// Assigns (or moves) students into a template's study group (req 30). Returns one result per student
+// Assigns (or moves) students into a template's group (req 30). Returns one result per student
 export function assignTemplateStudents(user, templateId, studentIds) {
   return request(`/schedule-templates/${templateId}/students`, { method: 'POST', body: { studentIds } });
 }

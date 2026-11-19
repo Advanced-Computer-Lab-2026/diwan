@@ -59,11 +59,9 @@ export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
   const selected = courseIds.some((id) => idOf(id) === courseId);
   if (!selected) base.push('Select this course in the draft before assigning groups.');
   const catalogue = new Map(courses.map((item) => [idOf(item._id), item]));
-  for (const field of ['courseIds']) {
-    if (schedule?.[field] !== undefined && (!Array.isArray(schedule[field]) ||
-        schedule[field].some((id) => !idOf(id) || !catalogue.has(idOf(id))))) {
-      base.push('The schedule contains unknown or malformed course references.');
-    }
+  if (schedule?.courseIds !== undefined && (!Array.isArray(schedule.courseIds) ||
+      schedule.courseIds.some((id) => !idOf(id) || !catalogue.has(idOf(id))))) {
+    base.push('The schedule contains unknown or malformed course references.');
   }
   const assignedIds = Array.isArray(schedule?.slotIds) ? schedule.slotIds.map(idOf) : [];
   if (schedule?.slotIds !== undefined && !Array.isArray(schedule.slotIds)) base.push('The stored slot references are invalid.');
@@ -159,6 +157,14 @@ export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
         else if (slot.lectureGroup != null && !courseSlots.some((lecture) =>
           lecture.type === 'Lecture' && idOf(lecture.offeringId?._id) === idOf(slot.offeringId) && lecture.groupNumber === slot.lectureGroup)) {
           reasons.push('Assign the matching Lecture group before assigning this child group.');
+        }
+      }
+      // Req 76-77: when a course has both, the Lab number must equal the Tutorial number (Tutorial 8 -> Lab 8)
+      const partnerType = { Tutorial: 'Lab', Lab: 'Tutorial' }[slot.type];
+      if (!assigned && partnerType && requiredTypes.includes('Tutorial') && requiredTypes.includes('Lab')) {
+        const partner = courseSlots.find((other) => other.type === partnerType && idOf(other.offeringId?._id) === idOf(slot.offeringId));
+        if (partner && partner.groupNumber !== slot.groupNumber) {
+          reasons.push(`The ${partnerType} ${partner.groupNumber} is assigned: the Tutorial and Lab must have the same number.`);
         }
       }
       if (!assigned && slot.type === 'Lecture' && courseSlots.some((child) =>

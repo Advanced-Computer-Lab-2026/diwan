@@ -91,7 +91,7 @@ try {
     base: { offeringId: offerings.base._id, type: 'Lecture', groupNumber: 1, assignedCount: 1, sessions: [meeting('Tuesday', '14:00', '16:00')] },
     final: { offeringId: offerings.eligible._id, type: 'Lecture', groupNumber: 1, maxCapacity: 1, sessions: [meeting('Wednesday', '12:00', '14:00')] },
   }).map(async ([key, definition]) => [key, await Slot.create({ offeringId: offerings.main._id, maxCapacity: 2, assignedCount: 0, ...definition })])));
-  // Persist the upstream draft boundary directly; no draft creation, Group3, or lifecycle flow is exercised.
+  // Persist the draft's courseIds directly; draft creation and lifecycle flows are not exercised.
   await StudentSchedule.create(['main', 'recovery', 'raceA', 'raceB'].map((key) => ({
     studentId: students[key]._id, termId: term._id, status: 'Draft',
     courseIds: key === 'main' ? [courses.main._id, courses.base._id]

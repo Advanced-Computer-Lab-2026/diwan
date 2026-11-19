@@ -143,7 +143,7 @@ export const mutateSlotAssignment = async (studentId, courseId, body, actor, act
       const slotIds = (schedule.slotIds ?? []).filter((id) => idOf(id) !== outgoingId);
       if (action !== 'remove') slotIds.push(groups.find((slot) => idOf(slot._id) === slotId)._id);
       const explicit = (schedule.courseIds ?? []).some((id) => idOf(id) === courseId);
-      // Req 78: the last legacy slot must not implicitly remove its selected course.
+      // Req 78: removing a course's last slot keeps the course in the draft.
       const retainSelection = action === 'remove' && !explicit && !context.slots.some((slot) =>
         idOf(slot._id) !== outgoingId && idOf(slot.offeringId?.courseId) === courseId);
       const result = await StudentSchedule.collection.updateOne({

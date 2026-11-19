@@ -250,7 +250,6 @@ test('malformed retained sessions block assignment without crashing or preventin
 
 test('raw selection markers count once, and malformed records or references never grant entitlement', () => {
   const f = fixture();
-  delete f.context.schedule.courseIds;
   f.context.schedule.courseIds = [f.course._id];
   assert.equal(policy(f).groups[0].canAssign, true);
   for (const ref of [null, 'bad', id(99)]) {
@@ -276,4 +275,28 @@ test('policy does not mutate frozen inputs or alias reason/session arrays', () =
   first.blockingReasons.push('Changed DTO');
   assert.equal(f.lecture.sessions[0].room, 'B1');
   assert.deepEqual(policy(f).groups[0].blockingReasons, []);
+});
+
+test('Req 76-77: the Lab number must equal the assigned Tutorial number, and the other way round', () => {
+  const f = fixture();
+  const tutorial8 = { ...f.tutorial, _id: id(20), groupNumber: 8, sessions: [session('Tuesday')] };
+  const lab8 = { ...f.tutorial, _id: id(21), type: 'Lab', groupNumber: 8, sessions: [session('Wednesday')] };
+  const lab1 = { ...lab8, _id: id(22), groupNumber: 1, sessions: [session('Thursday')] };
+  f.groups = [f.lecture, tutorial8, lab8, lab1];
+  assign(f, [f.lecture, tutorial8]);
+  let view = policy(f);
+  assert.equal(view.groups[2].canAssign, true, 'Lab 8 matches Tutorial 8');
+  assert.equal(view.groups[3].canAssign, false, 'Lab 1 does not match Tutorial 8');
+  assert.match(view.groups[3].blockingReasons.join(' '), /Tutorial 8 is assigned: the Tutorial and Lab must have the same number/);
+  assign(f, [f.lecture, lab1]);
+  view = policy(f);
+  assert.equal(view.groups[1].canAssign, false, 'Tutorial 8 does not match Lab 1');
+  assert.match(view.groups[1].blockingReasons.join(' '), /Lab 1 is assigned/);
+  // Changing the Tutorial away from its Lab is blocked too: remove the Lab first
+  const tutorial1 = { ...tutorial8, _id: id(23), groupNumber: 1, sessions: [session('Saturday')] };
+  f.groups = [f.lecture, tutorial8, lab8, tutorial1];
+  assign(f, [f.lecture, tutorial8, lab8]);
+  view = policy(f);
+  assert.equal(view.groups[3].canChange, false);
+  assert.match(view.groups[3].blockingReasons.join(' '), /Lab 8 is assigned/);
 });

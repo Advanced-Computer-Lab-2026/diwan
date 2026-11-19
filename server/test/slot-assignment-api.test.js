@@ -208,7 +208,7 @@ test('slot assignments on an isolated replica set', { timeout: 180000 }, async (
       delete missing[key];
       expect(await f.call('POST', f.path(), missing), 400);
     }
-    for (const key of ['studentId', 'assignedCount', 'status', 'courseIds', 'price', '__proto__', 'constructor']) {
+    for (const key of ['studentId', 'assignedCount', 'status', 'selectedCourseIds', 'courseIds', 'price', '__proto__', 'constructor']) {
       expect(await f.call('POST', f.path(), JSON.parse(`{${JSON.stringify(body).slice(1, -1)},"${key}":{}}`)), 400);
     }
     for (const key of ['termId', 'slotId']) expect(await f.call('POST', f.path(), { ...body, [key]: 'g'.repeat(24) }), 400);
@@ -505,18 +505,15 @@ test('slot assignments on an isolated replica set', { timeout: 180000 }, async (
     assert.equal(expect(await f.get()).course.selected, true);
   });
 
-  await t.test('last-slot cleanup retains the canonical course selection, including legacy slot-only drafts', async () => {
+  await t.test('Req 78: removing the last slot keeps the course in courseIds', async () => {
     await f.assignStored([f.lecture]);
-    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $unset: { courseIds: '' } });
+    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: { courseIds: [] } });
     const removed = expect(await f.write('DELETE'));
     assert.equal(removed.course.selected, true);
-    assert.deepEqual((await f.saved()).courseIds.map(String), [String(f.course._id)]);
-    await f.assignStored([f.lecture]);
-    await StudentSchedule.collection.updateOne({ _id: f.schedule._id }, { $set: { courseIds: [f.course._id] } });
-    expect(await f.write('DELETE'));
     const saved = await f.saved();
-    assert.equal(Object.hasOwn(saved, 'courseIds'), true);
     assert.deepEqual(saved.courseIds.map(String), [String(f.course._id)]);
+    assert.equal(Object.hasOwn(saved, 'selectedCourseIds'), false, 'never writes the removed field');
+    assert.equal(await f.count(), 0);
     const view = expect(await f.get());
     assert.equal(view.course.selected, true);
     assert.equal(view.workspace.selectedCourses[0].id, String(f.course._id));
