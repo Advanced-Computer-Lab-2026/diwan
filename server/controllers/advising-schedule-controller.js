@@ -12,7 +12,7 @@ import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
 const STUDENT_FIELDS = 'studentId fullName email major currentSemester gpa advisorId';
 
-const loadStudent = async (user, studentId) => {
+export const loadStudent = async (user, studentId) => {
   const student = await Student.findOne({ studentId, studentType: 'Advising' }).select(STUDENT_FIELDS).lean();
   if (!student) throw new AppError(404, 'Advising student not found');
   // Req 62: an Advisor works only on students assigned to them; Coordinators on all
@@ -29,7 +29,7 @@ const loadOpenTerm = async () => {
   return term;
 };
 
-const loadOfferedCourseIds = async (term, candidates) => {
+export const loadOfferedCourseIds = async (term, candidates) => {
   if (!term) return [];
   const ids = await CourseOffering.find({
     termId: term._id,

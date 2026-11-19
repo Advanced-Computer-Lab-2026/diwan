@@ -12,3 +12,8 @@ export const createSchema = Joi.object({ studentId: studentId.required() });
 export const mandatoryCoursesSchema = Joi.object({
   courseIds: Joi.array().items(objectId).unique().required(),
 });
+
+// Req 82: a reason is required to reopen a processed schedule
+export const reopenSchema = Joi.object({
+  reason: Joi.string().trim().min(5).max(500).required(),
+}).required();
