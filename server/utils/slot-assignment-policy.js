@@ -40,7 +40,7 @@ const validDefinition = (slot, course) => {
 
 // Req 75-78: removal is cleanup, not a new academic or financial entitlement.
 export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
-  const { student, term, schedule, courses, records, slots, courseIds, transactionsSupported } = context;
+  const { student, term, schedule, courses, records, slots, courseIds, transactionsSupported, removedCourseIds = [] } = context;
   const base = [];
   if (!schedule) base.push('Create a Draft schedule before assigning groups.');
   else {
@@ -94,7 +94,7 @@ export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
   } else if (Object.values(COMPONENTS).some((field) => course[field] > 0 && !Number.isInteger(course[field] / 2))) {
     assignment.push('Course component hours must describe whole weekly sessions (2 hours = 1 session).');
   }
-  if (mandatoryCandidates(normalizedRecords).some((record) => !courseIds.some((id) => idOf(id) === record.courseId))) {
+  if (mandatoryCandidates(normalizedRecords, removedCourseIds).some((record) => !courseIds.some((id) => idOf(id) === record.courseId))) {
     assignment.push('Select all mandatory courses before assigning groups.');
   }
   let hours = 0;

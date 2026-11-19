@@ -43,6 +43,18 @@ const assertBlocked = (actual, pattern) => {
   }
 };
 
+test('approved mandatory removals unblock other courses without discarding academic history', () => {
+  const failed = course('CSEN 102');
+  const eligible = course('MATH 501');
+  const input = context([failed, eligible], { records: [record(failed._id, 'failed')] });
+  assertBlocked(getDraftCoursePolicy(input), /mandatory courses/);
+  const allowed = getDraftCoursePolicy({ ...input, removedCourseIds: [String(failed._id)] });
+  assert.equal(allowed.draft.canAdd, true);
+  assert.equal(allowed.courses.find(({ id }) => id === String(eligible._id)).canAdd, true);
+  assert.equal(input.records[0].result, 'failed');
+  assertBlocked(getDraftCoursePolicy({ ...input, removedCourseIds: [String(eligible._id)] }), /mandatory courses/);
+});
+
 test('returns the exact draft DTO and preserves every eligibility field and list entry', () => {
   const input = context();
   const actual = getDraftCoursePolicy(input);

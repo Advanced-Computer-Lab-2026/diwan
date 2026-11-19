@@ -19,7 +19,7 @@ export default function BachelorProjectPanel({ studentId, onSaved }) {
   const term = terms.find((candidate) => candidate.id === termId)
     ?? terms.find((candidate) => candidate.selected) ?? terms.find((candidate) => candidate.canEdit) ?? terms[0];
   const canChange = term?.canEdit && (term.selected ? term.status === 'Draft'
-    : data.eligibility.eligible && term.companions.issues.length === 0);
+    : data.eligibility.eligible && term.companions.issues.length === 0 && !term.selectionIssue);
 
   useEffect(() => () => pending.current?.abort(), []);
 
@@ -76,6 +76,7 @@ export default function BachelorProjectPanel({ studentId, onSaved }) {
               <div className="detail-item"><dt className="detail-label">Advising deadline</dt><dd className="detail-value">{cairoTimestamp(term.advisingDeadline)}</dd></div>
             </dl>
             {term.selected && term.selectedAt && <p className="muted">Selected at: {cairoTimestamp(term.selectedAt)}</p>}
+            {term.selectionIssue && <p className="notice notice-warning">{term.selectionIssue}</p>}
             <div>
               <h3>Accompanying courses</h3>
               <p className="muted">Up to four courses: at most two core and two humanities. Humanities include German courses, Seminar, Introduction to Management and Project Management.</p>

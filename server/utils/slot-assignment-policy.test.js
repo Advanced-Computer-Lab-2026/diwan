@@ -30,6 +30,18 @@ const assign = (f, slots) => {
   for (const slot of slots) slot.assignedCount = 1;
 };
 
+test('approved mandatory removals stop blocking other selected course slots', () => {
+  const f = fixture();
+  const failed = { ...f.course, _id: id(90), code: 'FAILED 101' };
+  f.context.courses.push(failed);
+  f.context.records.push({ courseId: failed._id, result: 'failed', academicYear: '2030/2031', season: 'Winter' });
+  assert.equal(policy(f).groups[0].canAssign, false);
+  f.context.removedCourseIds = [failed._id];
+  assert.equal(policy(f).groups[0].canAssign, true);
+  f.context.removedCourseIds = [f.course._id];
+  assert.equal(policy(f).groups[0].canAssign, false);
+});
+
 test('slot definitions hash all confirmation metadata, but not seat counters or revisions', () => {
   const f = fixture();
   const token = slotDefinitionToken(f.lecture);

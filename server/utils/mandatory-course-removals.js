@@ -3,9 +3,10 @@ import MandatoryCourseRemoval from '../models/mandatory-course-removal.js';
 import { candidateDto, mandatoryCandidates } from './mandatory-courses.js';
 
 // Req 69: the courses an approved removal takes off this student's mandatory list for this term
-export const loadRemovedCourseIds = async (studentId, term) => {
+export const loadRemovedCourseIds = async (studentId, term, { session = null } = {}) => {
   if (!term) return [];
-  const ids = await MandatoryCourseRemoval.find({ studentId, termId: term._id, status: 'Approved' }).distinct('courseId');
+  const ids = await MandatoryCourseRemoval.find({ studentId, termId: term._id, status: 'Approved' })
+    .distinct('courseId').session(session);
   return ids.map(String);
 };
 
@@ -15,9 +16,8 @@ export const loadMandatoryCourses = async (student, term) => {
     .populate('courseId', 'code name creditHours studyPlan')
     .lean();
   const removedIds = await loadRemovedCourseIds(student._id, term);
-  return mandatoryCandidates(records.filter((record) => record.courseId))
+  return mandatoryCandidates(records.filter((record) => record.courseId), removedIds)
     .map((record) => candidateDto(record, student.major))
-    .filter(({ course }) => !removedIds.includes(course.id))
     .sort((left, right) => left.course.code.localeCompare(right.course.code));
 };
 

@@ -10,6 +10,7 @@ import { getDraftCoursePolicy } from '../utils/draft-course-policy.js';
 import { getDraftCourseRemovalPolicy } from '../utils/draft-course-removal-policy.js';
 import { getDraftSaveMetadata } from '../utils/draft-save-metadata.js';
 import { getEligibleCourses } from '../utils/eligible-courses.js';
+import { loadRemovedCourseIds } from '../utils/mandatory-course-removals.js';
 
 export const loadAdvisingDraft = async (studentId, termId, { session = null, transactionsSupported: supported } = {}) => {
   const run = async (queries) => {
@@ -25,6 +26,7 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
     AcademicTerm.findById(termId).select('season academicYear advisingDeadline updatedAt __v').session(session).lean(),
   ]);
   if (!student || !term) return { student, term };
+  const removedCourseIds = await loadRemovedCourseIds(student._id, term, { session });
 
   const [courses, records, offerings, schedule] = await run([
     Course.find().select('code name creditHours lectureHours tutorialHours labHours type studyPlan offeringSeasons prerequisites updatedAt __v').session(session).lean(),
@@ -61,10 +63,10 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
   }
   const bachelorProjectSelected = Boolean(schedule?.bachelorProject);
   const eligibility = getEligibleCourses({ student, term, courses, offerings, records, courseIds, bachelorProjectSelected });
-  const policy = getDraftCoursePolicy({ student, term, schedule, courses, records, courseIds, eligibility });
-  const removal = getDraftCourseRemovalPolicy({ term, schedule, courses, records, slots, transactionsSupported });
+  const policy = getDraftCoursePolicy({ student, term, schedule, courses, records, courseIds, eligibility, removedCourseIds });
+  const removal = getDraftCourseRemovalPolicy({ term, schedule, courses, records, slots, transactionsSupported, removedCourseIds });
   return {
-    student, term, schedule, courses, records, courseIds, slots, transactionsSupported,
+    student, term, schedule, courses, records, offerings, courseIds, slots, transactionsSupported, removedCourseIds,
     view: {
       student: {
         studentId: student.studentId, fullName: student.fullName,

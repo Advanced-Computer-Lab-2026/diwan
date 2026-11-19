@@ -521,6 +521,26 @@ test('slot assignments on an isolated replica set', { timeout: 180000 }, async (
     expect(await f.write());
   });
 
+  await t.test('Req 72 removes shared course selections and releases their assigned slots', async () => {
+    const keptCourse = await f.makeCourse();
+    for (const slotted of [false, true]) {
+      await StudentSchedule.updateOne({ _id: f.schedule._id }, {
+        $set: { courseIds: [f.course._id, keptCourse._id], slotIds: [] },
+      });
+      if (slotted) await f.assignStored([f.lecture]);
+      const view = expect(await f.get());
+      const row = view.workspace.selectedCourses.find(({ id }) => id === String(f.course._id));
+      assert.equal(row.canRemove, true);
+      const removed = expect(await f.call('DELETE', `/api/schedules/students/${f.student.studentId}/courses`, {
+        termId: String(f.term._id), courseId: String(f.course._id), version: view.workspace.draft.version,
+      }));
+      assert.equal(removed.selectedCourses.some(({ id }) => id === String(f.course._id)), false);
+      assert.deepEqual((await f.saved()).courseIds.map(String), [String(keptCourse._id)]);
+      assert.deepEqual((await f.saved()).slotIds, []);
+      assert.equal(await f.count(), 0);
+    }
+  });
+
   await t.test('malformed selections, unresolved ownership, duplicates and invalid counters fail without corruption', async () => {
     const original = await f.saved();
     for (const fields of [

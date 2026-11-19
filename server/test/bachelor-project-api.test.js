@@ -4,7 +4,7 @@ import { once } from 'node:events';
 import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import bcrypt from 'bcryptjs';
-import { MongoMemoryServer } from 'mongodb-memory-server';
+import { MongoMemoryReplSet } from 'mongodb-memory-server';
 import User from '../models/user.js';
 import Admin from '../models/admin.js';
 import Advisor from '../models/advisor.js';
@@ -25,7 +25,7 @@ import Notification from '../models/notification.js';
 test('bachelor project API on isolated MongoDB', async (t) => {
   process.env.JWT_SECRET = 'bachelor-project-isolated-test-signing-key';
   process.env.NODE_ENV = 'test';
-  const mongo = await MongoMemoryServer.create();
+  const mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
   let server;
   t.after(async () => {
     try {
@@ -177,7 +177,11 @@ test('bachelor project API on isolated MongoDB', async (t) => {
     const collections = await mongoose.connection.db.listCollections().toArray();
     return Promise.all(collections.filter(({ name }) => name !== StudentSchedule.collection.name)
       .sort((left, right) => left.name.localeCompare(right.name))
-      .map(async ({ name }) => [name, await mongoose.connection.db.collection(name).find().sort({ _id: 1 }).toArray()]));
+      .map(async ({ name }) => {
+        const projection = [Student.collection.name, AcademicTerm.collection.name].includes(name)
+          ? { updatedAt: 0, __v: 0 } : {};
+        return [name, await mongoose.connection.db.collection(name).find({}, { projection }).sort({ _id: 1 }).toArray()];
+      }));
   };
 
   await t.test('GET and PUT require active advising staff, never admins or students', async () => {
@@ -631,6 +635,26 @@ test('bachelor project API on isolated MongoDB', async (t) => {
       assert.deepEqual(dto, expect(await get(), 200));
     });
   }
+
+  await t.test('Winter and Spring selection race leaves exactly one project for the academic year', async () => {
+    const results = await Promise.all([
+      put(selection(), advisor),
+      put(selection({ termId: String(spring._id) }), coordinator),
+    ]);
+    assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409], JSON.stringify(results));
+    assert.equal(await StudentSchedule.countDocuments({ studentId: student._id, bachelorProject: { $ne: null } }), 1);
+    assert.match(results.find(({ status }) => status === 409).body.message, /already selected/);
+  });
+
+  await t.test('removing the first season permits selecting the other season without deleting either draft', async () => {
+    const first = expect(await put(selection()), 200);
+    expect(await put(selection({ termId: String(spring._id) })), 409);
+    expect(await put(selection({ selected: false, version: termRow(first).version })), 200);
+    const second = expect(await put(selection({ termId: String(spring._id) })), 200);
+    assert.equal(termRow(second, winter).selected, false);
+    assert.equal(termRow(second, spring).selected, true);
+    assert.equal(await StudentSchedule.countDocuments({ studentId: student._id }), 2);
+  });
 
   await t.test('concurrent creation yields exactly one 200 and one 409, never duplicate schedules', async () => {
     const untouched = await otherCollections();
