@@ -31,6 +31,10 @@ function mockApi(routes = {}, user = advisor) {
     if (path === '/api/auth/me') return response({ user });
     if (path === '/api/notifications') return response({ notifications: [] });
     if (path === '/api/scheduling-preferences/students/58-18101') return response(preferences);
+    // Req 79-82: the lifecycle panel loads with every draft
+    if (path === '/api/advising-schedules/58-18101/lifecycle') {
+      return response({ lifecycle: { status: 'Draft', issues: [], blockingCount: 0, processBlockers: [], canMarkReady: false, canProcess: false, canReopen: false, reopenHistory: [] } });
+    }
     throw new Error(`Unexpected request: ${options.method ?? 'GET'} ${path}`);
   });
   vi.stubGlobal('fetch', fetch);
