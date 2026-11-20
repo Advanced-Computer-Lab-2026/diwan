@@ -5,7 +5,7 @@ import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
 
 const student = { _id: 'student-id', role: 'student', studentType: 'Normal', fullName: 'Ziad Hesham', email: 'ziad.hesham@student.guc.edu.eg', studentId: '64-10458' };
-const group = (studyGroup) => ({ id: `group-${studyGroup}`, major: 'CS', semester: 5, studyGroup });
+const group = (tutorialGroup) => ({ id: `group-${tutorialGroup}`, major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup });
 const scheduleFor = (n) => ({
   courses: [
     { code: 'CSEN 501', name: 'Databases I', creditHours: 4, groups: [
@@ -25,7 +25,7 @@ const scheduleFor = (n) => ({
 });
 const eligible = {
   term: { id: 'term-1', season: 'Winter', academicYear: '2026/2027' },
-  currentGroup: { major: 'CS', semester: 5, studyGroup: 1 },
+  currentGroup: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 1 },
   currentSchedule: scheduleFor(1),
   swapDeadline: '2026-11-29T00:00:00.000Z',
   swapOpen: true,
@@ -68,10 +68,10 @@ describe('swap status summary', () => {
     mockApi(student, { openItems: [offered], myItems: [openRequest] });
     mount('/swaps');
     const summary = await screen.findByRole('region', { name: 'Your swap status' });
-    expect(summary).toHaveTextContent('CS semester 5, study group 1');
+    expect(summary).toHaveTextContent('CS semester 5, Group 1 · Tutorial 1');
     expect(summary).toHaveTextContent('29 Nov 2026');
     expect(summary).toHaveTextContent('(open, the deadline day counts)');
-    expect(summary).toHaveTextContent('Offers your group for CS semester 5, study group 2');
+    expect(summary).toHaveTextContent('Offers your group for CS semester 5, Group 1 · Tutorial 2');
     expect(await within(summary).findByText('1')).toBeInTheDocument();
     expect(within(summary).getByRole('link', { name: /See requests for your group/ })).toHaveAttribute('href', '/swap-requests');
   });
@@ -88,11 +88,11 @@ describe('swap status summary', () => {
     expect(fetch).toHaveBeenCalledWith('/api/swaps/me/request-1/withdraw', expect.objectContaining({ method: 'PATCH' }));
   });
 
-  it('explains when the student is not in a study group yet', async () => {
-    mockApi(student, { routes: { 'GET /api/swaps/eligible-groups': () => response({ message: 'You are not in a study group for Winter 2026/2027 yet' }, 404) } });
+  it('explains when the student is not in a group yet', async () => {
+    mockApi(student, { routes: { 'GET /api/swaps/eligible-groups': () => response({ message: 'You are not in a group for Winter 2026/2027 yet' }, 404) } });
     mount('/swaps');
-    expect(await screen.findByText('No study group yet')).toBeInTheDocument();
-    expect(screen.getByText(/You are not in a study group for Winter 2026\/2027 yet/)).toBeInTheDocument();
+    expect(await screen.findByText('No group yet')).toBeInTheDocument();
+    expect(screen.getByText(/You are not in a group for Winter 2026\/2027 yet/)).toBeInTheDocument();
   });
 
   it('refreshes every list when the student comes back to the page', async () => {
@@ -114,10 +114,10 @@ describe('request a swap', () => {
     mount('/swaps');
     const submit = await screen.findByRole('button', { name: 'Submit request' });
     expect(submit).toBeDisabled();
-    fireEvent.click(screen.getByLabelText('CS semester 5, study group 2'));
-    fireEvent.click(screen.getByLabelText('CS semester 5, study group 3'));
+    fireEvent.click(screen.getByLabelText('CS semester 5, Group 1 · Tutorial 2'));
+    fireEvent.click(screen.getByLabelText('CS semester 5, Group 1 · Tutorial 3'));
     fireEvent.click(submit);
-    expect(screen.getByRole('dialog')).toHaveTextContent('CS semester 5, study group 2 or CS semester 5, study group 3');
+    expect(screen.getByRole('dialog')).toHaveTextContent('CS semester 5, Group 1 · Tutorial 2 or CS semester 5, Group 1 · Tutorial 3');
     confirmIn('Submit request');
     expect(await screen.findByText(/Your swap request is open/)).toBeInTheDocument();
     const call = fetch.mock.calls.find(([path, options]) => path === '/api/swaps/me' && options.method === 'POST');
@@ -127,18 +127,18 @@ describe('request a swap', () => {
   it('previews what changes, course by course, for each eligible group', async () => {
     mockApi(student);
     mount('/swaps');
-    const table = await screen.findByRole('table', { name: 'What changes if you move to CS semester 5, study group 2' });
+    const table = await screen.findByRole('table', { name: 'What changes if you move to CS semester 5, Group 1 · Tutorial 2' });
     expect(within(table).getByText('Tutorial 1: Tuesday 11:45, C6.201')).toBeInTheDocument();
     expect(within(table).getByText('Tutorial 2: Tuesday 11:45, C6.202')).toBeInTheDocument();
     expect(screen.getByText(/1 of 2 courses change groups/)).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText('Group to preview'), { target: { value: 'group-3' } });
-    expect(await screen.findByRole('table', { name: 'What changes if you move to CS semester 5, study group 3' })).toBeInTheDocument();
+    expect(await screen.findByRole('table', { name: 'What changes if you move to CS semester 5, Group 1 · Tutorial 3' })).toBeInTheDocument();
   });
 
   it('turns a refused submit into a clear message and refreshes', async () => {
     const fetch = mockApi(student, { routes: { 'POST /api/swaps/me': () => response({ message: 'The swap deadline has passed' }, 409) } });
     mount('/swaps');
-    fireEvent.click(await screen.findByLabelText('CS semester 5, study group 2'));
+    fireEvent.click(await screen.findByLabelText('CS semester 5, Group 1 · Tutorial 2'));
     fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
     const before = callsTo(fetch, '/api/swaps/eligible-groups');
     confirmIn('Submit request');
@@ -165,7 +165,7 @@ describe('request a swap', () => {
   it('has nothing to request when no group has the same courses', async () => {
     mockApi(student, { eligibleData: { ...eligible, groups: [] } });
     mount('/swaps');
-    expect(await screen.findByText(/No other published study group this term has exactly the same courses/)).toBeInTheDocument();
+    expect(await screen.findByText(/No other published group this term has exactly the same courses/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Submit request' })).not.toBeInTheDocument();
   });
 });
@@ -178,12 +178,12 @@ describe('requests for your group', () => {
       routes: { 'PATCH /api/swaps/request-2/complete': () => response({ swapRequest: { ...offered, submittedByYou: false, status: 'Completed', completedGroup: group(1) } }) },
     });
     mount('/swap-requests');
-    expect(await screen.findByRole('heading', { name: 'If you accept: you move to CS semester 5, study group 2' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'If you accept: you move to CS semester 5, Group 1 · Tutorial 2' })).toBeInTheDocument();
     expect(screen.getByRole('table', { name: /What changes if you accept/ })).toHaveTextContent('Tutorial 2: Tuesday 11:45, C6.202');
     expect(screen.getByRole('region', { name: 'Requests for your group' })).not.toHaveTextContent(/64-\d|@student/);
     fireEvent.click(screen.getByRole('button', { name: 'Accept swap' }));
     confirmIn('Accept swap');
-    expect(await screen.findByText(/The swap is complete. You are now in CS semester 5, study group 2/)).toBeInTheDocument();
+    expect(await screen.findByText(/The swap is complete. You are now in CS semester 5, Group 1 · Tutorial 2/)).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/swaps/request-2/complete', expect.objectContaining({ method: 'PATCH' }));
   });
 
@@ -191,11 +191,11 @@ describe('requests for your group', () => {
     const other = { ...offered, id: 'request-9', currentGroup: { ...group(3), ...scheduleFor(3) } };
     mockApi(student, { openItems: [offered, other] });
     mount('/swap-requests');
-    await screen.findByRole('heading', { name: /you move to CS semester 5, study group 2/ });
+    await screen.findByRole('heading', { name: /you move to CS semester 5, Group 1 · Tutorial 2/ });
     fireEvent.click(screen.getAllByRole('button', { name: /^Review/ })[0]);
     fireEvent.click(screen.getByRole('button', { name: /^Review$/ }));
-    expect(screen.getByRole('heading', { name: /you move to CS semester 5, study group 3/ })).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Schedule offered: CS semester 5, study group 3' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: /you move to CS semester 5, Group 1 · Tutorial 3/ })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Schedule offered: CS semester 5, Group 1 · Tutorial 3' })).toBeInTheDocument();
   });
 
   it('blocks accepting while the student has an open request of their own', async () => {
@@ -257,7 +257,7 @@ describe('my requests', () => {
     expect(within(table).getByText('You cancelled it')).toBeInTheDocument();
     expect(within(table).getByText('The deadline passed before anyone accepted')).toBeInTheDocument();
     expect(within(table).getByText('You accepted')).toBeInTheDocument();
-    expect(within(table).getByText('You left CS semester 5, study group 1')).toBeInTheDocument();
+    expect(within(table).getByText('You left CS semester 5, Group 1 · Tutorial 1')).toBeInTheDocument();
     expect(within(table).getAllByRole('button', { name: 'Withdraw request' })).toHaveLength(1);
   });
 

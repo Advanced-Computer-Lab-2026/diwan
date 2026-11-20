@@ -20,10 +20,10 @@ export function findSwapCompletionProblem({ deadlineOpen, request, requesterSche
   if (request.status !== 'Open') return closedRequestReason(request.status);
   const termId = idOf(request.termId);
   if (completerSchedule?.status !== 'Processed' || !completerSchedule.templateId || idOf(completerSchedule.termId) !== termId) {
-    return 'You need a processed study-group schedule in the same term to complete a swap';
+    return 'You need a processed group schedule in the same term to complete a swap';
   }
   if (!request.desiredTemplateIds.some((id) => idOf(id) === idOf(completerSchedule.templateId))) {
-    return 'Your study group is not one of the groups this request asks for';
+    return 'Your group is not one of the groups this request asks for';
   }
   if (requesterSchedule?.status !== 'Processed' || idOf(requesterSchedule.termId) !== termId
     || idOf(requesterSchedule.templateId) !== idOf(request.currentTemplateId)) {

@@ -1,8 +1,9 @@
 import { Badge } from './badge.jsx';
 import { DataTable } from './data-table.jsx';
 import { WeeklyGrid } from './weekly-grid.jsx';
+import { formatGroupName } from '../utils/format.js';
 
-export const swapGroupName = (group) => `${group.major} semester ${group.semester}, study group ${group.studyGroup}`;
+export const swapGroupName = (group) => `${group.major} semester ${group.semester}, ${formatGroupName(group)}`;
 
 const COURSE_COLUMNS = [
   { key: 'code', label: 'Course code', render: (course) => <span className="course-code">{course.code}</span> },
@@ -41,7 +42,7 @@ export function SwapChanges({ current, target, caption }) {
   );
 }
 
-// Req 34, 36: a study group's complete weekly schedule and its courses, as two panels.
+// Req 34, 36: a group's complete weekly schedule and its courses, as two panels.
 // actions: optional buttons shown in the calendar panel's header
 export function SwapGroupSchedule({ group, title, actions }) {
   const boxes = group.calendar.map((entry) => ({
@@ -60,7 +61,7 @@ export function SwapGroupSchedule({ group, title, actions }) {
       <section className="panel" aria-labelledby="swap-calendar">
         <div className="panel-header">
           <div>
-            <h2 id="swap-calendar">{title ?? `Weekly schedule of study group ${group.studyGroup}`}</h2>
+            <h2 id="swap-calendar">{title ?? `Weekly schedule of ${formatGroupName(group)}`}</h2>
             <p className="muted">
               {group.calendar.length} classes per week · {group.totalCreditHours} credit hours · Days off:{' '}
               {group.daysOff.length > 0 ? group.daysOff.map((day) => <Badge key={day}>{day}</Badge>) : 'none'}

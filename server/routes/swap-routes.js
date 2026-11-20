@@ -16,7 +16,7 @@ const router = Router();
 
 router.use(protect);
 
-// Req 34: the study groups the logged-in normal student can swap into
+// Req 34: the groups (Group 1 · Tutorial 8) the logged-in normal student can swap into
 router.get('/eligible-groups', authorize('student'), getEligibleGroups);
 
 // Req 35, 38-39: the logged-in normal student's own swap requests

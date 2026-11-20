@@ -46,7 +46,7 @@ export function SwapSummary({ data, ownOpen, openCount, link, onWithdraw }) {
       <h2 id="swap-summary">Your swap status</h2>
       <dl className="detail-grid">
         <div className="detail-item">
-          <dt className="detail-label">Your study group</dt>
+          <dt className="detail-label">Your group</dt>
           <dd className="detail-value">{swapGroupName(data.currentGroup)}</dd>
         </div>
         <div className="detail-item">

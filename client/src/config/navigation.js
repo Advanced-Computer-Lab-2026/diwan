@@ -3,7 +3,6 @@ import { Clock, ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays,
 const academicStaff = ['advisor', 'coordinator'];
 
 export const plannedModules = [
-  { id: 'requests', title: 'Advising requests', icon: ListChecks, roles: ['advising-student', ...academicStaff], description: 'Slot changes and advising approval flows will be implemented by their assigned owners.' },
   { id: 'graduation', title: 'Graduation plans', icon: GraduationCap, roles: ['advising-student', ...academicStaff], description: 'Private draft plans, coordinator decisions and accepted student plans will be added by the graduation-planning team.' },
   { id: 'workflow', title: 'Pending work', icon: LayoutDashboard, roles: ['coordinator'], description: 'The coordinator workflow dashboard will show system-derived blocking steps and requests awaiting action.' },
 ];
@@ -22,6 +21,9 @@ export function getNavigation(user) {
   if ([...academicStaff, 'administrator'].includes(user.role)) {
     navigation.push({ to: '/students', title: user.role === 'advisor' ? 'Advising students' : 'Students', icon: UsersRound, section: 'Workspace' });
   }
+  if (academicStaff.includes(user.role)) {
+    navigation.push({ to: '/slot-change-requests', title: 'Slot-change requests', icon: ListChecks, section: 'Requests' });
+  }
   if (user.role === 'advising-student') {
     navigation.push(
       { to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' },
@@ -29,6 +31,7 @@ export function getNavigation(user) {
       { to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' },
       { to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' },
     );
+    navigation.push({ to: '/slot-change-requests', title: 'Slot-change requests', icon: ListChecks, section: 'Requests' });
   }
   if (user.role === 'normal-student') {
     navigation.push({ to: '/swaps', title: 'Schedule swaps', icon: ArrowLeftRight, section: 'Scheduling' });

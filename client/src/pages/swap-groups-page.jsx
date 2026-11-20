@@ -32,9 +32,9 @@ export default function SwapGroupsPage() {
   const run = (action, successText, close) => runSwapAction({ action, successText, setNotice, close, refresh });
 
   let body;
-  // 404 = no current term or not in a study group yet: show the server's message, not an error
+  // 404 = no current term or not in a group yet: show the server's message, not an error
   if (eligible.status === 'error' && eligible.error.status === 404) {
-    body = <ResourceState status="success" empty emptyTitle="No study group yet" emptyDescription={`${eligible.error.message}. Swaps become available once your study-group schedule is processed.`} />;
+    body = <ResourceState status="success" empty emptyTitle="No group yet" emptyDescription={`${eligible.error.message}. Swaps become available once your group schedule is processed.`} />;
   } else if (eligible.status !== 'success') {
     body = <ResourceState status={eligible.status} error={eligible.error} onRetry={eligible.retry} />;
   } else {
@@ -70,7 +70,7 @@ export default function SwapGroupsPage() {
       <PageHeading
         eyebrow="Scheduling"
         title="Schedule swaps"
-        description="Ask to swap your whole study group with a group that has exactly the same courses. You can have one open request at a time, and your name is never shown."
+        description="Ask to swap your whole group with a group that has exactly the same courses. You can have one open request at a time, and your name is never shown."
         backTo="/"
         backLabel="Back to overview"
         actions={(
@@ -99,7 +99,7 @@ function RequestSwap({ data, ownOpen, onSubmit }) {
 
   let body;
   if (data.groups.length === 0) {
-    body = <p className="muted">No other published study group this term has exactly the same courses as yours, so there is nothing to swap with yet.</p>;
+    body = <p className="muted">No other published group this term has exactly the same courses as yours, so there is nothing to swap with yet.</p>;
   } else if (ownOpen) {
     body = (
       <div className="notice" role="status">

@@ -8,8 +8,8 @@ import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import SwapRequest from '../models/swap-request.js';
 import { releaseSeats, takeSeats } from '../utils/seats.js';
-import { buildStudyGroupSchedule } from '../utils/template-rules.js';
-import { SWAP_WINDOW_DAYS, groupThreeSlots, swapPlacements, swapRequests, swapStudents } from './data/swap-requests.js';
+import { buildGroupSchedule, groupName as formatGroupLabel } from '../utils/template-rules.js';
+import { SWAP_WINDOW_DAYS, swapPlacements, swapRequests, swapStudents, tutorialFourSlots } from './data/swap-requests.js';
 
 const DAY = 86400000;
 const MAJOR = 'CS';
@@ -22,7 +22,8 @@ const findStudent = async (studentId) => {
   return student;
 };
 
-const groupName = (studyGroup) => `${MAJOR} semester ${SEMESTER}, study group ${studyGroup}`;
+// "CS semester 5, Group 1 · Tutorial 4"
+const groupName = (template) => `${MAJOR} semester ${SEMESTER}, ${formatGroupLabel(template)}`;
 
 // Every seeded account shares one password, so new students reuse an existing hash. Safe to repeat.
 const ensureSwapStudents = async () => {
@@ -60,8 +61,8 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
   await StudentWorkflowEvent.deleteMany({ scope: 'swap' });
   await Notification.deleteMany({ userId: { $in: swapStudentIds }, message: SWAP_MESSAGE });
 
-  for (const { studyGroup, students } of swapPlacements) {
-    const template = await ScheduleTemplate.findById(templateByGroup.get(studyGroup)).lean();
+  for (const { tutorialGroup, students } of swapPlacements) {
+    const template = templateByGroup.get(tutorialGroup);
     for (const studentId of students) await placeStudent(await findStudent(studentId), termId, template);
   }
 
@@ -73,12 +74,12 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
     const [request] = await SwapRequest.insertMany([{
       studentId: student._id,
       termId,
-      currentTemplateId: templateByGroup.get(currentGroup),
-      desiredTemplateIds: desiredGroups.map((group) => templateByGroup.get(group)),
+      currentTemplateId: templateByGroup.get(currentGroup)._id,
+      desiredTemplateIds: desiredGroups.map((group) => templateByGroup.get(group)._id),
       status,
       completedBy: completer?._id ?? null,
       // The group the requester moved into, which the completer left
-      completedTemplateId: completer ? templateByGroup.get(completedGroup) : null,
+      completedTemplateId: completer ? templateByGroup.get(completedGroup)._id : null,
       completedAt: completer ? closedAt : null,
       closedAt,
       createdAt,
@@ -89,7 +90,7 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
     await StudentWorkflowEvent.create({ ...event, studentId: student._id, state: status });
     if (completer) {
       await StudentWorkflowEvent.create({ ...event, studentId: completer._id, state: 'Completed' });
-      await Notification.create({ userId: student._id, message: `Your swap request was completed. You are now in ${groupName(completedGroup)}.` });
+      await Notification.create({ userId: student._id, message: `Your swap request was completed. You are now in ${groupName(templateByGroup.get(completedGroup))}.` });
     }
     if (status === 'Expired') {
       await Notification.create({ userId: student._id, message: 'Your swap request expired because the swap deadline passed.' });
@@ -100,51 +101,51 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
   return `${swapRequests.length} swap requests ${JSON.stringify(counts)}`;
 };
 
+// The swap groups by tutorial number: Tutorials 1 and 22 come from seedSchedules, Tutorial 4 from here
+const TUTORIALS = [1, 22, 4];
 const findGroups = async () => {
-  const templates = await ScheduleTemplate.find({ major: MAJOR, semester: SEMESTER, studyGroup: { $in: [1, 2, 3] } }).lean();
-  return new Map(templates.map((template) => [template.studyGroup, template]));
+  const templates = await ScheduleTemplate.find({ major: MAJOR, semester: SEMESTER, tutorialGroup: { $in: TUTORIALS } }).lean();
+  return new Map(templates.map((template) => [template.tutorialGroup, template]));
 };
 
-// Req 35-39: study groups 2 and 3, the swap students and sample requests. Run after seedSchedules.
+// Req 35-39: Group 1 · Tutorial 4, the swap students and sample requests. Run after seedSchedules.
 // Returns a one-line summary for the seed log.
 export const seedSwapRequests = async ({ coordinatorId }) => {
   const groups = await findGroups();
   const groupOne = groups.get(1);
-  if (!groupOne) throw new Error('Swap requests: seed the CS semester 5 study group 1 first');
+  if (!groupOne || !groups.get(22)) throw new Error('Swap requests: seed CS semester 5 Tutorials 1 and 22 first');
   const termId = groupOne.termId;
 
   const offerings = await CourseOffering.find({ termId, eligibleGroups: { $elemMatch: { major: MAJOR, semester: SEMESTER } } })
     .populate('courseId')
     .lean();
   const offeringByCode = new Map(offerings.map((offering) => [offering.courseId.code, offering]));
-  await Slot.insertMany(groupThreeSlots.map(({ code, ...slot }) => {
+  await Slot.insertMany(tutorialFourSlots.map(({ code, ...slot }) => {
     const offering = offeringByCode.get(code);
-    if (!offering) throw new Error(`Swap requests: no ${code} offering for group 3`);
+    if (!offering) throw new Error(`Swap requests: no ${code} offering for Tutorial 4`);
     return { ...slot, offeringId: offering._id };
   }));
   const slots = await Slot.find({ offeringId: { $in: offerings.map((offering) => offering._id) } });
 
-  // Built with the req 28 study-group rule, like the Coordinator's page
-  const templateByGroup = new Map([[1, groupOne._id]]);
-  for (const studyGroup of [2, 3]) {
-    const built = buildStudyGroupSchedule({ offerings, slots, studyGroup });
-    if (built.problems.length > 0) throw new Error(`Swap requests: group ${studyGroup}: ${built.problems.join('; ')}`);
-    const template = await ScheduleTemplate.create({
-      termId, major: MAJOR, semester: SEMESTER, studyGroup, slotIds: built.slots.map((slot) => slot._id), isPublished: true, createdBy: coordinatorId,
-    });
-    templateByGroup.set(studyGroup, template._id);
-  }
+  // Built with the req 28 group rule, like the Coordinator's page: it also works out the lecture group (1)
+  const tutorialGroup = 4;
+  const built = buildGroupSchedule({ offerings, slots, tutorialGroup });
+  if (built.problems.length > 0) throw new Error(`Swap requests: Tutorial ${tutorialGroup}: ${built.problems.join('; ')}`);
+  const template = await ScheduleTemplate.create({
+    termId, major: MAJOR, semester: SEMESTER, lectureGroup: built.lectureGroup, tutorialGroup,
+    slotIds: built.slots.map((slot) => slot._id), isPublished: true, createdBy: coordinatorId,
+  });
+  const templateByGroup = new Map([...groups, [tutorialGroup, template.toObject()]]);
 
   const summary = await seedSwapScenarios({ termId, templateByGroup });
-  return `Seeded swap requests: CS 5 study groups 2-3, ${swapStudents.length} new students, ${summary}`;
+  return `Seeded swap requests: CS 5 Group 1 · Tutorial 4, ${swapStudents.length} new students, ${summary}`;
 };
 
 // `npm run seed:swaps`: puts every swap student back in their group and recreates the sample requests,
 // leaving the rest of the database alone. Needs a database seeded with `npm run seed` first.
 export const resetSwapRequests = async () => {
   const groups = await findGroups();
-  if (groups.size !== 3) throw new Error('Swap requests: run `npm run seed` first (CS semester 5 study groups 1-3 are missing)');
-  const templateByGroup = new Map([...groups].map(([studyGroup, template]) => [studyGroup, template._id]));
-  const summary = await seedSwapScenarios({ termId: groups.get(1).termId, templateByGroup });
+  if (groups.size !== TUTORIALS.length) throw new Error('Swap requests: run `npm run seed` first (CS semester 5 Tutorials 1, 22 and 4 are missing)');
+  const summary = await seedSwapScenarios({ termId: groups.get(1).termId, templateByGroup: groups });
   return `Reset swap data: ${summary}`;
 };

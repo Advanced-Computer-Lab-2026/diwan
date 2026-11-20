@@ -25,6 +25,8 @@ test('swap request rules API', async (t) => {
   t.after(async () => { await mongoose.disconnect(); await mongo.stop(); });
   await mongoose.connect(mongo.getUri('swap_request_rules_test'));
   const { default: app } = await import('../app.js');
+  // The one-open-request rule relies on a unique index: wait until it is built before sending requests at once
+  await SwapRequest.init();
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
@@ -86,8 +88,8 @@ test('swap request rules API', async (t) => {
   for (const number of [1, 2, 3, 4, 5, 6]) tutorials.push(await slot(csenOffering, 'Tutorial', number, 'Tuesday'));
   const nextSlots = [await slot(nextCsen, 'Lecture', 1), await slot(nextMath, 'Lecture', 1, 'Sunday')];
 
-  const template = (studyGroup, slots, extra = {}) => ScheduleTemplate.create({
-    termId: term._id, major: 'CS', semester: 5, studyGroup, slotIds: slots.map((s) => s._id), isPublished: true, createdBy: coordinator._id, ...extra,
+  const template = (tutorialGroup, slots, extra = {}) => ScheduleTemplate.create({
+    termId: term._id, major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup, slotIds: slots.map((s) => s._id), isPublished: true, createdBy: coordinator._id, ...extra,
   });
   const g1 = await template(1, [csenLecture, tutorials[0], mathLecture]);
   const g2 = await template(2, [csenLecture, tutorials[1], mathLecture]);
@@ -113,7 +115,7 @@ test('swap request rules API', async (t) => {
     const { body } = await call('GET', '/api/swaps/eligible-groups', student);
     assert.equal(body.swapOpen, true);
     assert.equal(new Date(body.swapDeadline).getTime(), term.swapDeadline.getTime());
-    assert.deepEqual(body.groups.map((group) => group.studyGroup), [2, 3, 4]);
+    assert.deepEqual(body.groups.map((group) => group.tutorialGroup), [2, 3, 4]);
   });
 
   await t.test('submitting validates the desired groups', async () => {
@@ -152,14 +154,14 @@ test('swap request rules API', async (t) => {
     await SwapRequest.deleteOne({ _id: saved._id });
   });
 
-  await t.test('only a student with a processed study-group schedule can submit', async () => {
+  await t.test('only a student with a processed group schedule can submit', async () => {
     const draft = await assign(g1, 'Draft');
     const review = await assign(g1, 'Ready for Student Review');
     const none = await makeStudent();
     for (const student of [draft, review, none]) {
       const result = await call('POST', '/api/swaps/me', student, { desiredTemplateIds: [id(g2)] });
       assert.equal(result.status, 409);
-      assert.match(result.body.message, /processed study-group schedule/);
+      assert.match(result.body.message, /processed group schedule/);
     }
     assert.deepEqual((await call('GET', '/api/swaps/open', none)).body.items, []);
     assert.deepEqual((await call('GET', '/api/swaps/me', none)).body.items, []);
@@ -201,7 +203,7 @@ test('swap request rules API', async (t) => {
     const draft = await assign(g4, 'Draft');
     const result = await call('PATCH', `/api/swaps/${request._id}/complete`, draft);
     assert.equal(result.status, 409);
-    assert.match(result.body.message, /processed study-group schedule/);
+    assert.match(result.body.message, /processed group schedule/);
     assert.deepEqual((await call('GET', '/api/swaps/open', draft)).body.items, []);
     await SwapRequest.updateOne({ _id: request._id }, { $set: { status: 'Withdrawn' } });
   });
@@ -302,7 +304,7 @@ test('swap request rules API', async (t) => {
     const second = await call('POST', '/api/swaps/me', student, { desiredTemplateIds: [id(g3), id(g4)] });
     const { body } = await call('GET', '/api/swaps/me', student);
     assert.deepEqual(body.items.map((item) => item.status), ['Open', 'Withdrawn']);
-    assert.deepEqual(body.items[0].desiredGroups.map((group) => group.studyGroup), [3, 4]);
+    assert.deepEqual(body.items[0].desiredGroups.map((group) => group.tutorialGroup), [3, 4]);
     const states = (await StudentWorkflowEvent.find({ studentId: student._id }).sort({ createdAt: 1 }).lean()).map((e) => e.state);
     assert.deepEqual(states, ['Open', 'Withdrawn', 'Open']);
     await call('PATCH', `/api/swaps/me/${second.body.swapRequest.id}/withdraw`, student);

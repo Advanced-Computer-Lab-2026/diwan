@@ -11,24 +11,25 @@ import {
   createScheduleTemplate,
   getAcademicTerms,
   getScheduleTemplatePreview,
-  getStudyGroups,
+  getGroups,
   getTemplateStudents,
   refreshScheduleTemplate,
   setTemplatePublished,
 } from '../services/schedule-template-service.js';
+import { formatGroupName } from '../utils/format.js';
 
 const MAJORS = ['CS', 'DMET'];
 const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 9, 10]; // semester 8 is the bachelor project
 const LETTER = { Lecture: 'L', Tutorial: 'T', Lab: 'P' }; // GUC style: L001, T005, P008
 const SHORT = { Lecture: 'Lecture', Tutorial: 'Tut', Lab: 'Lab' };
 
-// Reqs 28-30: Coordinator creates, updates and publishes the standard schedule template of a study group,
+// Reqs 28-30: Coordinator creates, updates and publishes the standard schedule template of a group,
 // and assigns normal students to it.
-// Study group N takes Tutorial N, Lab N and their lecture group; the times come from the offerings (req 22).
+// GUC groups: Group 1 · Tutorial 8 takes Lecture 1, Tutorial 8 and Lab 8; the times come from the offerings (req 22).
 export default function ScheduleTemplatesPage() {
   const { data: terms, status, error, retry } = useResource(getAcademicTerms);
-  // studyGroup: null until the coordinator picks one; kept after saving so the page stays on it
-  const [choice, setChoice] = useState({ termId: '', major: 'CS', semester: 5, studyGroup: null });
+  // tutorialGroup: null until the coordinator picks one; kept after saving so the page stays on it
+  const [choice, setChoice] = useState({ termId: '', major: 'CS', semester: 5, tutorialGroup: null });
   const [message, setMessage] = useState(null);
   const [reloads, setReloads] = useState(0);
 
@@ -36,15 +37,15 @@ export default function ScheduleTemplatesPage() {
   const termId = choice.termId || terms?.[0]?.id || '';
 
   function change(field, value) {
-    // A different term, major or semester has different study groups, so the pick starts over
-    setChoice({ ...choice, termId, studyGroup: null, [field]: value });
+    // A different term, major or semester has different groups, so the pick starts over
+    setChoice({ ...choice, termId, tutorialGroup: null, [field]: value });
     setMessage(null);
   }
 
   // details: optional extra lines, e.g. one result per assigned student
-  function handleSaved(text, studyGroup, details = []) {
+  function handleSaved(text, tutorialGroup, details = []) {
     setMessage({ text, details });
-    setChoice({ ...choice, termId, studyGroup }); // stay on the study group that was just saved
+    setChoice({ ...choice, termId, tutorialGroup }); // stay on the group that was just saved
     setReloads(reloads + 1); // reload, so the dropdown and the preview show the change
   }
 
@@ -53,7 +54,7 @@ export default function ScheduleTemplatesPage() {
       <PageHeading
         eyebrow="Scheduling"
         title="Schedule templates"
-        description="Create the standard weekly schedule of a study group. Study group N takes Tutorial N, Lab N and the lecture group they belong to, at the times set in the course offerings."
+        description="Create the standard weekly schedule of a group. Group 1 · Tutorial 8 takes Lecture 1, Tutorial 8 and Lab 8 in every course, at the times set in the course offerings."
       />
       <ResourceState
         status={status}
@@ -95,14 +96,14 @@ export default function ScheduleTemplatesPage() {
                 </div>
               )}
             </section>
-            {/* The key reloads the study groups whenever the choice changes or a template is saved */}
+            {/* The key reloads the groups whenever the choice changes or a template is saved */}
             <SemesterTemplates
               key={`${termId}-${choice.major}-${choice.semester}-${reloads}`}
               termId={termId}
               major={choice.major}
               semester={choice.semester}
-              picked={choice.studyGroup}
-              onPick={(studyGroup) => setChoice({ ...choice, termId, studyGroup })}
+              picked={choice.tutorialGroup}
+              onPick={(tutorialGroup) => setChoice({ ...choice, termId, tutorialGroup })}
               onSaved={handleSaved}
             />
           </>
@@ -112,12 +113,22 @@ export default function ScheduleTemplatesPage() {
   );
 }
 
-// The study group dropdown for one term + major + semester
+// The Group (lecture group) and Tutorial dropdowns for one term + major + semester
 function SemesterTemplates({ termId, major, semester, picked, onPick, onSaved }) {
-  const { data: groups, status, error, retry } = useResource(getStudyGroups, [termId, major, semester]);
+  const { data: groups, status, error, retry } = useResource(getGroups, [termId, major, semester]);
 
-  // Until the coordinator picks one, show the first study group without a template
-  const studyGroup = picked ?? (groups?.find((group) => !group.hasTemplate) ?? groups?.[0])?.number;
+  // Until the coordinator picks one, show the first tutorial without a template
+  const tutorialGroup = picked ?? (groups?.find((group) => !group.hasTemplate) ?? groups?.[0])?.tutorialGroup;
+  const current = groups?.find((group) => group.tutorialGroup === tutorialGroup);
+  const lectureGroups = [...new Set((groups ?? []).map((group) => group.lectureGroup))];
+  const tutorials = (groups ?? []).filter((group) => group.lectureGroup === current?.lectureGroup);
+
+  // A different lecture group: show its first tutorial without a template
+  function pickLectureGroup(value) {
+    const lectureGroup = value === '' ? null : Number(value);
+    const inGroup = groups.filter((group) => group.lectureGroup === lectureGroup);
+    onPick((inGroup.find((group) => !group.hasTemplate) ?? inGroup[0]).tutorialGroup);
+  }
 
   return (
     <ResourceState
@@ -125,31 +136,41 @@ function SemesterTemplates({ termId, major, semester, picked, onPick, onSaved })
       error={error}
       onRetry={retry}
       empty={status === 'success' && groups.length === 0}
-      emptyTitle="No study groups"
+      emptyTitle="No groups"
       emptyDescription={`There are no published offerings with tutorial or lab groups for ${major} semester ${semester} in this term.`}
     >
       {groups && groups.length > 0 && (
         <>
-          <section className="panel" aria-label="Study group">
+          <section className="panel" aria-label="Group">
             <div className="filter-bar">
               <div className="filter-select template-group-input">
-                <label htmlFor="template-study-group">Study group</label>
-                <select id="template-study-group" value={studyGroup} onChange={(event) => onPick(Number(event.target.value))}>
-                  {groups.map((group) => (
-                    <option key={group.number} value={group.number}>
-                      Group {group.number}{group.hasTemplate ? (group.isPublished ? ' (published)' : ' (draft)') : ''}
+                <label htmlFor="template-lecture-group">Group</label>
+                <select id="template-lecture-group" value={current?.lectureGroup ?? ''} onChange={(event) => pickLectureGroup(event.target.value)}>
+                  {lectureGroups.map((lectureGroup) => (
+                    <option key={lectureGroup ?? 'unknown'} value={lectureGroup ?? ''}>
+                      {lectureGroup ? `Group ${lectureGroup}` : 'Unknown lecture group'}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div className="filter-select template-group-input">
+                <label htmlFor="template-tutorial-group">Tutorial</label>
+                <select id="template-tutorial-group" value={tutorialGroup} onChange={(event) => onPick(Number(event.target.value))}>
+                  {tutorials.map((group) => (
+                    <option key={group.tutorialGroup} value={group.tutorialGroup}>
+                      Tutorial {group.tutorialGroup}{group.hasTemplate ? (group.isPublished ? ' (published)' : ' (draft)') : ''}
                     </option>
                   ))}
                 </select>
               </div>
             </div>
           </section>
-          <StudyGroupPreview
-            key={studyGroup}
+          <GroupPreview
+            key={tutorialGroup}
             termId={termId}
             major={major}
             semester={semester}
-            studyGroup={studyGroup}
+            tutorialGroup={tutorialGroup}
             onSaved={onSaved}
           />
         </>
@@ -158,17 +179,19 @@ function SemesterTemplates({ termId, major, semester, picked, onPick, onSaved })
   );
 }
 
-// Study group N's week, its problems, Create (req 28) or Update / Publish (req 29), and its students (req 30)
-function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
+// A group's week, its problems, Create (req 28) or Update / Publish (req 29), and its students (req 30)
+function GroupPreview({ termId, major, semester, tutorialGroup, onSaved }) {
   const { user } = useAuth();
-  const { data, status, error, retry } = useResource(getScheduleTemplatePreview, [termId, major, semester, studyGroup]);
+  const { data, status, error, retry } = useResource(getScheduleTemplatePreview, [termId, major, semester, tutorialGroup]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
 
   const slots = data?.slots ?? [];
   const problems = data?.problems ?? [];
   const template = data?.template;
-  const name = `${major} semester ${semester}, study group ${studyGroup}`;
+  // The server works out the lecture group from the tutorial
+  const group = formatGroupName({ lectureGroup: data?.lectureGroup ?? null, tutorialGroup });
+  const name = `${major} semester ${semester}, ${group}`;
 
   const boxes = slots.flatMap((slot) => slot.sessions.map((session, index) => ({
     key: `${slot._id}-${index}`,
@@ -186,7 +209,7 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
     setSaveError(null);
     try {
       await action();
-      onSaved(successMessage, studyGroup);
+      onSaved(successMessage, tutorialGroup);
     } catch (problem) {
       setSaveError(problem);
       setSaving(false);
@@ -194,7 +217,7 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
   }
 
   const create = () => run(
-    () => createScheduleTemplate(user, { termId, major, semester, studyGroup }),
+    () => createScheduleTemplate(user, { termId, major, semester, tutorialGroup }),
     `Template for ${name} created. It stays unpublished until you publish it.`,
   );
   const refresh = () => run(
@@ -215,7 +238,7 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
         <>
           <section className="panel" aria-labelledby="template-grid-heading">
             <div className="panel-header">
-              <h2 id="template-grid-heading">Study group {studyGroup}: weekly schedule</h2>
+              <h2 id="template-grid-heading">{group}: weekly schedule</h2>
               <span className="muted">{slots.length} groups</span>
             </div>
             <WeeklyGrid boxes={boxes} caption={name} />
@@ -231,7 +254,7 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
 
             {hasProblems && (
               <div className="notice notice-warning" role="alert">
-                <p>{template ? 'This study group has problems:' : "This study group can't be saved yet:"}</p>
+                <p>{template ? 'This group has problems:' : "This group can't be saved yet:"}</p>
                 <ul>{problems.map((problem) => <li key={problem}>{problem}</li>)}</ul>
               </div>
             )}
@@ -254,7 +277,7 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
             )}
             {hasStudents && (
               <p className="muted">
-                {template.assignedStudents} student(s) are assigned to this study group, so it can't be updated or unpublished.
+                {template.assignedStudents} student(s) are assigned to this group, so it can't be updated or unpublished.
               </p>
             )}
 
@@ -268,7 +291,7 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
             <div className="template-actions">
               {!template && (
                 <button type="button" className="button button-primary" onClick={create} disabled={hasProblems || saving}>
-                  {saving ? 'Creating…' : `Create template for study group ${studyGroup}`}
+                  {saving ? 'Creating…' : `Create template for ${group}`}
                 </button>
               )}
               {template?.outOfDate && (
@@ -290,7 +313,7 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
           </section>
 
           {template?.isPublished && (
-            <TemplateStudents templateId={template._id} studyGroup={studyGroup} name={name} onSaved={onSaved} />
+            <TemplateStudents templateId={template._id} tutorialGroup={tutorialGroup} group={group} name={name} onSaved={onSaved} />
           )}
         </>
       )}
@@ -298,16 +321,16 @@ function StudyGroupPreview({ termId, major, semester, studyGroup, onSaved }) {
   );
 }
 
-// Req 30: the students in this study group, and the ones who can be assigned (or moved) to it
-function TemplateStudents({ templateId, studyGroup, name, onSaved }) {
+// Req 30: the students in this group, and the ones who can be assigned (or moved) to it
+function TemplateStudents({ templateId, tutorialGroup, group, name, onSaved }) {
   const { user } = useAuth();
   const { data: students, status, error, retry } = useResource(getTemplateStudents, [templateId]);
   const [selected, setSelected] = useState([]);
   const [saving, setSaving] = useState(false);
   const [saveError, setSaveError] = useState(null);
 
-  const inGroup = (students ?? []).filter((student) => student.studyGroup === studyGroup);
-  const others = (students ?? []).filter((student) => student.studyGroup !== studyGroup);
+  const inGroup = (students ?? []).filter((student) => student.tutorialGroup === tutorialGroup);
+  const others = (students ?? []).filter((student) => student.tutorialGroup !== tutorialGroup);
 
   function toggle(id) {
     setSelected(selected.includes(id) ? selected.filter((other) => other !== id) : [...selected, id]);
@@ -319,7 +342,7 @@ function TemplateStudents({ templateId, studyGroup, name, onSaved }) {
     try {
       const results = await assignTemplateStudents(user, templateId, selected);
       const assigned = results.filter((result) => result.ok).length;
-      onSaved(`${assigned} of ${results.length} student(s) assigned to ${name}.`, studyGroup, results.map((result) => result.message));
+      onSaved(`${assigned} of ${results.length} student(s) assigned to ${name}.`, tutorialGroup, results.map((result) => result.message));
     } catch (problem) {
       setSaveError(problem);
       setSaving(false);
@@ -347,9 +370,9 @@ function TemplateStudents({ templateId, studyGroup, name, onSaved }) {
     },
     ...studentColumns,
     {
-      key: 'studyGroup',
-      label: 'Current study group',
-      render: (student) => (student.studyGroup ? `Group ${student.studyGroup}` : <span className="muted">Not assigned</span>),
+      key: 'group',
+      label: 'Current group',
+      render: (student) => (student.tutorialGroup ? formatGroupName(student) : <span className="muted">Not assigned</span>),
     },
   ];
 
@@ -359,15 +382,15 @@ function TemplateStudents({ templateId, studyGroup, name, onSaved }) {
         <section className="panel" aria-labelledby="template-students-heading">
           <div className="panel-header">
             <h2 id="template-students-heading">Students</h2>
-            <span className="muted">{inGroup.length} in study group {studyGroup}</span>
+            <span className="muted">{inGroup.length} in {group}</span>
           </div>
 
-          <h3 className="template-subheading">In study group {studyGroup}</h3>
+          <h3 className="template-subheading">In {group}</h3>
           <DataTable
             columns={studentColumns}
             rows={inGroup}
             rowKey="_id"
-            caption={`Students in study group ${studyGroup}`}
+            caption={`Students in ${group}`}
             emptyTitle="No students yet"
             emptyDescription="Assign students from the list below."
           />
@@ -380,13 +403,13 @@ function TemplateStudents({ templateId, studyGroup, name, onSaved }) {
             rowKey="_id"
             caption="Students who can be assigned"
             emptyTitle="No other students"
-            emptyDescription="Every eligible student is already in this study group."
+            emptyDescription="Every eligible student is already in this group."
           />
 
           {saveError && <p className="notice notice-warning" role="alert">{saveError.message}</p>}
           <div className="template-actions">
             <button type="button" className="button button-primary" onClick={assign} disabled={selected.length === 0 || saving}>
-              {saving ? 'Assigning…' : `Assign ${selected.length} student(s) to study group ${studyGroup}`}
+              {saving ? 'Assigning…' : `Assign ${selected.length} student(s) to ${group}`}
             </button>
           </div>
         </section>

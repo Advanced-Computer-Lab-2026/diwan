@@ -17,18 +17,18 @@ import SwapRequest, { SWAP_REQUEST_STATUSES } from '../models/swap-request.js';
 import { courses } from '../seed/data/courses.js';
 import { offerings, templates } from '../seed/data/schedules.js';
 import { advisingStudents, normalStudents } from '../seed/data/users.js';
-import { groupThreeSlots, swapPlacements, swapRequests, swapStudents } from '../seed/data/swap-requests.js';
+import { swapPlacements, swapRequests, swapStudents, tutorialFourSlots } from '../seed/data/swap-requests.js';
 import { seedSchedules } from '../seed/schedules-seed.js';
 import { resetSwapRequests, seedSwapRequests } from '../seed/swap-requests-seed.js';
 
 const allNormal = new Map([...normalStudents, ...swapStudents].map((student) => [student.studentId, student]));
-const groupOf = new Map(swapPlacements.flatMap(({ studyGroup, students }) => students.map((id) => [id, studyGroup])));
+const groupOf = new Map(swapPlacements.flatMap(({ tutorialGroup, students }) => students.map((id) => [id, tutorialGroup])));
 
 // Req 35-39: the seed data describes a consistent situation before anything is written
 test('swap request seed data is internally consistent', () => {
   assert.deepEqual([...new Set(swapRequests.map((r) => r.status))].sort(), [...SWAP_REQUEST_STATUSES].sort());
   assert.equal(groupOf.size, swapPlacements.flatMap(({ students }) => students).length, 'each student is placed once');
-  for (const id of templates[0].students) assert.equal(groupOf.get(id), 1, `${id} stays in group 1 where seedSchedules puts them`);
+  for (const id of templates[0].students) assert.equal(groupOf.get(id), 1, `${id} stays in Tutorial 1 where seedSchedules puts them`);
   for (const [id] of groupOf) {
     const student = allNormal.get(id);
     assert.ok(student, `unknown normal student ${id}`);
@@ -42,7 +42,7 @@ test('swap request seed data is internally consistent', () => {
   const open = swapRequests.filter((r) => r.status === 'Open');
   assert.equal(new Set(open.map((r) => r.studentId)).size, open.length, 'one open request per student');
   for (const request of swapRequests) {
-    assert.ok(groupOf.has(request.studentId), `${request.studentId} has no study group`);
+    assert.ok(groupOf.has(request.studentId), `${request.studentId} has no group`);
     assert.ok(request.desiredGroups.length > 0);
     assert.ok(!request.desiredGroups.includes(request.currentGroup), 'a student cannot ask for their own group');
     if (request.status === 'Open') assert.equal(request.currentGroup, groupOf.get(request.studentId), 'open requests offer the current group');
@@ -57,7 +57,7 @@ test('swap request seed data is internally consistent', () => {
   assert.ok(open.some((r) => r.desiredGroups.length > 1), 'shows a request with several desired groups');
 
   const codes = new Set(offerings.map((offering) => offering.code));
-  for (const slot of groupThreeSlots) assert.ok(codes.has(slot.code), `no ${slot.code} offering`);
+  for (const slot of tutorialFourSlots) assert.ok(codes.has(slot.code), `no ${slot.code} offering`);
 });
 
 // The seed runs on a fresh database, every persona sees what the data file promises, and the reset restores it
@@ -98,9 +98,9 @@ test('swap request seed and reset work end to end', async (t) => {
   await seedSchedules({ adminId: admin._id, coordinatorId: coordinator._id });
   assert.match(await seedSwapRequests({ coordinatorId: coordinator._id }), /7 swap requests/);
 
-  const groupNow = async (studentId) => (await get('/api/swaps/eligible-groups', studentId)).body.currentGroup.studyGroup;
+  const groupNow = async (studentId) => (await get('/api/swaps/eligible-groups', studentId)).body.currentGroup.tutorialGroup;
   const openFor = async (studentId) => (await get('/api/swaps/open', studentId)).body.items
-    .map((item) => `${item.currentGroup.studyGroup}->${item.desiredGroups.map((g) => g.studyGroup).join('|')}`).sort();
+    .map((item) => `${item.currentGroup.tutorialGroup}->${item.desiredGroups.map((g) => g.tutorialGroup).join('|')}`).sort();
   const historyOf = async (studentId) => (await get('/api/swaps/me', studentId)).body.items
     .map((item) => `${item.status}${item.submittedByYou ? '' : ' (you accepted)'}`).sort();
   const assertSeatsMatch = async () => {
@@ -111,13 +111,13 @@ test('swap request seed and reset work end to end', async (t) => {
     }
   };
   const assertScenarios = async () => {
-    for (const [studentId, studyGroup] of groupOf) assert.equal(await groupNow(studentId), studyGroup, `${studentId} is in group ${studyGroup}`);
-    assert.deepEqual(await openFor('64-18105'), ['1->2', '1->2|3'], 'A: Mohamed Asser');
-    assert.deepEqual(await openFor('64-18125'), ['1->2|3', '2->3'], 'B: Hassan Fathy');
-    assert.deepEqual(await openFor('64-18106'), ['1->2', '1->2|3'], 'C: Omar sees requests');
+    for (const [studentId, tutorialGroup] of groupOf) assert.equal(await groupNow(studentId), tutorialGroup, `${studentId} is in Tutorial ${tutorialGroup}`);
+    assert.deepEqual(await openFor('64-18105'), ['1->22', '1->22|4'], 'A: Mohamed Asser');
+    assert.deepEqual(await openFor('64-18125'), ['1->22|4', '22->4'], 'B: Hassan Fathy');
+    assert.deepEqual(await openFor('64-18106'), ['1->22', '1->22|4'], 'C: Omar sees requests');
     assert.deepEqual(await historyOf('64-18106'), ['Open'], 'C/D: Omar has one open request');
     assert.deepEqual(await historyOf('64-18124'), [], 'E: Farida has no requests');
-    assert.deepEqual(await openFor('64-10972'), ['3->1'], 'F: Malak');
+    assert.deepEqual(await openFor('64-10972'), ['4->1'], 'F: Malak');
     assert.deepEqual(await historyOf('64-18123'), ['Completed'], 'G: Salma');
     assert.deepEqual(await historyOf('64-18121'), ['Completed (you accepted)'], 'G: Youssef');
     assert.deepEqual(await historyOf('64-18125'), ['Withdrawn'], 'H: Hassan');
@@ -141,7 +141,7 @@ test('swap request seed and reset work end to end', async (t) => {
     assert.equal((await call('PATCH', `/api/swaps/${ziadsRequest.id}/complete`, '64-18106')).status, 409);
     assert.equal((await call('PATCH', `/api/swaps/${ziadsRequest.id}/complete`, '64-18105')).status, 200);
     assert.equal(await groupNow('64-18105'), 1);
-    assert.equal(await groupNow('64-10458'), 2);
+    assert.equal(await groupNow('64-10458'), 22);
   });
 
   await t.test('npm run seed:swaps puts everything back, and can run again', async () => {

@@ -4,7 +4,7 @@ const { ObjectId } = mongoose.Schema.Types;
 
 export const SWAP_REQUEST_STATUSES = ['Open', 'Completed', 'Withdrawn', 'Expired'];
 
-// Req 35-39: a normal student offers their whole study group in exchange for one of the desired groups
+// Req 35-39: a normal student offers their whole group (Group 1 · Tutorial 8) in exchange for one of the desired groups
 const swapRequestSchema = new mongoose.Schema(
   {
     studentId: { type: ObjectId, ref: 'Student', required: true },

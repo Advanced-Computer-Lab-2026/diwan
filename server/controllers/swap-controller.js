@@ -8,9 +8,10 @@ import AppError from '../utils/app-error.js';
 import { notify } from '../utils/notify.js';
 import { buildScheduleView, pickCurrentTerm } from '../utils/schedule-view.js';
 import { closedRequestReason, courseCodeKey, findSwapCompletionProblem } from '../utils/swap-requests.js';
+import { groupName as formatGroupLabel } from '../utils/template-rules.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
-const GROUP_FIELDS = 'major semester studyGroup';
+const GROUP_FIELDS = 'major semester lectureGroup tutorialGroup';
 
 // The slots with their course and instructors, as buildScheduleView needs them
 const findSlots = (slotIds) => Slot.find({ _id: { $in: slotIds } })
@@ -29,10 +30,10 @@ const courseCodes = (slots) => courseCodeKey(slots.map((slot) => slot.offeringId
 
 const slotsOf = (slotIds, slotsById) => slotIds.map((id) => slotsById.get(String(id))).filter(Boolean);
 
-const groupName = ({ major, semester, studyGroup }) => `${major} semester ${semester}, study group ${studyGroup}`;
+const groupName = (template) => `${template.major} semester ${template.semester}, ${formatGroupLabel(template)}`;
 
 const groupDto = (template) => (template?._id
-  ? { id: String(template._id), major: template.major, semester: template.semester, studyGroup: template.studyGroup }
+  ? { id: String(template._id), major: template.major, semester: template.semester, lectureGroup: template.lectureGroup, tutorialGroup: template.tutorialGroup }
   : null);
 
 // The weekly schedule parts of buildScheduleView, without the student it belongs to
@@ -64,7 +65,7 @@ const populateGroups = (query) => query
   .populate('completedTemplateId', GROUP_FIELDS);
 
 const assertNormalStudent = (student) => {
-  if (student.studentType !== 'Normal') throw new AppError(403, 'Only normal students can swap their study group');
+  if (student.studentType !== 'Normal') throw new AppError(403, 'Only normal students can swap their group');
 };
 
 const loadCurrentTerm = async () => pickCurrentTerm(await AcademicTerm.find().lean());
@@ -76,7 +77,7 @@ const findProcessedSchedule = (studentId, termId) =>
 const loadEligibleGroups = async (term, schedule) => {
   const myCodes = courseCodes(await findSlots(schedule.slotIds));
   const templates = await ScheduleTemplate.find({ termId: term._id, isPublished: true, _id: { $ne: schedule.templateId } })
-    .sort({ major: 1, semester: 1, studyGroup: 1 })
+    .sort({ major: 1, semester: 1, lectureGroup: 1, tutorialGroup: 1 })
     .lean();
   const slotsById = new Map((await findSlots(templates.flatMap((template) => template.slotIds))).map((slot) => [String(slot._id), slot]));
   return templates
@@ -105,12 +106,12 @@ const expireSwapRequests = async () => {
   }
 };
 
-// GET /api/swaps/eligible-groups (req 34): the study groups a normal student can swap into,
+// GET /api/swaps/eligible-groups (req 34): the groups (Group 1 · Tutorial 8) a normal student can swap into,
 // i.e. published groups in the same term with exactly the same courses, each with its full weekly schedule
 export const getEligibleGroups = async (req, res) => {
   const student = req.user;
   if (student.studentType !== 'Normal') {
-    return res.status(403).json({ message: 'Only normal students can swap their study group' });
+    return res.status(403).json({ message: 'Only normal students can swap their group' });
   }
 
   const term = await loadCurrentTerm();
@@ -121,19 +122,19 @@ export const getEligibleGroups = async (req, res) => {
     .populate('templateId', GROUP_FIELDS)
     .lean();
   if (!schedule?.templateId) {
-    return res.status(404).json({ message: `You are not in a study group for ${termName} yet` });
+    return res.status(404).json({ message: `You are not in a group for ${termName} yet` });
   }
 
   const eligible = await loadEligibleGroups(term, { ...schedule, templateId: schedule.templateId._id });
   const groups = eligible.map(({ template, slots }) => {
-    const { major, semester, studyGroup } = template;
-    return { id: template._id, major, semester, studyGroup, ...scheduleDto(term, template, slots) };
+    const { major, semester, lectureGroup, tutorialGroup } = template;
+    return { id: template._id, major, semester, lectureGroup, tutorialGroup, ...scheduleDto(term, template, slots) };
   });
 
-  const { major, semester, studyGroup } = schedule.templateId;
+  const { major, semester, lectureGroup, tutorialGroup } = schedule.templateId;
   return res.json({
     term: termDto(term),
-    currentGroup: { major, semester, studyGroup },
+    currentGroup: { major, semester, lectureGroup, tutorialGroup },
     // Req 35: the current schedule comes from the processed record, so the page can show what a swap changes
     currentSchedule: scheduleDto(term, schedule, await findSlots(schedule.slotIds)),
     // Req 35: the swap deadline the student must submit and complete requests by
@@ -163,14 +164,14 @@ export const createSwapRequest = async (req, res) => {
   if (!term) throw new AppError(404, 'There is no current academic term');
   if (!isDeadlineOpen(term.swapDeadline)) throw new AppError(409, 'The swap deadline has passed');
   const schedule = await findProcessedSchedule(student._id, term._id);
-  if (!schedule) throw new AppError(409, 'You need a processed study-group schedule to request a swap');
+  if (!schedule) throw new AppError(409, 'You need a processed group schedule to request a swap');
   if (await SwapRequest.exists({ studentId: student._id, status: 'Open' })) {
     throw new AppError(409, 'You already have an open swap request. Withdraw it before submitting another one');
   }
 
   const eligibleIds = new Set((await loadEligibleGroups(term, schedule)).map(({ template }) => String(template._id)));
   if (!req.body.desiredTemplateIds.every((id) => eligibleIds.has(id))) {
-    throw new AppError(400, 'Choose only study groups listed as eligible for your swap');
+    throw new AppError(400, 'Choose only groups listed as eligible for your swap');
   }
 
   let request;

@@ -2,7 +2,7 @@ import { Router } from 'express';
 import {
   assignTemplateStudents,
   createScheduleTemplate,
-  listStudyGroups,
+  listGroups,
   listTemplateStudents,
   previewScheduleTemplate,
   refreshScheduleTemplate,
@@ -13,7 +13,7 @@ import { validate } from '../middleware/validate.js';
 import {
   scheduleTemplateSchema,
   studentIdsSchema,
-  studyGroupsSchema,
+  groupsSchema,
   templateIdSchema,
   templatePublishedSchema,
 } from '../validators/schedule-template-validators.js';
@@ -24,7 +24,7 @@ const router = Router();
 router.use(protect, authorize('coordinator'));
 
 // Req 28
-router.get('/study-groups', validate(studyGroupsSchema, 'query'), listStudyGroups);
+router.get('/groups', validate(groupsSchema, 'query'), listGroups);
 router.get('/preview', validate(scheduleTemplateSchema, 'query'), previewScheduleTemplate);
 router.post('/', validate(scheduleTemplateSchema), createScheduleTemplate);
 

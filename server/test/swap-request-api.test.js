@@ -26,6 +26,8 @@ test('swap request API', async (t) => {
   t.after(async () => { await mongoose.disconnect(); await mongo.stop(); });
   await mongoose.connect(mongo.getUri('swap_request_test'));
   const { default: app } = await import('../app.js');
+  // The one-open-request rule relies on a unique index: wait until it is built before sending requests at once
+  await SwapRequest.init();
   const server = app.listen(0, '127.0.0.1');
   await once(server, 'listening');
   t.after(() => new Promise((resolve, reject) => server.close((error) => (error ? reject(error) : resolve()))));
@@ -83,8 +85,8 @@ test('swap request API', async (t) => {
   const tutorial3 = await slot(csenOffering, 'Tutorial', 3, 'Thursday', 1);
   const tutorial4 = await slot(csenOffering, 'Tutorial', 4, 'Thursday', 1);
 
-  const template = (studyGroup, slots) => ScheduleTemplate.create({
-    termId: term._id, major: 'CS', semester: 5, studyGroup, slotIds: slots.map((s) => s._id), isPublished: true, createdBy: coordinator._id,
+  const template = (tutorialGroup, slots) => ScheduleTemplate.create({
+    termId: term._id, major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup, slotIds: slots.map((s) => s._id), isPublished: true, createdBy: coordinator._id,
   });
   const group1 = await template(1, [csenLecture, tutorial1, mathLecture]);
   const group2 = await template(2, [csenLecture, tutorial2, mathLecture]);
@@ -107,7 +109,7 @@ test('swap request API', async (t) => {
     assert.equal(status, 201);
     assert.equal(body.swapRequest.status, 'Open');
     assert.equal(body.swapRequest.currentGroup.id, id(group1));
-    assert.deepEqual(body.swapRequest.desiredGroups.map((group) => group.studyGroup), [2, 3]);
+    assert.deepEqual(body.swapRequest.desiredGroups.map((group) => group.tutorialGroup), [2, 3]);
     aliceRequestId = body.swapRequest.id;
     assert.equal(await StudentWorkflowEvent.countDocuments({ scope: 'swap', referenceId: aliceRequestId, state: 'Open' }), 1);
   });
@@ -142,10 +144,10 @@ test('swap request API', async (t) => {
     assert.equal(forBob.status, 200);
     assert.deepEqual(forBob.body.items.map((item) => item.id), [aliceRequestId]);
     const [item] = forBob.body.items;
-    assert.equal(item.currentGroup.studyGroup, 1);
+    assert.equal(item.currentGroup.tutorialGroup, 1);
     assert.deepEqual(item.currentGroup.courses.map((c) => c.code), ['CSEN 501', 'MATH 501']);
     assert.ok(item.currentGroup.calendar.some((entry) => entry.type === 'Tutorial' && entry.groupNumber === 1));
-    assert.deepEqual(item.desiredGroups.map((group) => group.studyGroup), [2, 3]);
+    assert.deepEqual(item.desiredGroups.map((group) => group.tutorialGroup), [2, 3]);
     const text = JSON.stringify(forBob.body);
     for (const secret of [alice.fullName, alice.studentId, alice.email, id(alice)]) assert.ok(!text.includes(secret));
 
@@ -194,8 +196,8 @@ test('swap request API', async (t) => {
     const [request] = mine.body.items;
     assert.equal(request.status, 'Completed');
     assert.equal(request.submittedByYou, true);
-    assert.equal(request.currentGroup.studyGroup, 1);
-    assert.equal(request.completedGroup.studyGroup, 2);
+    assert.equal(request.currentGroup.tutorialGroup, 1);
+    assert.equal(request.completedGroup.tutorialGroup, 2);
     assert.equal(request.term.season, 'Winter');
 
     const completer = (await SwapRequest.findById(aliceRequestId).lean()).completedBy;
@@ -245,7 +247,7 @@ test('swap request API', async (t) => {
     assert.match(late.body.message, /deadline/);
 
     const carolRequests = await call('GET', '/api/swaps/me', carol);
-    const expired = carolRequests.body.items.find((item) => item.desiredGroups[0]?.studyGroup === 2 && item.status !== 'Withdrawn');
+    const expired = carolRequests.body.items.find((item) => item.desiredGroups[0]?.tutorialGroup === 2 && item.status !== 'Withdrawn');
     assert.equal(expired.status, 'Expired');
     assert.equal((await call('PATCH', `/api/swaps/me/${expired.id}/withdraw`, carol)).status, 409);
     assert.equal(await StudentWorkflowEvent.countDocuments({ scope: 'swap', referenceId: expired.id, state: 'Expired' }), 1);
