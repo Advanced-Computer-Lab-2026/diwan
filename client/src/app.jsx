@@ -57,6 +57,10 @@ import FinancialRecordDetailPage from './pages/financial-record-detail-page.jsx'
 import SlotChangeRequestsPage from './pages/slot-change-requests-page.jsx';
 import SlotChangeRequestsStaffPage, { SlotChangeRequestDetailPage } from './pages/slot-change-requests-staff-page.jsx';
 import StudentCourseSlotsPage from './pages/student-course-slots-page.jsx';
+import GraduationPlansPage from './pages/graduation-plans-page.jsx';
+import GraduationPlanDetailPage from './pages/graduation-plan-detail-page.jsx';
+import GraduationPlanFormPage from './pages/graduation-plan-form-page.jsx';
+import MyGraduationPlanPage from './pages/my-graduation-plan-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -157,6 +161,7 @@ export default function App() {
               <Route path="my-extra-hours-requests" element={<MyExtraHoursRequestsPage />} />
               <Route path="my-exit-exam-requests" element={<MyExitExamRequestsPage />} />
               <Route path="my-extra-hours-requests/:requestId" element={<MyExtraHoursRequestDetailPage />} />
+              <Route path="my-graduation-plan" element={<MyGraduationPlanPage />} />
               <Route path="my-extra-hours-requests/:requestId/payment" element={<ExtraHoursPaymentPage />} />
               <Route path="my-payments" element={<MyPaymentsPage />} />
               <Route path="my-payments/:paymentId" element={<MyPaymentPage />} />
@@ -199,10 +204,13 @@ export default function App() {
               <Route path="extra-hours-requests" element={<ExtraHoursRequestsPage />} />
               <Route path="extra-hours-requests/:requestId" element={<ExtraHoursRequestDetailPage />} />
               <Route path="slot-change-requests/:requestId" element={<SlotChangeRequestDetailPage />} />
+              <Route path="graduation-plans" element={<GraduationPlansPage />} />
+              <Route path="graduation-plans/:planId" element={<GraduationPlanDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advisor']} />}>
               <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
               <Route path="students/:studentId/exit-exam-requests/new" element={<ExitExamRequestFormPage />} />
+              <Route path="students/:studentId/graduation-plan" element={<GraduationPlanFormPage />} />
             </Route>
             <Route element={<RoleGuard roles={['coordinator', 'administrator']} />}>
               <Route path="financial-records" element={<FinancialRecordsPage />} />
