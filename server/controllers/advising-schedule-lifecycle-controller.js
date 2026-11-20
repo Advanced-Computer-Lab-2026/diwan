@@ -154,6 +154,13 @@ export const processSchedule = async (req, res) => {
 
   const updated = await moveSchedule(schedule, 'Ready for Student Review', { $set: { status: 'Processed' } });
   if (!updated) throw new AppError(409, CHANGED_MESSAGE);
+  // Req 81: a slot-change request sent while this was being processed wins, so the schedule goes back (section 7 compensation)
+  if (await SlotChangeRequest.exists({ studentId: student._id, termId: term._id, status: 'Pending' })) {
+    await StudentSchedule.updateOne({ _id: updated._id, status: 'Processed' }, { $set: { status: 'Ready for Student Review' } });
+    throw new AppError(409, 'A slot-change request arrived while the schedule was being processed. Decide it first, then process the schedule', {
+      code: 'PROCESS_BLOCKED',
+    });
+  }
   await notify(student._id, 'Your schedule has been processed. You can now view and download your final schedule.');
   return respond(res, student, term, updated);
 };

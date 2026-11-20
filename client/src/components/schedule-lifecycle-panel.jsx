@@ -91,54 +91,54 @@ export default function ScheduleLifecyclePanel({ studentId, onChanged }) {
         </div>
       )}
       {status === 'success' && lifecycle && (
-          <>
-            <ol className="schedule-lifecycle-steps" aria-label="Schedule steps">
-              {STEPS.map((step, index) => {
-                const current = STEPS.indexOf(lifecycle.status);
-                const state = index < current ? 'done' : index === current ? 'current' : 'next';
-                return (
-                  <li key={step} className={`schedule-lifecycle-step schedule-lifecycle-step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
-                    <span className="schedule-lifecycle-step-number">{index + 1}</span>{step}
-                  </li>
-                );
-              })}
-            </ol>
+        <>
+          <ol className="schedule-lifecycle-steps" aria-label="Schedule steps">
+            {STEPS.map((step, index) => {
+              const current = STEPS.indexOf(lifecycle.status);
+              const state = index < current ? 'done' : index === current ? 'current' : 'next';
+              return (
+                <li key={step} className={`schedule-lifecycle-step schedule-lifecycle-step-${state}`} aria-current={state === 'current' ? 'step' : undefined}>
+                  <span className="schedule-lifecycle-step-number">{index + 1}</span>{step}
+                </li>
+              );
+            })}
+          </ol>
 
-            <Issues lifecycle={lifecycle} onRefresh={retry} />
+          <Issues lifecycle={lifecycle} onRefresh={retry} />
 
-            {lifecycle.status === 'Ready for Student Review' && lifecycle.processBlockers.length > 0 && (
-              <div className="notice notice-warning schedule-lifecycle-notice" role="status">
-                <strong>Processing is blocked until these are resolved:</strong>
-                <ul>{lifecycle.processBlockers.map((blocker) => <li key={blocker}>{blocker}</li>)}</ul>
-              </div>
-            )}
-
-            <div className="schedule-lifecycle-actions">
-              <p className="muted">{nextStepText(lifecycle)}</p>
-              {lifecycle.status === 'Draft' && (
-                <button type="button" className="button button-primary" disabled={!lifecycle.canMarkReady} onClick={() => open('ready')}>
-                  <CircleCheck size={16} aria-hidden="true" />Mark ready for review
-                </button>
-              )}
-              {lifecycle.status === 'Ready for Student Review' && (
-                <button type="button" className="button button-primary" disabled={!lifecycle.canProcess} onClick={() => open('process')}>
-                  <CalendarCheck size={16} aria-hidden="true" />Process schedule
-                </button>
-              )}
-              {lifecycle.canReopen && (
-                <button type="button" className="button button-secondary" onClick={() => open('reopen')}>
-                  <RotateCcw size={16} aria-hidden="true" />Reopen schedule
-                </button>
-              )}
+          {lifecycle.status === 'Ready for Student Review' && lifecycle.processBlockers.length > 0 && (
+            <div className="notice notice-warning schedule-lifecycle-notice" role="status">
+              <strong>Processing is blocked until these are resolved:</strong>
+              <ul>{lifecycle.processBlockers.map((blocker) => <li key={blocker}>{blocker}</li>)}</ul>
             </div>
+          )}
 
-            {lifecycle.reopenHistory.length > 0 && (
-              <>
-                <h3 className="schedule-lifecycle-subtitle">Reopen history</h3>
-                <DataTable caption="Reopen history" columns={HISTORY_COLUMNS} rows={lifecycle.reopenHistory.map((row, index) => ({ ...row, id: `${row.reopenedAt}-${index}` }))} />
-              </>
+          <div className="schedule-lifecycle-actions">
+            <p className="muted">{nextStepText(lifecycle)}</p>
+            {lifecycle.status === 'Draft' && (
+              <button type="button" className="button button-primary" disabled={!lifecycle.canMarkReady} onClick={() => open('ready')}>
+                <CircleCheck size={16} aria-hidden="true" />Mark ready for review
+              </button>
             )}
-          </>
+            {lifecycle.status === 'Ready for Student Review' && (
+              <button type="button" className="button button-primary" disabled={!lifecycle.canProcess} onClick={() => open('process')}>
+                <CalendarCheck size={16} aria-hidden="true" />Process schedule
+              </button>
+            )}
+            {lifecycle.canReopen && (
+              <button type="button" className="button button-secondary" onClick={() => open('reopen')}>
+                <RotateCcw size={16} aria-hidden="true" />Reopen schedule
+              </button>
+            )}
+          </div>
+
+          {lifecycle.reopenHistory.length > 0 && (
+            <>
+              <h3 className="schedule-lifecycle-subtitle">Reopen history</h3>
+              <DataTable caption="Reopen history" columns={HISTORY_COLUMNS} rows={lifecycle.reopenHistory.map((row, index) => ({ ...row, id: `${row.reopenedAt}-${index}` }))} />
+            </>
+          )}
+        </>
       )}
       <ConfirmationDialog
         open={Boolean(action)}

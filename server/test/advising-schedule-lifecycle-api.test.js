@@ -311,4 +311,25 @@ test('advising schedule lifecycle API', async (t) => {
       await AcademicTerm.updateOne({ _id: term._id }, { $set: { advisingDeadline: new Date(Date.now() + 10 * day) } });
     }
   });
+
+  await t.test('Req 81: a slot-change request that arrives during processing puts the schedule back', async () => {
+    const student = await makeStudent({ status: 'Ready for Student Review' });
+    await block(SlotChangeRequest, student, { status: 'Pending' });
+    // The request arrives just after the blocker check ran: that check still sees none
+    const countDocuments = SlotChangeRequest.countDocuments;
+    SlotChangeRequest.countDocuments = function once(...args) {
+      SlotChangeRequest.countDocuments = countDocuments;
+      return countDocuments.apply(this, args).then(() => 0);
+    };
+    try {
+      const result = await call('PATCH', path(student, 'process'), advisor);
+      assert.equal(result.status, 409);
+      assert.match(result.body.message, /arrived while the schedule was being processed/);
+    } finally {
+      SlotChangeRequest.countDocuments = countDocuments;
+    }
+    const schedule = await StudentSchedule.findOne({ studentId: student._id }).lean();
+    assert.equal(schedule.status, 'Ready for Student Review');
+    assert.equal(await Notification.countDocuments({ userId: student._id, message: /has been processed/ }), 0);
+  });
 });

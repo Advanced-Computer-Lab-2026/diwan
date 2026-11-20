@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
@@ -75,6 +75,25 @@ describe('advising schedule', () => {
     fireEvent.click(save);
     expect(await screen.findByText(/The mandatory courses were saved/)).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/advising-schedules/58-18101/mandatory-courses', expect.objectContaining({ method: 'PATCH', body: JSON.stringify({ courseIds: ['course-1'] }) }));
+  });
+
+  // Req 79: the validation panel checks the draft again after every save
+  it('reloads the validation issues after the draft is saved', async () => {
+    let saved = draft;
+    const fetch = mockApi({
+      'GET /api/advising-schedules/58-18101': () => response(view(saved)),
+      'PATCH /api/advising-schedules/58-18101/mandatory-courses': () => {
+        saved = { ...draft, courseIds: ['course-1'], updatedAt: '2026-11-01T10:05:00.000Z' };
+        return response(view(saved));
+      },
+    });
+    const lifecycleCalls = () => fetch.mock.calls.filter(([path]) => path === '/api/advising-schedules/58-18101/lifecycle').length;
+    mount();
+    fireEvent.click(await screen.findByRole('checkbox', { name: 'Include CSEN 401' }));
+    await waitFor(() => expect(lifecycleCalls()).toBe(1));
+    fireEvent.click(screen.getByRole('button', { name: 'Save mandatory courses' }));
+    expect(await screen.findByText(/The mandatory courses were saved/)).toBeInTheDocument();
+    await waitFor(() => expect(lifecycleCalls()).toBe(2));
   });
 
   it('shows the server message when a save is refused and keeps the selection', async () => {
