@@ -250,7 +250,7 @@ test('graduation plan API', async (t) => {
     assert.ok(byStatus.body.items.some(({ id }) => id === plan.id));
     assert.equal((await list({ advisor: String(laila._id), status: 'Accepted' })).body.items.some(({ id }) => id === plan.id), false);
     assert.equal((await list({ status: 'Draft' })).body.total, 0);
-    const today = new Date().toISOString().slice(0, 10);
+    const today = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' }).format(new Date());
     assert.ok((await list({ advisor: String(laila._id), from: today, to: today })).body.items.some(({ id }) => id === plan.id));
     assert.equal((await list({ from: '2020-01-01', to: '2020-01-31' })).body.total, 0);
     assert.equal((await list({ from: today, to: '2020-01-01' })).status, 400);
@@ -305,5 +305,59 @@ test('graduation plan API', async (t) => {
     const { plan } = await submittedPlan();
     const [one, two] = await Promise.all([decide(plan, 'Accepted'), decide(plan, 'Rejected')]);
     assert.deepEqual([one.status, two.status].sort(), [200, 409]);
+  });
+
+  await t.test('submission dates are Cairo calendar days (req 111)', async () => {
+    const { plan } = await submittedPlan();
+    // 00:30 on 15 January in Cairo (UTC+2) is still 14 January in UTC
+    await GraduationPlan.updateOne({ _id: plan.id }, { $set: { submittedAt: new Date('2026-01-14T22:30:00Z') } });
+    const onDay = (day) => list({ advisor: String(laila._id), from: day, to: day });
+    assert.ok((await onDay('2026-01-15')).body.items.some(({ id }) => id === plan.id));
+    assert.equal((await onDay('2026-01-14')).body.items.some(({ id }) => id === plan.id), false);
+  });
+
+  await t.test('after reassignment the new advisor takes the plan over (reqs 14, 104-107)', async () => {
+    const student = await makeStudent();
+    const draft = (await create(student, [entry(first, winter)])).body.plan;
+    await Student.updateOne({ _id: student._id }, { $set: { advisorId: otherAdvisor._id } });
+
+    // The old advisor can no longer see or change the draft
+    assert.equal((await call('GET', `/api/graduation-plans/${draft.id}`, advisor)).status, 404);
+    assert.equal((await update(draft, validEntries())).status, 404);
+    assert.equal((await call('DELETE', `/api/graduation-plans/${draft.id}`, advisor)).status, 404);
+    assert.equal((await list({ q: student.studentId }, advisor)).body.total, 0);
+
+    // The new advisor sees it, finishes it and submits it as their own
+    const options = await call('GET', `/api/graduation-plans/options/${student.studentId}`, otherAdvisor);
+    assert.equal(options.body.options.plan.id, draft.id);
+    assert.deepEqual((await list({ q: student.studentId }, otherAdvisor)).body.items.map(({ id }) => id), [draft.id]);
+    const updated = await update(draft, validEntries(), otherAdvisor);
+    assert.equal(updated.status, 200);
+    assert.equal(updated.body.plan.advisor.fullName, 'Omar Said');
+    assert.equal((await submit(draft, otherAdvisor)).status, 200);
+
+    // Moved back: the old advisor reads the submitted plan of their student again, but cannot change it
+    await Student.updateOne({ _id: student._id }, { $set: { advisorId: advisor._id } });
+    assert.equal((await call('GET', `/api/graduation-plans/${draft.id}`, advisor)).status, 200);
+    await Student.updateOne({ _id: student._id }, { $set: { advisorId: laila._id } });
+    assert.equal((await call('GET', `/api/graduation-plans/${draft.id}`, otherAdvisor)).status, 200);
+    assert.equal((await submit(draft, otherAdvisor)).status, 403);
+  });
+
+  await t.test('an out-of-date draft is explained in plain words and fixed by saving (req 103)', async () => {
+    const student = await makeStudent();
+    const draft = (await create(student, [entry(first, winter), entry(big, winter)])).body.plan;
+    // The student passes CSEN 601, so it is no longer a remaining course
+    await AcademicRecord.create({ studentId: student._id, courseId: first._id, academicYear: '2026/2027', season: 'Winter', result: 'passed', grade: '1.7' });
+
+    const { body } = await call('GET', `/api/graduation-plans/options/${student.studentId}`, advisor);
+    assert.ok(body.options.issues.some(({ message }) => message === 'CSEN 601 is no longer a remaining course. Save the draft to remove it from the plan.'));
+    const refused = await submit(draft);
+    assert.equal(refused.status, 400);
+    assert.doesNotMatch(refused.body.message, /[0-9a-f]{24}/);
+
+    // Saving without the stale course fixes it
+    assert.equal((await update(draft, [entry(big, winter), entry(second, spring)])).status, 200);
+    assert.equal((await submit(draft)).status, 200);
   });
 });

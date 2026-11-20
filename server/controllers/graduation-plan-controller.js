@@ -8,11 +8,11 @@ import { buildAcademicHistory } from '../utils/academic-history.js';
 import AppError from '../utils/app-error.js';
 import { getAllowance } from '../utils/credit-hours.js';
 import { nextTerms } from '../utils/exit-exam.js';
-import { entryProblems, planIssues } from '../utils/graduation-plan.js';
+import { cairoDayStart, nextDay } from '../utils/cairo-day.js';
+import { entryProblems, planIssues, staleEntryIssues } from '../utils/graduation-plan.js';
 import { notify } from '../utils/notify.js';
 
 const PAGE_SIZE = 25;
-const DAY = 86400000;
 // Req 110-111: what a Coordinator can see. Private drafts are left out.
 const SUBMITTED_STATUSES = ['Submitted', 'Accepted'];
 const STUDENT_FIELDS = 'studentId fullName email major currentSemester gpa advisorId';
@@ -60,7 +60,8 @@ const loadAssignedStudent = async (user, studentId) => {
 const loadPlanContext = async (student) => {
   const { remaining } = await buildAcademicHistory(student);
   const terms = nextTerms(await AcademicTerm.find().select('season academicYear termStart').lean());
-  // Req 103: the standard allowance (lowered on probation) plus any active extra hours for that term
+  // Req 103: the standard allowance (lowered on probation) plus any active extra hours for that term.
+  // Req 103: no Summer-specific limit is specified, so a Summer term gets the same allowance.
   const allowance = getAllowance(student);
   const extraHours = await ExtraHoursRequest.find({
     studentId: student._id, termId: { $in: terms.map(({ _id }) => _id) }, status: 'Approved', settlementStatus: { $in: ACTIVE_SETTLEMENTS },
@@ -85,14 +86,19 @@ const assertEntries = (context, entries) => {
   }
 };
 
+// Req 14: reassignment keeps the plan, and the student's new Advisor takes it over
+const isCurrentAdvisor = (student, user) => Boolean(student) && String(student.advisorId) === String(user._id);
+
+// Req 104-107: only the student's current Advisor changes a plan; saving or submitting makes it theirs
 const loadOwnPlan = async (user, id) => {
   const plan = await GraduationPlan.findById(id).select('studentId createdBy status').lean();
-  // Req 106: another Advisor's draft is private, so it is reported as missing
-  if (!plan || (plan.status === 'Draft' && String(plan.createdBy) !== String(user._id))) {
+  const student = plan && await Student.findById(plan.studentId).select(STUDENT_FIELDS).lean();
+  // Req 106: a draft is private to the student's Advisor, so anyone else is told it is missing
+  if (!plan || (plan.status === 'Draft' && !isCurrentAdvisor(student, user))) {
     throw new AppError(404, 'Graduation plan not found');
   }
-  if (String(plan.createdBy) !== String(user._id)) throw new AppError(403, 'Only the Advisor who created this plan can change it');
-  return plan;
+  if (!isCurrentAdvisor(student, user)) throw new AppError(403, "Only the student's current Advisor can change this plan");
+  return { plan, student };
 };
 
 const sendPlan = async (res, id, status = 200) => {
@@ -104,10 +110,10 @@ const sendPlan = async (res, id, status = 200) => {
 export const getGraduationPlanOptions = async (req, res) => {
   const student = await loadAssignedStudent(req.user, req.validated.studentId);
   const context = await loadPlanContext(student);
+  // Req 14, 106: only the student's current Advisor gets here, so the plan (even a draft) is theirs to see
   const existing = await populatePlan(GraduationPlan.findOne({ studentId: student._id })).lean();
-  // Req 106: someone else's draft stays private
-  const visible = existing && (existing.status !== 'Draft' || String(existing.createdBy._id) === String(req.user._id));
-  const plan = visible ? graduationPlanDto(existing) : null;
+  const plan = existing ? graduationPlanDto(existing) : null;
+  const entries = existing?.entries ?? [];
   return res.json({
     options: {
       student: { studentId: student.studentId, fullName: student.fullName },
@@ -115,8 +121,7 @@ export const getGraduationPlanOptions = async (req, res) => {
       terms: context.terms.map((term) => ({ ...termDto(term), creditHourLimit: context.limits[String(term._id)] })),
       exitExamCourseId: context.exitExamCourseId,
       plan,
-      hasOtherPlan: Boolean(existing) && !visible,
-      issues: planIssues({ ...context, entries: plan ? plainEntries(existing.entries) : [] }),
+      issues: [...staleEntryIssues({ ...context, entries }), ...planIssues({ ...context, entries: plainEntries(entries) })],
     },
   });
 };
@@ -136,34 +141,32 @@ export const createGraduationPlan = async (req, res) => {
   return sendPlan(res, plan._id, 201);
 };
 
-// Req 104, 106: only the creating Advisor, only while it is a draft
+// Req 104, 106: only the student's current Advisor, only while it is a draft
 export const updateGraduationPlan = async (req, res) => {
-  const existing = await loadOwnPlan(req.user, req.params.id);
-  const student = await Student.findById(existing.studentId).select(STUDENT_FIELDS).lean();
+  const { plan: existing, student } = await loadOwnPlan(req.user, req.params.id);
   assertEntries(await loadPlanContext(student), req.body.entries);
   const plan = await GraduationPlan.findOneAndUpdate(
-    { _id: existing._id, createdBy: req.user._id, status: 'Draft' },
-    { $set: { entries: req.body.entries } },
+    { _id: existing._id, status: 'Draft' },
+    { $set: { entries: req.body.entries, createdBy: req.user._id } },
     { returnDocument: 'after' },
   );
   if (!plan) throw new AppError(409, 'A submitted plan cannot be updated');
   return sendPlan(res, plan._id);
 };
 
-// Req 105: only the creating Advisor, only while it is a draft
+// Req 105: only the student's current Advisor, only while it is a draft
 export const deleteGraduationPlan = async (req, res) => {
-  const existing = await loadOwnPlan(req.user, req.validated.id);
-  const deleted = await GraduationPlan.findOneAndDelete({ _id: existing._id, createdBy: req.user._id, status: 'Draft' });
+  const { plan: existing } = await loadOwnPlan(req.user, req.validated.id);
+  const deleted = await GraduationPlan.findOneAndDelete({ _id: existing._id, status: 'Draft' });
   if (!deleted) throw new AppError(409, 'A submitted plan cannot be deleted');
   return res.json({ message: 'The graduation plan was deleted' });
 };
 
 // Req 107: every rule is checked again on the server right before submitting
 export const submitGraduationPlan = async (req, res) => {
-  const existing = await loadOwnPlan(req.user, req.validated.id);
+  const { plan: existing, student } = await loadOwnPlan(req.user, req.validated.id);
   if (existing.status !== 'Draft') throw new AppError(409, 'This plan has already been submitted');
   const current = await GraduationPlan.findById(existing._id).select('entries updatedAt').lean();
-  const student = await Student.findById(existing.studentId).select(STUDENT_FIELDS).lean();
   const context = await loadPlanContext(student);
   const entries = plainEntries(current.entries);
   assertEntries(context, entries);
@@ -173,9 +176,9 @@ export const submitGraduationPlan = async (req, res) => {
   }
   // The entries checked above must still be the ones saved, and the plan still a draft
   const plan = await GraduationPlan.findOneAndUpdate(
-    { _id: existing._id, createdBy: req.user._id, status: 'Draft', updatedAt: current.updatedAt },
+    { _id: existing._id, status: 'Draft', updatedAt: current.updatedAt },
     {
-      $set: { status: 'Submitted', submittedAt: new Date(), decidedBy: null, decidedAt: null, responseNote: '' },
+      $set: { status: 'Submitted', createdBy: req.user._id, submittedAt: new Date(), decidedBy: null, decidedAt: null, responseNote: '' },
       $push: { history: { action: 'Submitted', actor: req.user._id } },
     },
     { returnDocument: 'after' },
@@ -190,10 +193,17 @@ export const listGraduationPlans = async (req, res) => {
   const isCoordinator = req.user.role === 'coordinator';
   const visible = isCoordinator ? SUBMITTED_STATUSES : GRADUATION_PLAN_STATUSES;
   const filter = { status: { $in: status ? visible.filter((value) => value === status) : visible } };
-  if (!isCoordinator) filter.createdBy = req.user._id;
-  else if (advisor) filter.createdBy = advisor;
-  // Req 111: the "to" day is included in full
-  if (from || to) filter.submittedAt = { ...(from && { $gte: from }), ...(to && { $lt: new Date(to.getTime() + DAY) }) };
+  const and = [];
+  if (!isCoordinator) {
+    // Req 14, 110: plans they submitted, and every plan (drafts too) of the students now assigned to them
+    const assigned = await Student.find({ advisorId: req.user._id }).distinct('_id');
+    and.push({ $or: [{ createdBy: req.user._id, status: { $ne: 'Draft' } }, { studentId: { $in: assigned } }] });
+  } else if (advisor) filter.createdBy = advisor;
+  // Req 111: Cairo calendar days, and the "to" day is included in full
+  const dayOf = (date) => date.toISOString().slice(0, 10);
+  if (from || to) {
+    filter.submittedAt = { ...(from && { $gte: cairoDayStart(dayOf(from)) }), ...(to && { $lt: cairoDayStart(nextDay(dayOf(to))) }) };
+  }
   if (q) {
     // Req 112: a student ID, or the Advisor's name or GUC email
     const pattern = new RegExp(q.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
@@ -201,8 +211,9 @@ export const listGraduationPlans = async (req, res) => {
       Student.find({ studentId: pattern }).distinct('_id'),
       Advisor.find({ $or: [{ fullName: pattern }, { email: pattern }] }).distinct('_id'),
     ]);
-    filter.$or = [{ studentId: { $in: studentIds } }, { createdBy: { $in: advisorIds } }];
+    and.push({ $or: [{ studentId: { $in: studentIds } }, { createdBy: { $in: advisorIds } }] });
   }
+  if (and.length) filter.$and = and;
 
   const [items, total, advisorIds] = await Promise.all([
     populatePlan(GraduationPlan.find(filter).sort({ submittedAt: -1, updatedAt: -1, _id: 1 }).skip((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)).lean(),
@@ -219,12 +230,14 @@ export const listGraduationPlans = async (req, res) => {
   });
 };
 
-// Req 110: one plan. Drafts only for their creating Advisor (req 106).
+// Req 110: one plan. Drafts only for the student's current Advisor (reqs 14, 106).
 export const getGraduationPlan = async (req, res) => {
   const plan = await populatePlan(GraduationPlan.findById(req.validated.id)).lean();
-  const isOwner = plan && String(plan.createdBy._id) === String(req.user._id);
-  if (!plan || (plan.status === 'Draft' && !isOwner)) throw new AppError(404, 'Graduation plan not found');
-  if (req.user.role === 'advisor' && !isOwner) throw new AppError(403, 'This plan was created by another advisor');
+  const student = plan && req.user.role === 'advisor' ? await Student.findById(plan.studentId._id).select('advisorId').lean() : null;
+  const isAssigned = isCurrentAdvisor(student, req.user);
+  if (!plan || (plan.status === 'Draft' && !isAssigned)) throw new AppError(404, 'Graduation plan not found');
+  const isCreator = String(plan.createdBy._id) === String(req.user._id);
+  if (req.user.role === 'advisor' && !isCreator && !isAssigned) throw new AppError(403, 'This plan belongs to another advisor');
   return res.json({ plan: graduationPlanDto(plan) });
 };
 

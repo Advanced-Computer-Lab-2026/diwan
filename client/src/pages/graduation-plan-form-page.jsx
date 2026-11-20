@@ -33,8 +33,12 @@ export default function GraduationPlanFormPage() {
   const plan = options?.plan;
   const saved = savedAssignments(plan);
   const assignments = edited ?? saved;
-  const dirty = !sameAssignments(assignments, saved);
-  const editable = options && !options.hasOtherPlan && (!plan || plan.status === 'Draft');
+  // Req 103: a saved course that is no longer remaining, or a term that is no longer next, is dropped on save
+  const remainingIds = new Set((options?.remaining ?? []).map(({ id }) => id));
+  const termIds = new Set((options?.terms ?? []).map(({ id }) => id));
+  const current = Object.fromEntries(Object.entries(assignments).filter(([courseId, termId]) => remainingIds.has(courseId) && termIds.has(termId)));
+  const dirty = !sameAssignments(current, saved);
+  const editable = options && (!plan || plan.status === 'Draft');
   const backTo = `/students/${encodeURIComponent(studentId)}`;
   const lastDecision = plan?.history.at(-1);
 
@@ -48,7 +52,7 @@ export default function GraduationPlanFormPage() {
   async function save() {
     setSaving(true);
     setFormError(null);
-    const entries = Object.entries(assignments).filter(([, termId]) => termId).map(([courseId, termId]) => ({ courseId, termId }));
+    const entries = Object.entries(current).map(([courseId, termId]) => ({ courseId, termId }));
     try {
       if (plan) await updateGraduationPlan(null, plan.id, { entries });
       else await createGraduationPlan(null, { studentId, entries });
@@ -115,13 +119,10 @@ export default function GraduationPlanFormPage() {
       />
       {message && <div className="notice" role="status">{message}</div>}
       <ResourceState status={status} error={error} onRetry={retry}>
-        {options?.hasOtherPlan && (
-          <div className="notice" role="status">This student already has a graduation plan created by another Advisor.</div>
-        )}
         {plan?.status === 'Draft' && lastDecision?.action === 'Rejected' && (
           <div className="notice" role="status">The Coordinator returned this plan on <time dateTime={lastDecision.at}>{formatDateTime(lastDecision.at)}</time>: {lastDecision.note}</div>
         )}
-        {options && !options.hasOtherPlan && (
+        {options && (
           <>
             <section className="panel">
               <div className="panel-header"><h2>Credit hours per term</h2>{plan ? <StatusBadge status={plan.status} /> : <StatusBadge status="Not Started" />}</div>

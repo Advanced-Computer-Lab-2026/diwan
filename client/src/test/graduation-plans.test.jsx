@@ -17,7 +17,7 @@ const draft = {
   submittedAt: null, decidedBy: null, decidedAt: null, responseNote: '', history: [], createdAt: '2026-11-10T10:00:00.000Z', updatedAt: '2026-11-10T10:00:00.000Z',
 };
 const submitted = { ...draft, status: 'Submitted', submittedAt: '2026-11-11T10:00:00.000Z', history: [{ action: 'Submitted', note: '', at: '2026-11-11T10:00:00.000Z' }] };
-const options = (plan = null, issues = []) => ({ options: { student: { studentId: '61-1234', fullName: 'Sara Ali' }, remaining: [course], terms: [winter, spring], exitExamCourseId: null, plan, hasOtherPlan: false, issues } });
+const options = (plan = null, issues = []) => ({ options: { student: { studentId: '61-1234', fullName: 'Sara Ali' }, remaining: [course], terms: [winter, spring], exitExamCourseId: null, plan, issues } });
 
 const response = (data, status = 200) => ({ ok: status < 400, status, json: async () => data });
 
@@ -68,6 +68,23 @@ describe('graduation plan planner', () => {
     mount(PLANNER);
     expect(await screen.findByText('CSEN 602 is not assigned to a term.')).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit plan' })).toBeDisabled();
+  });
+
+  it('drops a saved course that is no longer remaining when the draft is saved', async () => {
+    const passedCourse = { id: 'course-old', code: 'CSEN 501', name: 'Passed since', creditHours: 4 };
+    const stale = { ...draft, entries: [...draft.entries, { course: passedCourse, term: winter }] };
+    const message = 'CSEN 501 is no longer a remaining course. Save the draft to remove it from the plan.';
+    const fetch = mockApi(advisor, {
+      [OPTIONS]: () => response(options(stale, [{ message }])),
+      'PATCH /api/graduation-plans/plan-1': () => response({ plan: draft }),
+    });
+    mount(PLANNER);
+    expect(await screen.findByText(message)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Submit plan' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: 'Save draft' }));
+    expect(await screen.findByText(/The draft was saved/)).toBeInTheDocument();
+    const [, body] = fetch.mock.calls.find(([path, init]) => path === '/api/graduation-plans/plan-1' && init.method === 'PATCH');
+    expect(JSON.parse(body.body)).toEqual({ entries: [{ courseId: 'course-1', termId: 'term-w' }] });
   });
 
   it('submits a complete draft after confirmation and makes it read-only', async () => {

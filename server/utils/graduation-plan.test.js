@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { entryProblems, planIssues } from './graduation-plan.js';
+import { entryProblems, planIssues, staleEntryIssues } from './graduation-plan.js';
 
 const winter = { id: 'w', season: 'Winter', academicYear: '2027/2028', termStart: '2027-09-20' };
 const spring = { id: 's', season: 'Spring', academicYear: '2027/2028', termStart: '2028-02-10' };
@@ -19,6 +19,25 @@ test('entryProblems', async (t) => {
       { courseId: '999', termId: 'w' }, { courseId: '101', termId: 'x' }, { courseId: '101', termId: 'w' },
     ] });
     assert.equal(problems.length, 3);
+    // Plain language: course codes, never database ids
+    assert.ok(problems.every((message) => !/\b(999|x)\b/.test(message)));
+    assert.match(problems[1], /^CSEN 101 is planned in a term/);
+  });
+});
+
+test('staleEntryIssues', async (t) => {
+  const remaining = [course('101', ['Winter'])];
+  await t.test('names a saved course that is no longer remaining', () => {
+    const issues = staleEntryIssues({ remaining, terms, entries: [{ courseId: { _id: '999', code: 'CSEN 999' }, termId: winter }] });
+    assert.deepEqual(issues.map(({ message }) => message), ['CSEN 999 is no longer a remaining course. Save the draft to remove it from the plan.']);
+  });
+  await t.test('names a term that is no longer a next term', () => {
+    const started = { _id: 'old', season: 'Winter', academicYear: '2026/2027' };
+    const issues = staleEntryIssues({ remaining, terms, entries: [{ courseId: { _id: '101', code: 'CSEN 101' }, termId: started }] });
+    assert.match(issues[0].message, /^CSEN 101 was planned in Winter 2026\/2027/);
+  });
+  await t.test('a current entry has no issue', () => {
+    assert.deepEqual(staleEntryIssues({ remaining, terms, entries: [{ courseId: { _id: '101', code: 'CSEN 101' }, termId: winter }] }), []);
   });
 });
 
