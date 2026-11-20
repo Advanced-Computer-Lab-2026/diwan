@@ -1,110 +1,21 @@
 import { useState } from 'react';
-import { ArrowLeftRight, ArrowRight, RefreshCw, Undo2 } from 'lucide-react';
-import { Link, useSearchParams } from 'react-router-dom';
-import ConfirmationDialog from '../components/confirmation-dialog.jsx';
-import { DataTable } from '../components/data-table.jsx';
-import { PageHeading } from '../components/page-heading.jsx';
-import { ResourceState } from '../components/resource-state.jsx';
-import { StatusBadge } from '../components/status-badge.jsx';
-import { SwapChanges, SwapGroupSchedule, swapGroupName } from '../components/swap-group-schedule.jsx';
-import { SwapNotice, SwapSummary, WithdrawSwapDialog, runSwapAction, swapGroupList } from '../components/swap-status.jsx';
-import { useAuth } from '../context/auth-context.jsx';
-import { useLiveResource } from '../hooks/use-live-resource.js';
-import { completeSwapRequest, getEligibleSwapGroups, getMySwapRequests, listOpenSwapRequests, withdrawSwapRequest } from '../services/swap-service.js';
+import { ArrowLeftRight, ArrowRight, Undo2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import ConfirmationDialog from './confirmation-dialog.jsx';
+import { DataTable } from './data-table.jsx';
+import { ResourceState } from './resource-state.jsx';
+import { StatusBadge } from './status-badge.jsx';
+import { SwapChanges, SwapGroupSchedule, swapGroupName } from './swap-group-schedule.jsx';
+import { WithdrawSwapDialog, swapGroupList } from './swap-status.jsx';
 import { formatDateTime } from '../utils/format.js';
-import '../styles/schedule.css';
-import '../styles/swap-requests.css';
 
-const TABS = [
-  { id: 'open', label: 'Requests for your group' },
-  { id: 'mine', label: 'My requests' },
-];
+// The "Requests for your group" and "My requests" tabs of the schedule swaps page (pages/swap-groups-page.jsx).
+// tabs: the tab bar, shown at the top of the first panel
 
 const STATUS_HELP = 'Open: waiting for a student to accept it. Completed: the swap happened. Withdrawn: cancelled by the student who asked. Expired: the swap deadline passed first.';
 
-// /swap-requests (req 36-39): other students' requests for your group, and your own requests
-export default function SwapRequestsPage() {
-  const { user } = useAuth();
-  const [params, setParams] = useSearchParams();
-  const tab = params.get('tab') === 'mine' ? 'mine' : 'open';
-  const eligible = useLiveResource(getEligibleSwapGroups);
-  const open = useLiveResource(listOpenSwapRequests);
-  const mine = useLiveResource(getMySwapRequests);
-  const [notice, setNotice] = useState(null);
-  const ownOpen = mine.data?.items.find((item) => item.submittedByYou && item.status === 'Open') ?? null;
-  const openCount = open.data?.items.length ?? 0;
-
-  function refresh() {
-    eligible.retry();
-    open.retry();
-    mine.retry();
-  }
-
-  const run = (action, successText, close) => runSwapAction({ action, successText, setNotice, close, refresh });
-  const withdraw = (request, close) => run(
-    () => withdrawSwapRequest(user, request.id),
-    'Your swap request was withdrawn. You can submit a new one on the schedule swaps page before the deadline.',
-    close,
-  );
-
-  const tabs = (
-    <div className="tabs" role="tablist" aria-label="Swap request lists">
-      {TABS.map(({ id, label }) => (
-        <button
-          key={id}
-          type="button"
-          role="tab"
-          aria-selected={tab === id}
-          className="tab-button"
-          onClick={() => { setNotice(null); setParams(id === 'open' ? {} : { tab: id }, { replace: true }); }}
-        >
-          {label}{id === 'open' && openCount > 0 ? ` (${openCount})` : ''}
-        </button>
-      ))}
-    </div>
-  );
-
-  return (
-    <section className="page-stack schedule-page" aria-label="Swap requests">
-      <PageHeading
-        eyebrow="Scheduling"
-        title="Swap requests"
-        description="Accept another student's request to exchange your whole schedule with theirs, or follow your own. Who asked is never shown."
-        backTo="/swaps"
-        backLabel="Back to schedule swaps"
-        actions={<button type="button" className="button button-secondary" onClick={refresh}><RefreshCw size={16} aria-hidden="true" />Refresh</button>}
-      />
-      <SwapNotice notice={notice} />
-      {eligible.status === 'success' && (
-        <SwapSummary
-          data={eligible.data}
-          ownOpen={ownOpen}
-          openCount={openCount}
-          link={ownOpen ? null : { to: '/swaps', label: 'Request a swap' }}
-          onWithdraw={withdraw}
-        />
-      )}
-      {tab === 'open'
-        ? (
-          <OpenRequests
-            tabs={tabs}
-            resource={open}
-            current={eligible.data?.currentSchedule ?? null}
-            ownOpen={ownOpen}
-            onComplete={(request, close) => run(
-              () => completeSwapRequest(user, request.id),
-              `The swap is complete. You are now in ${swapGroupName(request.currentGroup)}; your weekly schedule already shows the new classes.`,
-              close,
-            )}
-          />
-        )
-        : <MyRequests tabs={tabs} resource={mine} onWithdraw={withdraw} />}
-    </section>
-  );
-}
-
 // Req 36-37: other students' anonymous requests that ask for this student's group
-function OpenRequests({ tabs, resource, current, ownOpen, onComplete }) {
+export function OpenRequests({ tabs, resource, current, ownOpen, onComplete }) {
   const [selectedId, setSelectedId] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const items = resource.data?.items ?? [];
@@ -182,7 +93,7 @@ function OpenRequests({ tabs, resource, current, ownOpen, onComplete }) {
 }
 
 // Req 38-39: the student's own requests and the ones they accepted
-function MyRequests({ tabs, resource, onWithdraw }) {
+export function MyRequests({ tabs, resource, onWithdraw }) {
   const [withdrawing, setWithdrawing] = useState(null);
   const items = resource.data?.items ?? [];
 
@@ -229,7 +140,7 @@ function MyRequests({ tabs, resource, onWithdraw }) {
         columns={columns}
         rows={items}
         emptyTitle="No swap requests yet"
-        emptyDescription="Requests you submit on the schedule swaps page, and requests you accept for another student, appear here."
+        emptyDescription="Requests you submit in Request a swap, and requests you accept for another student, appear here."
       />
       <WithdrawSwapDialog open={Boolean(withdrawing)} onCancel={() => setWithdrawing(null)} onConfirm={() => onWithdraw(withdrawing, () => setWithdrawing(null))} />
       <p className="muted swap-requests-summary-line">

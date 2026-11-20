@@ -1,21 +1,32 @@
 import { useState } from 'react';
-import { RefreshCw, Send } from 'lucide-react';
-import { Link } from 'react-router-dom';
+import { RefreshCw, Send, X } from 'lucide-react';
+import { useSearchParams } from 'react-router-dom';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
+import { SwapGroupPicker } from '../components/swap-group-picker.jsx';
 import { SwapChanges, SwapGroupSchedule, swapGroupName } from '../components/swap-group-schedule.jsx';
+import { MyRequests, OpenRequests } from '../components/swap-request-lists.jsx';
 import { SwapNotice, SwapSummary, runSwapAction, swapGroupList } from '../components/swap-status.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useLiveResource } from '../hooks/use-live-resource.js';
-import { createSwapRequest, getEligibleSwapGroups, getMySwapRequests, listOpenSwapRequests, withdrawSwapRequest } from '../services/swap-service.js';
+import { completeSwapRequest, createSwapRequest, getEligibleSwapGroups, getMySwapRequests, listOpenSwapRequests, withdrawSwapRequest } from '../services/swap-service.js';
 import { formatDate } from '../utils/format.js';
 import '../styles/schedule.css';
 import '../styles/swap-requests.css';
 
-// /swaps (req 34-35): the groups a normal student can swap into, what each changes, and the request form
+const TABS = [
+  { id: 'request', label: 'Request a swap' },
+  { id: 'open', label: 'Requests for your group' },
+  { id: 'mine', label: 'My requests' },
+];
+
+// /swaps (req 34-39): the student's swap status once, then three tabs:
+// request a swap (?tab absent), requests for your group (?tab=open) and my requests (?tab=mine)
 export default function SwapGroupsPage() {
   const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const tab = TABS.some(({ id }) => id === params.get('tab')) ? params.get('tab') : 'request';
   const eligible = useLiveResource(getEligibleSwapGroups);
   const open = useLiveResource(listOpenSwapRequests);
   const mine = useLiveResource(getMySwapRequests);
@@ -29,7 +40,27 @@ export default function SwapGroupsPage() {
     mine.retry();
   }
 
+  function showTab(id) {
+    setNotice(null);
+    setParams(id === 'request' ? {} : { tab: id }, { replace: true });
+  }
+
   const run = (action, successText, close) => runSwapAction({ action, successText, setNotice, close, refresh });
+  const withdraw = (request, close) => run(
+    () => withdrawSwapRequest(user, request.id),
+    'Your swap request was withdrawn. You can submit a new one in Request a swap before the swap deadline.',
+    close,
+  );
+
+  const tabs = (
+    <div className="tabs" role="tablist" aria-label="Schedule swaps">
+      {TABS.map(({ id, label }) => (
+        <button key={id} type="button" role="tab" aria-selected={tab === id} className="tab-button" onClick={() => showTab(id)}>
+          {label}{id === 'open' && openCount > 0 ? ` (${openCount})` : ''}
+        </button>
+      ))}
+    </div>
+  );
 
   let body;
   // 404 = no current term or not in a group yet: show the server's message, not an error
@@ -38,29 +69,43 @@ export default function SwapGroupsPage() {
   } else if (eligible.status !== 'success') {
     body = <ResourceState status={eligible.status} error={eligible.error} onRetry={eligible.retry} />;
   } else {
+    let content;
+    if (tab === 'open') {
+      content = (
+        <OpenRequests
+          tabs={tabs}
+          resource={open}
+          current={eligible.data.currentSchedule}
+          ownOpen={ownOpen}
+          onComplete={(request, close) => run(
+            () => completeSwapRequest(user, request.id),
+            `The swap is complete. You are now in ${swapGroupName(request.currentGroup)}; your weekly schedule already shows the new classes.`,
+            close,
+          )}
+        />
+      );
+    } else if (tab === 'mine') {
+      content = <MyRequests tabs={tabs} resource={mine} onWithdraw={withdraw} />;
+    } else {
+      content = (
+        <RequestSwap
+          tabs={tabs}
+          data={eligible.data}
+          ownOpen={ownOpen}
+          onShowMine={() => showTab('mine')}
+          onSubmit={(desiredTemplateIds, close) => run(
+            () => createSwapRequest(user, { desiredTemplateIds }),
+            'Your swap request is open. Students in the groups you chose can now accept it; follow it in My requests.',
+            close,
+          )}
+        />
+      );
+    }
     body = (
       <>
         <SwapNotice notice={notice} />
-        <SwapSummary
-          data={eligible.data}
-          ownOpen={ownOpen}
-          openCount={openCount}
-          link={{ to: openCount > 0 ? '/swap-requests' : '/swap-requests?tab=mine', label: openCount > 0 ? 'See requests for your group' : 'See my requests' }}
-          onWithdraw={(request, close) => run(
-            () => withdrawSwapRequest(user, request.id),
-            'Your swap request was withdrawn. You can submit a new one below before the swap deadline.',
-            close,
-          )}
-        />
-        <RequestSwap
-          data={eligible.data}
-          ownOpen={ownOpen}
-          onSubmit={(desiredTemplateIds, close) => run(
-            () => createSwapRequest(user, { desiredTemplateIds }),
-            'Your swap request is open. Students in the groups you chose can now accept it; follow it on the swap requests page.',
-            close,
-          )}
-        />
+        <SwapSummary data={eligible.data} ownOpen={ownOpen} openCount={openCount} onWithdraw={withdraw} />
+        {content}
       </>
     );
   }
@@ -70,15 +115,10 @@ export default function SwapGroupsPage() {
       <PageHeading
         eyebrow="Scheduling"
         title="Schedule swaps"
-        description="Ask to swap your whole group with a group that has exactly the same courses. You can have one open request at a time, and your name is never shown."
+        description="Swap your whole group with a group that has exactly the same courses, or accept another student's request for your group. You can have one open request at a time, and names are never shown."
         backTo="/"
         backLabel="Back to overview"
-        actions={(
-          <>
-            <button type="button" className="button button-secondary" onClick={refresh}><RefreshCw size={16} aria-hidden="true" />Refresh</button>
-            <Link className="button button-secondary" to="/swap-requests">Swap requests</Link>
-          </>
-        )}
+        actions={<button type="button" className="button button-secondary" onClick={refresh}><RefreshCw size={16} aria-hidden="true" />Refresh</button>}
       />
       {body}
     </section>
@@ -86,15 +126,21 @@ export default function SwapGroupsPage() {
 }
 
 // Req 34-35: choose the groups you would accept and see what each one changes for you
-function RequestSwap({ data, ownOpen, onSubmit }) {
+function RequestSwap({ tabs, data, ownOpen, onShowMine, onSubmit }) {
   const [desired, setDesired] = useState([]);
   const [previewId, setPreviewId] = useState(null);
   const [confirming, setConfirming] = useState(false);
   const preview = data.groups.find((g) => g.id === previewId) ?? data.groups[0];
-  const chosen = data.groups.filter((g) => desired.includes(g.id));
+  // In the order the student added them
+  const chosen = desired.map((id) => data.groups.find((g) => g.id === id)).filter(Boolean);
 
-  function toggle(id) {
-    setDesired((current) => (current.includes(id) ? current.filter((value) => value !== id) : [...current, id]));
+  function add(group) {
+    setDesired((current) => [...current, group.id]);
+    setPreviewId(group.id); // show what the group just added changes
+  }
+
+  function remove(id) {
+    setDesired((current) => current.filter((value) => value !== id));
   }
 
   let body;
@@ -104,7 +150,8 @@ function RequestSwap({ data, ownOpen, onSubmit }) {
     body = (
       <div className="notice" role="status">
         You already have an open swap request for {swapGroupList(ownOpen.desiredGroups)}. You can have only one at a time:
-        withdraw it in the summary above to ask for different groups, or <Link to="/swap-requests?tab=mine">follow it on the swap requests page</Link>.
+        withdraw it in the summary above to ask for different groups, or{' '}
+        <button type="button" className="swap-requests-link" onClick={onShowMine}>follow it in My requests</button>.
       </div>
     );
   } else if (!data.swapOpen) {
@@ -113,19 +160,27 @@ function RequestSwap({ data, ownOpen, onSubmit }) {
     body = (
       <>
         <ol className="swap-requests-steps">
-          <li>Tick every group you would accept. The preview below shows what each one changes for you.</li>
+          <li>Add every group you would accept by typing its group and tutorial number. The preview below shows what each one changes for you.</li>
           <li>Submit. Your whole group ({swapGroupName(data.currentGroup)}) is offered; your name is never shown.</li>
           <li>The first student from a chosen group who accepts swaps every lecture, tutorial and lab with you.</li>
         </ol>
-        <fieldset className="swap-requests-choices">
-          <legend className="swap-requests-legend">Groups you would accept</legend>
-          {data.groups.map((g) => (
-            <label key={g.id} className="swap-requests-choice" htmlFor={`desired-${g.id}`}>
-              <input id={`desired-${g.id}`} type="checkbox" checked={desired.includes(g.id)} onChange={() => toggle(g.id)} />
-              {swapGroupName(g)}
-            </label>
-          ))}
-        </fieldset>
+        <h3 className="swap-requests-legend">Add a group you would accept</h3>
+        <SwapGroupPicker id="swap-add" label="Add a group you would accept" actionLabel="Add" groups={data.groups} taken={desired} onPick={add} />
+        <h3 className="swap-requests-legend">Your choices</h3>
+        {chosen.length === 0
+          ? <p className="muted">No groups added yet.</p>
+          : (
+            <ul className="swap-requests-chips" aria-label="Groups you would accept">
+              {chosen.map((g) => (
+                <li key={g.id} className="swap-requests-chip">
+                  {swapGroupName(g)}
+                  <button type="button" className="swap-requests-chip-remove" aria-label={`Remove ${swapGroupName(g)}`} onClick={() => remove(g.id)}>
+                    <X size={14} aria-hidden="true" />
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
         <div className="swap-requests-actions">
           <button type="button" className="button button-primary" disabled={desired.length === 0} onClick={() => setConfirming(true)}>
             <Send size={16} aria-hidden="true" />Submit request
@@ -152,6 +207,7 @@ function RequestSwap({ data, ownOpen, onSubmit }) {
   return (
     <>
       <section className="panel" aria-labelledby="swap-request-form">
+        {tabs}
         <h2 id="swap-request-form">Request a swap</h2>
         {body}
       </section>
@@ -162,14 +218,7 @@ function RequestSwap({ data, ownOpen, onSubmit }) {
               <h2 id="swap-preview">Preview: what changes if you move to {swapGroupName(preview)}</h2>
             </div>
             {data.groups.length > 1 && (
-              <div className="filter-bar">
-                <div className="filter-select">
-                  <label htmlFor="swap-group">Group to preview</label>
-                  <select id="swap-group" value={preview.id} onChange={(event) => setPreviewId(event.target.value)}>
-                    {data.groups.map((g) => <option key={g.id} value={g.id}>{swapGroupName(g)}</option>)}
-                  </select>
-                </div>
-              </div>
+              <SwapGroupPicker id="swap-preview-pick" label="Preview another group" actionLabel="Preview" groups={data.groups} onPick={(g) => setPreviewId(g.id)} />
             )}
             <SwapChanges current={data.currentSchedule} target={preview} caption={`What changes if you move to ${swapGroupName(preview)}`} />
           </section>

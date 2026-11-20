@@ -18,6 +18,8 @@ export async function runSwapAction({ action, successText, setNotice, close, ref
     setNotice({ tone: 'warning', text: `${error.message}. The page now shows the latest information.` });
   }
   close();
+  // The message is at the top of the page: bring it into view after Submit, Accept or Withdraw
+  window.scrollTo({ top: 0, behavior: 'smooth' });
   refresh();
 }
 
@@ -36,8 +38,8 @@ export function WithdrawSwapDialog({ open, onCancel, onConfirm }) {
   );
 }
 
-// Req 34-39: where the student stands, shown at the top of both swap pages.
-// link: an optional { to, label } to the other swap page
+// Req 34-39: where the student stands, shown once at the top of the schedule swaps page.
+// link: an optional { to, label } shown next to the withdraw button
 export function SwapSummary({ data, ownOpen, openCount, link, onWithdraw }) {
   const [withdrawing, setWithdrawing] = useState(false);
   return (

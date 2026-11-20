@@ -12,33 +12,50 @@ const COURSE_COLUMNS = [
   { key: 'groups', label: 'Groups', render: (course) => course.groups.map((group) => `${group.type} ${group.groupNumber}`).join(' · ') },
 ];
 
-const classLines = (course) => (course?.groups ?? []).map((group) =>
-  `${group.type} ${group.groupNumber}: ${group.sessions.map((s) => `${s.day} ${s.startTime}, ${s.room}`).join('; ')}`);
-
-const CHANGE_COLUMNS = [
-  { key: 'code', label: 'Course', render: (row) => <span className="course-code">{row.code}</span> },
-  { key: 'now', label: 'Your classes now', render: (row) => row.now.map((line) => <div key={line}>{line}</div>) },
-  { key: 'after', label: 'Your classes after the swap', render: (row) => row.after.map((line) => <div key={line}>{line}</div>) },
-  { key: 'changed', label: 'Change', render: (row) => (row.changed ? <strong>Changes</strong> : <span className="muted">Same</span>) },
-];
-
-// Req 35-37: course by course, what moving from the current schedule into another group changes.
+// Req 35-37: what moving into another group changes, on one weekly grid.
+// A class in both schedules stays; one only in yours is left; one only in theirs is joined.
 // Courses never change in a swap, only the lecture, tutorial and lab groups.
+const entryKey = (entry) => `${entry.code}-${entry.type}-${entry.groupNumber}-${entry.day}-${entry.startTime}`;
+const CHANGE_LABELS = { leave: 'Leave', join: 'Join' };
+
 export function SwapChanges({ current, target, caption }) {
-  const currentByCode = new Map(current.courses.map((course) => [course.code, course]));
-  const rows = target.courses.map((course) => {
-    const now = classLines(currentByCode.get(course.code));
-    const after = classLines(course);
-    return { code: course.code, now, after, changed: now.join('|') !== after.join('|') };
-  });
-  const changed = rows.filter((row) => row.changed).length;
+  const nowKeys = new Set(current.calendar.map(entryKey));
+  const afterKeys = new Set(target.calendar.map(entryKey));
+  const box = (entry, state) => {
+    const group = `${entry.type} ${entry.groupNumber}`;
+    return {
+      key: `${state}-${entryKey(entry)}`,
+      day: entry.day,
+      startTime: entry.startTime,
+      // The words, not only the colour, say what happens to the class
+      group: CHANGE_LABELS[state] ? `${CHANGE_LABELS[state]} · ${group}` : group,
+      course: entry.code,
+      room: entry.room,
+      state, // grid-box-stay / -leave / -join, styled in swap-requests.css
+    };
+  };
+  const boxes = [
+    ...current.calendar.map((entry) => box(entry, afterKeys.has(entryKey(entry)) ? 'stay' : 'leave')),
+    ...target.calendar.filter((entry) => !nowKeys.has(entryKey(entry))).map((entry) => box(entry, 'join')),
+  ];
+  const changed = new Set(boxes.filter((item) => item.state !== 'stay').map((item) => item.course)).size;
+
   return (
-    <>
-      <p className="muted swap-requests-summary-line">
-        {changed === 0 ? 'Nothing changes: the classes are the same.' : `${changed} of ${rows.length} courses change groups. Your courses and credit hours stay the same.`}
-      </p>
-      <DataTable columns={CHANGE_COLUMNS} rows={rows} rowKey="code" caption={caption} />
-    </>
+    <div className="swap-changes">
+      <div className="swap-changes-header">
+        <p className="muted">
+          {changed === 0
+            ? 'Nothing changes: the classes are the same.'
+            : `${changed} of ${target.courses.length} courses change groups. Your courses and credit hours stay the same.`}
+        </p>
+        <div className="schedule-legend swap-changes-legend" aria-hidden="true">
+          <span className="legend-stay">Stays</span>
+          <span className="legend-leave">You leave</span>
+          <span className="legend-join">You join</span>
+        </div>
+      </div>
+      <WeeklyGrid boxes={boxes} caption={caption} />
+    </div>
   );
 }
 

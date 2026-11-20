@@ -35,7 +35,6 @@ export function getNavigation(user) {
   }
   if (user.role === 'normal-student') {
     navigation.push({ to: '/swaps', title: 'Schedule swaps', icon: ArrowLeftRight, section: 'Scheduling' });
-    navigation.push({ to: '/swap-requests', title: 'Swap requests', icon: ListChecks, section: 'Scheduling' });
   }
   if (user.role === 'coordinator') {
     navigation.push(
