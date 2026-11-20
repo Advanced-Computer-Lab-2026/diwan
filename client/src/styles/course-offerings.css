@@ -96,3 +96,6 @@
   .offering-groups td { padding: 8px 0; border: 0; }
   .offering-groups .offering-capacity { max-width: 240px; }
 }
+
+/* Req 24: duplicate result under the term heading */
+.offering-duplicate-report { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
