@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
-import { MemoryRouter } from 'react-router-dom';
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { createMemoryRouter, MemoryRouter, RouterProvider } from 'react-router-dom';
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
 
@@ -70,6 +70,15 @@ describe('Google Calendar sync', () => {
     mount('/schedule?calendarSync=success&events=4');
     const notice = await screen.findByText(/Your schedule was added to Google Calendar as 4 weekly events\./);
     expect(notice).toHaveAttribute('role', 'status');
+  });
+
+  it('keeps the message but clears the result from the address, so a refresh does not repeat it', async () => {
+    mockApi(student, ownSchedule);
+    const router = createMemoryRouter([{ path: '*', element: <AuthProvider><App /></AuthProvider> }], { initialEntries: ['/schedule?calendarSync=success&events=1'] });
+    render(<RouterProvider router={router} />);
+    expect(await screen.findByText(/as 1 weekly event\./)).toBeInTheDocument();
+    await waitFor(() => expect(router.state.location.search).toBe(''));
+    expect(screen.getByText(/as 1 weekly event\./)).toBeInTheDocument();
   });
 
   it('shows a known reason and never text from the address', async () => {

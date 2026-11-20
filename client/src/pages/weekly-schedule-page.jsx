@@ -1,4 +1,4 @@
-import { useId, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import { CalendarSync, Download, Printer, Search } from 'lucide-react';
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
@@ -28,7 +28,7 @@ const CALENDAR_SYNC_ERRORS = {
 function calendarSyncResult(params) {
   if (params.get('calendarSync') === 'success') {
     const events = Number.parseInt(params.get('events'), 10) || 0;
-    return { ok: true, text: `Your schedule was added to Google Calendar as ${events} weekly events. Sync again after any schedule change.` };
+    return { ok: true, text: `Your schedule was added to Google Calendar as ${events} weekly ${events === 1 ? 'event' : 'events'}. Sync again after any schedule change.` };
   }
   if (params.get('calendarSync') === 'error') {
     return { ok: false, text: CALENDAR_SYNC_ERRORS[params.get('reason')] ?? 'Your schedule could not be added to Google Calendar. Please try again.' };
@@ -108,12 +108,21 @@ function ScheduleView({ studentId }) {
   const [selectedCode, setSelectedCode] = useState(null);
   const [pdfState, setPdfState] = useState('idle');
   const { user } = useAuth();
-  const [searchParams] = useSearchParams();
+  const [searchParams, setSearchParams] = useSearchParams();
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState('');
+  // Read once, so the message stays on screen after the result code is removed from the address
+  const [syncResult, setSyncResult] = useState(() => (studentId ? null : calendarSyncResult(searchParams)));
   const details = useRef(null);
   const loaded = status === 'success' && view;
-  const syncResult = studentId ? null : calendarSyncResult(searchParams);
+
+  // Req 116: drop the result code from the address, so a refresh does not show the message again
+  useEffect(() => {
+    if (!searchParams.has('calendarSync')) return;
+    const next = new URLSearchParams(searchParams);
+    ['calendarSync', 'events', 'reason'].forEach((key) => next.delete(key));
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   function selectCourse(code) {
     setSelectedCode(code);
@@ -134,6 +143,7 @@ function ScheduleView({ studentId }) {
   async function handleCalendarSync() {
     setSyncing(true);
     setSyncError('');
+    setSyncResult(null);
     try {
       const { authUrl } = await connectGoogleCalendar(user);
       window.location.assign(authUrl);
@@ -183,7 +193,8 @@ function ScheduleView({ studentId }) {
         )}
       />
       {pdfState === 'error' && <p className="notice notice-warning" role="alert">The PDF could not be prepared. Please try again.</p>}
-      {syncError && <div className="form-error" role="alert">{syncError}</div>}      {syncResult?.ok && <div className="notice" role="status">{syncResult.text}</div>}
+      {syncError && <div className="form-error" role="alert">{syncError}</div>}
+      {syncResult?.ok && <div className="notice" role="status">{syncResult.text}</div>}
       {syncResult && !syncResult.ok && <div className="form-error" role="alert">{syncResult.text}</div>}
       {body}
     </section>
