@@ -35,6 +35,7 @@ svg { flex-shrink: 0; }
 .badge-neutral { background: #eef0eb; color: #54616e; }
 .badge-info, .badge-success { background: var(--teal-light); color: #16635d; }
 .badge-warning { background: var(--warning-light); color: var(--warning); }
+.badge-danger { background: #fbeaea; color: var(--danger); }
 .inline-link { color: var(--teal); text-underline-offset: 3px; }
 .inline-link:hover { color: var(--teal-hover); }
 .brand { display: inline-flex; align-items: center; gap: 12px; color: white; font-family: var(--font-display); font-size: 33px; line-height: 1; letter-spacing: -.04em; }

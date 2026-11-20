@@ -1,5 +1,6 @@
 import { useParams } from 'react-router-dom';
 import ExtraHoursRequestDetails from '../components/extra-hours-request-details.jsx';
+import ExtraHoursSettlementPanel from '../components/extra-hours-settlement-panel.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
@@ -42,6 +43,7 @@ export default function MyExtraHoursRequestDetailPage() {
                 {request.term.season} {request.term.academicYear} term. Submitted <time dateTime={request.createdAt}>{formatDateTime(request.createdAt)}</time> by {request.requestedBy.fullName}.
               </p>
             </section>
+            <ExtraHoursSettlementPanel request={request} />
             <ExtraHoursRequestDetails request={{ ...request, history: request.history.map((entry, index) => ({ ...entry, key: index })) }} />
           </>
         )}

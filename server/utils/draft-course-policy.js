@@ -3,7 +3,7 @@ import { mandatoryCandidates } from './mandatory-courses.js';
 import { isAdvisingOpen } from './scheduling-preferences.js';
 
 export const getDraftCoursePolicy = ({
-  student, term, schedule, courses, records, courseIds, eligibility,
+  student, term, schedule, courses, records, courseIds, eligibility, removedCourseIds = [],
 }) => {
   const idOf = (id) => {
     if (typeof id?.toHexString === 'function') return id.toHexString();
@@ -54,7 +54,7 @@ export const getDraftCoursePolicy = ({
   }
 
   // Keep raw references, including orphans, in the shared latest-record policy.
-  for (const record of mandatoryCandidates(records)) {
+  for (const record of mandatoryCandidates(records, removedCourseIds)) {
     const id = idOf(record.courseId);
     if (!id || !catalogue.has(id)) {
       blockingReasons.push('Mandatory courses contain an unknown or unresolved course reference.');

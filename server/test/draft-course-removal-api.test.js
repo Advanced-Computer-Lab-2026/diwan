@@ -485,7 +485,7 @@ test('draft course removal API on an isolated replica set', { timeout: 120000 },
     const lab = await f.makeSlot(f.offering, { type: 'Lab', lectureGroup: 1, assignedCount: 1 });
     await f.makeSlot(f.offering, { groupNumber: 2 });
     const template = await ScheduleTemplate.create({
-      termId: f.term._id, major: 'CS', semester: 8, studyGroup: 1, slotIds: [lecture._id, otherSlot._id], createdBy: f.coordinator._id,
+      termId: f.term._id, major: 'CS', semester: 8, lectureGroup: 1, tutorialGroup: 1, slotIds: [lecture._id, otherSlot._id], createdBy: f.coordinator._id,
     });
     await StudentSchedule.updateOne({ _id: f.schedule._id }, { $set: {
       courseIds: [f.course._id, other._id, f.course._id, other._id],

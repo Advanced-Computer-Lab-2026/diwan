@@ -17,3 +17,7 @@ export const formatEgp = (amount) => (Number.isFinite(Number(amount)) && amount 
 
 // "1 credit hour", "6 credit hours"
 export const formatCreditHours = (hours) => `${hours} credit ${hours === 1 ? 'hour' : 'hours'}`;
+
+// "Group 1 · Tutorial 8" (GUC groups: the lecture group and one of its tutorials)
+export const formatGroupName = ({ lectureGroup, tutorialGroup }) =>
+  (lectureGroup ? `Group ${lectureGroup} · Tutorial ${tutorialGroup}` : `Tutorial ${tutorialGroup}`);

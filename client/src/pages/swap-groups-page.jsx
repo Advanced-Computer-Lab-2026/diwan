@@ -6,9 +6,10 @@ import { ResourceState } from '../components/resource-state.jsx';
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { getEligibleSwapGroups } from '../services/swap-service.js';
+import { formatGroupName } from '../utils/format.js';
 import '../styles/schedule.css';
 
-const groupName = (group) => `${group.major} semester ${group.semester}, study group ${group.studyGroup}`;
+const groupName = (group) => `${group.major} semester ${group.semester}, ${formatGroupName(group)}`;
 
 const COURSE_COLUMNS = [
   { key: 'code', label: 'Course code', render: (course) => <span className="course-code">{course.code}</span> },
@@ -17,13 +18,13 @@ const COURSE_COLUMNS = [
   { key: 'groups', label: 'Groups', render: (course) => course.groups.map((group) => `${group.type} ${group.groupNumber}`).join(' · ') },
 ];
 
-// /swaps (req 34): the study groups a normal student can swap into, each with its full weekly schedule
+// /swaps (req 34): the groups (Group 1 · Tutorial 8) a normal student can swap into, each with its full weekly schedule
 export default function SwapGroupsPage() {
   const { data, status, error, retry } = useResource(getEligibleSwapGroups);
 
-  // 404 = no current term or not in a study group yet: show the server's message, not an error
+  // 404 = no current term or not in a group yet: show the server's message, not an error
   const body = status === 'error' && error.status === 404
-    ? <ResourceState status="success" empty emptyTitle="No study group yet" emptyDescription={error.message} />
+    ? <ResourceState status="success" empty emptyTitle="No group yet" emptyDescription={error.message} />
     : (
       <ResourceState status={status} error={error} onRetry={retry}>
         {status === 'success' && data && <EligibleGroups data={data} />}
@@ -35,7 +36,7 @@ export default function SwapGroupsPage() {
       <PageHeading
         eyebrow="Scheduling"
         title="Schedule swaps"
-        description="The study groups you can swap into: same term and exactly the same courses as yours."
+        description="The groups you can swap into: same term and exactly the same courses as yours."
         backTo="/"
         backLabel="Back to overview"
       />
@@ -55,8 +56,8 @@ function EligibleGroups({ data }) {
         <h2 id="swap-current">Your group: {groupName(data.currentGroup)}</h2>
         <p className="muted">
           {data.groups.length === 0
-            ? 'No other published study group this term has exactly the same courses as yours.'
-            : `${data.groups.length} study ${data.groups.length === 1 ? 'group has' : 'groups have'} exactly the same courses as yours.`}
+            ? 'No other published group this term has exactly the same courses as yours.'
+            : `${data.groups.length} ${data.groups.length === 1 ? 'group has' : 'groups have'} exactly the same courses as yours.`}
         </p>
         {group && (
           <div className="filter-bar">
@@ -91,7 +92,7 @@ function GroupSchedule({ group }) {
       <section className="panel" aria-labelledby="swap-calendar">
         <div className="panel-header">
           <div>
-            <h2 id="swap-calendar">Weekly schedule of study group {group.studyGroup}</h2>
+            <h2 id="swap-calendar">Weekly schedule of {formatGroupName(group)}</h2>
             <p className="muted">
               {group.calendar.length} classes per week · {group.totalCreditHours} credit hours · Days off:{' '}
               {group.daysOff.length > 0 ? group.daysOff.map((day) => <Badge key={day}>{day}</Badge>) : 'none'}
