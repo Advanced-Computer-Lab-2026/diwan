@@ -7,3 +7,28 @@ import { request } from './api.js';
 export function getEligibleSwapGroups(user, options) {
   return request('/swaps/eligible-groups', options);
 }
+
+// Req 38: the student's submitted requests and the ones they completed
+export function getMySwapRequests(user, options) {
+  return request('/swaps/me', options);
+}
+
+// Req 35: the student chooses only the desired groups; the server fills in their current group
+export function createSwapRequest(user, body) {
+  return request('/swaps/me', { method: 'POST', body });
+}
+
+// Req 39
+export function withdrawSwapRequest(user, requestId) {
+  return request(`/swaps/me/${encodeURIComponent(requestId)}/withdraw`, { method: 'PATCH' });
+}
+
+// Req 36: other students' open requests this student can complete
+export function listOpenSwapRequests(user, options) {
+  return request('/swaps/open', options);
+}
+
+// Req 37
+export function completeSwapRequest(user, requestId) {
+  return request(`/swaps/${encodeURIComponent(requestId)}/complete`, { method: 'PATCH' });
+}

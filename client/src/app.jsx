@@ -1,4 +1,4 @@
-import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from './context/auth-context.jsx';
 import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory, canViewWallet } from './services/access.js';
 import { ResourceState } from './components/resource-state.jsx';
@@ -110,6 +110,12 @@ function AdminGuard() {
   return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
 }
 
+// The swap requests page is now the "Requests for your group" and "My requests" tabs of /swaps; old links still work
+function SwapRequestsRedirect() {
+  const [params] = useSearchParams();
+  return <Navigate to={params.get('tab') === 'mine' ? '/swaps?tab=mine' : '/swaps?tab=open'} replace />;
+}
+
 function SlotChangeRequestsRoute() {
   const { user } = useAuth();
   return user.role === 'advising-student'
@@ -144,6 +150,7 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
+              <Route path="swap-requests" element={<SwapRequestsRedirect />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />

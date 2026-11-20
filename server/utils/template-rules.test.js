@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import mongoose from 'mongoose';
-import { buildStudyGroupSchedule, groupName } from './template-rules.js';
+import { buildGroupSchedule, groupName } from './template-rules.js';
 
 const id = () => new mongoose.Types.ObjectId();
 const PERIODS = { 1: ['08:15', '09:45'], 2: ['10:00', '11:30'], 3: ['11:45', '13:15'], 4: ['13:45', '15:15'] };
@@ -27,7 +27,7 @@ const slots = [
   slot(math, 'Tutorial', 8, 1, at('Wednesday', 3)),
   slot(math, 'Tutorial', 22, 2, at('Thursday', 2)),
 ];
-const build = (tutorialGroup) => buildStudyGroupSchedule({ offerings: [csen, math], slots, tutorialGroup });
+const build = (tutorialGroup) => buildGroupSchedule({ offerings: [csen, math], slots, tutorialGroup });
 const names = (result) => result.slots.map((s) => `${s.type} ${s.groupNumber}`).sort();
 
 test('Tutorials 8 and 6 are in Group 1, Tutorial 22 is in Group 2', () => {
@@ -44,7 +44,7 @@ test('Tutorials 8 and 6 are in Group 1, Tutorial 22 is in Group 2', () => {
 
 test('a tutorial in different lecture groups across courses is a problem', () => {
   const wrong = slots.map((s) => (s.offeringId === math._id && s.type === 'Tutorial' && s.groupNumber === 8 ? { ...s, lectureGroup: 2 } : s));
-  const result = buildStudyGroupSchedule({ offerings: [csen, math], slots: wrong, tutorialGroup: 8 });
+  const result = buildGroupSchedule({ offerings: [csen, math], slots: wrong, tutorialGroup: 8 });
   assert.equal(result.lectureGroup, null);
   assert.match(result.problems.join(' '), /Tutorial 8 belongs to different lecture groups/);
 });
@@ -52,7 +52,7 @@ test('a tutorial in different lecture groups across courses is a problem', () =>
 test('a lecture-only course with two lectures follows the group of the other courses', () => {
   const huma = offering('HUMA 501', { tutorialHours: 0 });
   const withHuma = [...slots, slot(huma, 'Lecture', 1, null, at('Saturday', 4)), slot(huma, 'Lecture', 2, null, at('Sunday', 4))];
-  const result = buildStudyGroupSchedule({ offerings: [csen, math, huma], slots: withHuma, tutorialGroup: 22 });
+  const result = buildGroupSchedule({ offerings: [csen, math, huma], slots: withHuma, tutorialGroup: 22 });
   assert.deepEqual(result.problems, []);
   assert.ok(result.slots.some((s) => s.offeringId === huma._id && s.type === 'Lecture' && s.groupNumber === 2));
 });
@@ -60,7 +60,7 @@ test('a lecture-only course with two lectures follows the group of the other cou
 test('a lecture-only course with one lecture is shared by every group', () => {
   const huma = offering('HUMA 501', { tutorialHours: 0 });
   const withHuma = [...slots, slot(huma, 'Lecture', 1, null, at('Saturday', 4))];
-  const result = buildStudyGroupSchedule({ offerings: [csen, math, huma], slots: withHuma, tutorialGroup: 22 });
+  const result = buildGroupSchedule({ offerings: [csen, math, huma], slots: withHuma, tutorialGroup: 22 });
   assert.deepEqual(result.problems, []);
   assert.equal(result.lectureGroup, 2);
   assert.ok(result.slots.some((s) => s.offeringId === huma._id && s.groupNumber === 1));

@@ -10,7 +10,7 @@ const semesterFields = {
 };
 
 // Req 28: query string for listing a semester's groups (lecture groups and their tutorials)
-export const studyGroupsSchema = Joi.object(semesterFields);
+export const groupsSchema = Joi.object(semesterFields);
 
 // Req 28. Only the tutorial group is sent: the server works out its lecture group and the slots.
 // createdBy is not here either: it comes from the logged-in coordinator

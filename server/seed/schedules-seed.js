@@ -7,7 +7,7 @@ import Slot from '../models/slot.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import { takeSeats } from '../utils/seats.js';
-import { buildStudyGroupSchedule } from '../utils/template-rules.js';
+import { buildGroupSchedule } from '../utils/template-rules.js';
 import { advisingSchedules, instructors, offerings, templates, term } from './data/schedules.js';
 
 const findStudent = async (studentId) => {
@@ -65,7 +65,7 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
     const group = created.filter(({ offering }) =>
       offering.eligibleGroups.some((eligible) => eligible.major === major && eligible.semester === semester)
     );
-    const { slots, lectureGroup, problems } = buildStudyGroupSchedule({
+    const { slots, lectureGroup, problems } = buildGroupSchedule({
       offerings: group.map(({ offering, course }) => ({ _id: offering._id, courseId: course })),
       slots: group.flatMap(({ slotDocs }) => slotDocs),
       tutorialGroup,

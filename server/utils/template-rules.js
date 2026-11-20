@@ -14,7 +14,7 @@ export const groupName = ({ lectureGroup, tutorialGroup }) =>
 // offerings: the published offerings this major + semester must take, with courseId populated
 // slots: every group of those offerings
 // Returns the groups (for the template), the lecture group they belong to, and a list of problems (empty = valid)
-export const buildStudyGroupSchedule = ({ offerings, slots, tutorialGroup }) => {
+export const buildGroupSchedule = ({ offerings, slots, tutorialGroup }) => {
   const problems = [];
   const courses = offerings.map((offering) => {
     const course = offering.courseId;

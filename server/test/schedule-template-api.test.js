@@ -78,7 +78,7 @@ test('schedule templates by lecture group and tutorial', async (t) => {
   const query = `termId=${term._id}&major=CS&semester=5`;
 
   await t.test('lists each tutorial with its lecture group, Group 1 first', async () => {
-    const { status, body } = await request('GET', `/api/schedule-templates/study-groups?${query}`, coordinator);
+    const { status, body } = await request('GET', `/api/schedule-templates/groups?${query}`, coordinator);
     assert.equal(status, 200);
     assert.deepEqual(body.map(({ lectureGroup, tutorialGroup }) => [lectureGroup, tutorialGroup]), [[1, 1], [1, 8], [2, 22]]);
   });

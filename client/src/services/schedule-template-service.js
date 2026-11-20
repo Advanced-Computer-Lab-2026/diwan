@@ -10,9 +10,9 @@ export async function getAcademicTerms(user, options) {
 }
 
 // The groups of a major + semester: each tutorial with its lecture group, and whether it already has a template (req 28)
-export function getStudyGroups(user, termId, major, semester, options) {
+export function getGroups(user, termId, major, semester, options) {
   const query = new URLSearchParams({ termId, major, semester });
-  return request(`/schedule-templates/study-groups?${query}`, options);
+  return request(`/schedule-templates/groups?${query}`, options);
 }
 
 // A tutorial group's weekly schedule, its lecture group and any problems, before creating its template (req 28)

@@ -11,7 +11,7 @@ import {
   createScheduleTemplate,
   getAcademicTerms,
   getScheduleTemplatePreview,
-  getStudyGroups,
+  getGroups,
   getTemplateStudents,
   refreshScheduleTemplate,
   setTemplatePublished,
@@ -115,7 +115,7 @@ export default function ScheduleTemplatesPage() {
 
 // The Group (lecture group) and Tutorial dropdowns for one term + major + semester
 function SemesterTemplates({ termId, major, semester, picked, onPick, onSaved }) {
-  const { data: groups, status, error, retry } = useResource(getStudyGroups, [termId, major, semester]);
+  const { data: groups, status, error, retry } = useResource(getGroups, [termId, major, semester]);
 
   // Until the coordinator picks one, show the first tutorial without a template
   const tutorialGroup = picked ?? (groups?.find((group) => !group.hasTemplate) ?? groups?.[0])?.tutorialGroup;
@@ -165,7 +165,7 @@ function SemesterTemplates({ termId, major, semester, picked, onPick, onSaved })
               </div>
             </div>
           </section>
-          <StudyGroupPreview
+          <GroupPreview
             key={tutorialGroup}
             termId={termId}
             major={major}
@@ -180,7 +180,7 @@ function SemesterTemplates({ termId, major, semester, picked, onPick, onSaved })
 }
 
 // A group's week, its problems, Create (req 28) or Update / Publish (req 29), and its students (req 30)
-function StudyGroupPreview({ termId, major, semester, tutorialGroup, onSaved }) {
+function GroupPreview({ termId, major, semester, tutorialGroup, onSaved }) {
   const { user } = useAuth();
   const { data, status, error, retry } = useResource(getScheduleTemplatePreview, [termId, major, semester, tutorialGroup]);
   const [saving, setSaving] = useState(false);
