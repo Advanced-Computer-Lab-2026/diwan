@@ -4,6 +4,7 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
+import ScheduleLifecyclePanel from '../components/schedule-lifecycle-panel.jsx';
 import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
@@ -118,6 +119,8 @@ export default function AdvisingSchedulePage() {
                 <div><dt className="detail-label">Allowed hours</dt><dd className="detail-value">{allowedHours == null ? 'Not available' : formatCreditHours(allowedHours)}</dd></div>
               </dl>
             </section>
+            {/* Req 79-82 */}
+            {draft.term && draft.schedule && <ScheduleLifecyclePanel studentId={studentId} onChanged={(text) => { setFailure(null); setMessage(text); retry(); }} />}
             <section className="panel">
               <div className="panel-header"><h2>Mandatory courses</h2></div>
               <DataTable

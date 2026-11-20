@@ -38,6 +38,7 @@ import { seedPayments } from './payments-seed.js';
 import { seedSwapRequests } from './swap-requests-seed.js';
 import { seedSlotChangeRequests } from './slot-change-requests-seed.js';
 import { seedGraduationPlans } from './graduation-plans-seed.js';
+import { seedScheduleLifecycle } from './schedule-lifecycle-seed.js';
 
 dotenv.config();
 
@@ -202,6 +203,7 @@ const seed = async () => {
   console.log(await seedSwapRequests({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedSlotChangeRequests({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedGraduationPlans({ coordinatorId: coordinatorDoc._id }));
+  console.log(await seedScheduleLifecycle({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
 };
 
 seed()

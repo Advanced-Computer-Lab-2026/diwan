@@ -9,6 +9,7 @@
     "dev": "nodemon server.js",
     "seed": "node seed/seed.js",
     "seed:swaps": "node seed/reset-swap-requests.js",
+    "seed:lifecycle": "node seed/reset-schedule-lifecycle.js",
     "test": "node --test"
   },
   "keywords": [],
