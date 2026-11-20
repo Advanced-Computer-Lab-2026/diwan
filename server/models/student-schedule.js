@@ -8,9 +8,17 @@ const studentScheduleSchema = new mongoose.Schema(
     termId: { type: ObjectId, ref: 'AcademicTerm', required: true },
     // Normal students: the group they're in. Advising students: null
     templateId: { type: ObjectId, ref: 'ScheduleTemplate', default: null },
-    slotIds: [{ type: ObjectId, ref: 'Slot' }],
-    // Req 63: courses chosen for an advising draft, before their slots are assigned
+    // Course selection survives incomplete drafts without assigned teaching slots.
     courseIds: [{ type: ObjectId, ref: 'Course' }],
+    slotIds: [{ type: ObjectId, ref: 'Slot' }],
+    // The parent term supplies the project's Winter/Spring season and academic year.
+    bachelorProject: {
+      type: new mongoose.Schema({
+        selectedBy: { type: ObjectId, ref: 'User', required: true },
+        selectedAt: { type: Date, required: true },
+      }, { _id: false }),
+      default: null,
+    },
     // Stored schedule state. The wider workflow status (req 6) is calculated, not stored here
     status: {
       type: String,

@@ -1,0 +1,14 @@
+/* Payments (pages/extra-hours-payment-page.jsx, pages/my-payments-page.jsx, pages/my-payment-page.jsx, pages/payment-gateway-page.jsx, components/extra-hours-settlement-panel.jsx) */
+.payment-choices { display: grid; gap: var(--space-3); margin: 0 0 var(--space-5); padding: 0; border: 0; }
+.payment-choices legend { margin-bottom: var(--space-3); font-size: 12px; font-weight: 600; color: var(--navy); }
+.payment-choice { display: grid; grid-template-columns: auto 1fr; gap: var(--space-1) var(--space-3); align-items: start; padding: var(--space-4); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); cursor: pointer; }
+.payment-choice:has(input:checked) { border-color: var(--teal); background: var(--teal-light); }
+.payment-choice:has(input:disabled) { cursor: not-allowed; opacity: 0.6; }
+.payment-choice input { grid-row: span 2; margin-top: 2px; }
+.payment-choice-title { font-size: 13px; font-weight: 600; color: var(--navy); }
+.payment-choice-description { font-size: 12px; color: var(--muted); }
+.payment-actions { display: flex; justify-content: flex-end; gap: var(--space-3); flex-wrap: wrap; }
+.payment-note { width: 100%; min-height: 96px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; resize: vertical; }
+.payment-sandbox { max-width: 640px; }
+@media (max-width: 600px) { .payment-actions { flex-direction: column-reverse; align-items: stretch; } }
+@media print { body:has(.payment-receipt) .sidebar, body:has(.payment-receipt) .topbar, .payment-receipt .page-actions, .payment-receipt .back-link { display: none; } }

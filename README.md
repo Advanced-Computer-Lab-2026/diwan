@@ -34,6 +34,12 @@ Authentication (`/api/auth`): `POST /login` sets an httpOnly `token` cookie (JWT
 `POST /logout` clears it; `GET /me` restores the session; `POST /forgot-password` and
 `POST /reset-password` handle the six-digit email code.
 
+Course removal works on standalone MongoDB for slotless selections. Removing a
+course with assigned teaching slots requires replica-set transactions so that
+schedule changes and seat releases commit together. An optional isolated local
+setup is provided in `compose.mongo-rs.yml`; it does not convert the existing
+database. See [requirement 72 and setup](docs/draft-course-removal.md).
+
 ## Student Directory
 
 Requirements 6-9 now use authenticated student list/detail APIs, search, all eight
@@ -70,3 +76,22 @@ may download a MongoDB test binary.
 From `client/`, run `npm test`, `npm run lint`, and `npm run build`.
 Production hosting must route `/api` to the backend and serve `index.html` for
 frontend deep links; the Vite development proxy is not a production proxy.
+
+## Advising Hours And Saved Drafts
+
+Requirements 73-74 add the credit-hour breakdown and resumption of existing,
+automatically persisted drafts. Required extra hours remain separate from
+unavailable financial activation. Draft creation and mandatory selection remain
+Group 3's responsibility; no development-data seeding command is included.
+See [behavior, ownership boundaries, and checks](docs/advising-hours-drafts.md).
+
+## Extra-Hours Payments
+Requirements 88, 90-94 and 97-102, 127 let advising students pay approved extra hours
+from their wallet or a sandbox payment gateway, or add them to their next installment,
+and let Coordinators and Administrators search, export, refund and cancel the charges.
+The gateway is Stripe test mode when `STRIPE_SECRET_KEY` is set in `server/.env`, and a
+simulated in-app gateway otherwise. Card details are entered only on the gateway, never in Diwan.
+
+## License
+The payment gateway uses [Stripe](https://stripe.com) in test mode through its public API.
+Stripe's client libraries are released under the Apache License 2.0.

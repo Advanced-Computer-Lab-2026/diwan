@@ -3,6 +3,7 @@ import { CircleCheck, CircleX, Undo2 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import ExtraHoursRequestDetails from '../components/extra-hours-request-details.jsx';
+import ExtraHoursSettlementPanel from '../components/extra-hours-settlement-panel.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
@@ -83,6 +84,7 @@ export default function ExtraHoursRequestDetailPage() {
                 <div className="detail-item"><dt className="detail-label">Settlement status</dt><dd className="detail-value"><StatusBadge status={request.settlementStatus} /></dd></div>
               </dl>
             </section>
+            <ExtraHoursSettlementPanel request={request} />
             <ExtraHoursRequestDetails request={{ ...request, history: request.history.map((entry, index) => ({ ...entry, key: index })) }} />
           </>
         )}

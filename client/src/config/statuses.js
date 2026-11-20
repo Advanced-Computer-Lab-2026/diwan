@@ -1,7 +1,7 @@
 // The badge colour of every status label in the requirements. Labels are written exactly as in
 // docs/functional_requirements.md. Add new labels here instead of choosing a tone in a page.
 //   success: finished well          info: in progress, waiting on the student or the system
-//   warning: needs someone to act, or was refused     neutral: closed or inactive
+//   warning: needs someone to act   danger: was refused     neutral: closed or inactive
 export const STATUS_TONES = Object.freeze({
   // Schedules and workflow (req 6, 31, 80-82)
   'Not Started': 'warning',
@@ -31,7 +31,7 @@ export const STATUS_TONES = Object.freeze({
   Submitted: 'info',
   Approved: 'success',
   Accepted: 'success',
-  Rejected: 'warning',
+  Rejected: 'danger',
   Withdrawn: 'neutral',
 
   // Payments and financial records (req 90-102)
@@ -39,6 +39,8 @@ export const STATUS_TONES = Object.freeze({
   Failed: 'warning',
   Cancelled: 'neutral',
   Refunded: 'neutral',
+  'Refund requested': 'warning',
+  'Cancellation requested': 'warning',
 
   // Publication and accounts
   Published: 'success',
