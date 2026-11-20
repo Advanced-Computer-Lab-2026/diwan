@@ -29,6 +29,7 @@ import exitExamRequestRoutes from './routes/exit-exam-request-routes.js';
 import paymentRoutes from './routes/payment-routes.js';
 import financialRecordRoutes from './routes/financial-record-routes.js';
 import slotChangeRequestRoutes from './routes/slot-change-request-routes.js';
+import scheduleActivityRoutes from './routes/schedule-activity-routes.js';
 
 const app = express();
 
@@ -71,4 +72,5 @@ app.use('/api/exit-exam-requests', exitExamRequestRoutes);
 app.use('/api/payments', paymentRoutes);
 app.use('/api/financial-records', financialRecordRoutes);
 app.use('/api/slot-change-requests', slotChangeRequestRoutes);
+app.use('/api/schedule-activity', scheduleActivityRoutes);
 export default app;
