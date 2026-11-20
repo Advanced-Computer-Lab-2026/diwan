@@ -26,8 +26,11 @@ export const latestCourseRecords = (records) => {
   return [...latestByCourse.values()];
 };
 
-export const mandatoryCandidates = (records) =>
-  latestCourseRecords(records).filter(({ result }) => ['failed', 'unattended'].includes(result));
+export const mandatoryCandidates = (records, removedCourseIds = []) => {
+  const removed = new Set(removedCourseIds.map((id) => String(id).toLowerCase()));
+  return latestCourseRecords(records).filter((record) =>
+    ['failed', 'unattended'].includes(record.result) && !removed.has(courseKey(record).toLowerCase()));
+};
 
 export const candidateDto = (record, major) => {
   const course = record.courseId ?? record.course;

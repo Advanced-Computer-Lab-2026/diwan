@@ -1,0 +1,42 @@
+.slot-change-request-field { display: grid; gap: var(--space-2); }
+.slot-change-request-field textarea { min-height: 96px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; resize: vertical; }
+.slot-change-request-form { display: grid; gap: var(--space-3); margin-top: var(--space-4); }
+.slot-change-request-form .button-primary { justify-self: start; }
+.slot-change-request-list { display: flex; flex-direction: column; gap: var(--space-3); margin: 0; padding: 0; list-style: none; }
+.slot-change-request-card { display: grid; gap: var(--space-2); padding: var(--space-3); border: 1px solid var(--border); border-radius: 7px; }
+.slot-change-request-card header { display: flex; justify-content: space-between; align-items: flex-start; gap: var(--space-3); }
+.slot-change-request-card h3 { margin: 0; font-size: 13px; }
+.slot-change-request-card ul { margin: 0; padding-left: var(--space-4); color: var(--muted); }
+.slot-change-request-card p { margin: 0; }
+.slot-change-request-date-filters { display: flex; flex-wrap: wrap; gap: var(--space-3); margin: var(--space-3) 0; }
+.slot-change-request-date-filters > div { display: grid; gap: var(--space-2); }
+.slot-change-request-date-filters input, .slot-change-request-field select { min-height: 36px; padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; }
+.slot-change-options { display: flex; flex-direction: column; gap: var(--space-2); margin: var(--space-4) 0 0; padding: 0; border: 0; }
+.slot-change-options legend { margin-bottom: var(--space-2); font-size: 13px; font-weight: 600; }
+.slot-change-option { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: var(--space-3); align-items: start; padding: var(--space-3); border: 1px solid var(--border); border-radius: 7px; }
+.slot-change-option span { display: grid; gap: var(--space-1); }
+.slot-change-option:has(input:checked) { border-color: var(--teal); background: var(--teal-light); }
+.slot-change-option-blocked { border-color: var(--danger); }
+.slot-change-confirm { display: grid; gap: var(--space-3); margin: var(--space-3) 0; }
+.slot-change-confirm div { display: grid; gap: var(--space-1); }
+.slot-change-confirm dt { color: var(--muted); font-size: 11px; font-weight: 600; }
+.slot-change-confirm dd { margin: 0; }
+.slot-change-confirm ul { margin: var(--space-1) 0 0; padding-left: var(--space-4); color: var(--text); }
+.slot-change-page .panel-header { flex-wrap: wrap; align-items: flex-start; gap: var(--space-3); }
+.slot-change-legend { display: flex; flex-wrap: wrap; gap: var(--space-4); margin: 0 0 var(--space-3); padding: 0; list-style: none; color: var(--text); font-size: 12px; }
+.slot-change-legend li { display: flex; align-items: center; gap: var(--space-2); }
+.slot-change-swatch { width: 16px; height: 16px; flex: none; border: 2px solid var(--border); border-radius: 4px; background: var(--surface); }
+.slot-change-swatch-requested { background: var(--warning-light); border-color: var(--warning); }
+.slot-change-swatch-replacement { background: var(--teal-light); border-color: var(--teal); }
+.slot-change-page .grid-box-week { background: var(--surface); border-color: var(--border); color: var(--muted); }
+.slot-change-page .grid-box-week .course-code { color: var(--text); }
+.slot-change-page .grid-box-current { background: var(--warning-light); border: 2px solid var(--warning); color: var(--text); }
+.slot-change-page .grid-box-replacement { background: var(--teal-light); border: 2px solid var(--teal); color: var(--text); }
+.slot-change-page .grid-box-current .course-code, .slot-change-page .grid-box-current .grid-box-room, .slot-change-page .grid-box-replacement .course-code, .slot-change-page .grid-box-replacement .grid-box-room { color: var(--text); }
+@media (max-width: 850px) { .slot-change-request-field { min-width: 0; } }
+@media (max-width: 850px) { .slot-change-request-date-filters { gap: var(--space-2); } }
+@media (max-width: 600px) { .slot-change-request-field textarea { width: 100%; } }
+@media (max-width: 600px) { .slot-change-request-date-filters { display: grid; grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .slot-change-request-card header { display: grid; } }
+@media (max-width: 600px) { .slot-change-option { grid-template-columns: 1fr; } }
+@media (max-width: 600px) { .slot-change-legend { display: grid; gap: var(--space-2); } }

@@ -351,7 +351,7 @@ test('advising drafts API on isolated standalone MongoDB', { timeout: 120000 }, 
   await t.test('uses strict resource allowlists and leaves all documents, counters, finances and history untouched', async () => {
     const slot = await makeSlot(offering);
     const template = await ScheduleTemplate.create({
-      termId: winter._id, major: 'CS', semester: 8, studyGroup: 1, slotIds: [slot._id], createdBy: coordinator._id,
+      termId: winter._id, major: 'CS', semester: 8, lectureGroup: 1, tutorialGroup: 1, slotIds: [slot._id], createdBy: coordinator._id,
     });
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
       slotIds: [slot._id], courseIds: [candidate._id], templateId: template._id,

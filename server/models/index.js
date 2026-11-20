@@ -22,3 +22,6 @@ import './extra-hours-request.js';
 import './exit-exam-request.js';
 import './payment.js';
 import './deferred-charge.js';
+import './swap-request.js';
+import './slot-change-request.js';
+import './graduation-plan.js';
