@@ -15,6 +15,7 @@ function validateBachelorProject(data, studentId) {
       || ![null, 'Draft', 'Ready for Student Review', 'Processed'].includes(term.status)
       || !(term.version === null || (Number.isInteger(term.version) && term.version >= 0))
       || typeof term.selected !== 'boolean' || typeof term.canEdit !== 'boolean'
+      || (term.selectionIssue !== undefined && typeof term.selectionIssue !== 'string')
       || !(term.advisingDeadline === null || typeof term.advisingDeadline === 'string')
       || !(term.selectedAt === null || typeof term.selectedAt === 'string')
       || !Array.isArray(term.companions?.courses) || term.companions.courses.some((course) => !isCourse(course)

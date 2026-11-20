@@ -440,7 +440,7 @@ test('eligible course API on isolated MongoDB', async (t) => {
     const offering = await offer(course);
     const slot = await makeSlot(offering, { maxCapacity: 30, assignedCount: 30 });
     const template = await ScheduleTemplate.create({
-      termId: winter._id, major: 'CS', semester: 8, studyGroup: 1, slotIds: [slot._id], createdBy: coordinator._id,
+      termId: winter._id, major: 'CS', semester: 8, lectureGroup: 1, tutorialGroup: 1, slotIds: [slot._id], createdBy: coordinator._id,
     });
     await makeSchedule({
       templateId: template._id, slotIds: [slot._id], courseIds: [course._id],

@@ -72,3 +72,7 @@ export const setPublication = (user, { termId, publish, offeringIds }) => {
   }
   return request('/publish', { method: 'PATCH', body: { termId, publish, offeringIds: [...new Set(offeringIds)] } });
 };
+
+// POST /api/course-offerings/duplicate (Req 24): copies a previous term's offerings into termId as drafts
+export const duplicateCourseOfferings = (user, { sourceAcademicYear, sourceSeason, termId }) =>
+  request('/duplicate', { method: 'POST', body: { sourceAcademicYear, sourceSeason, termId } });

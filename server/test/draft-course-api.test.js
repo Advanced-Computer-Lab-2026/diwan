@@ -447,7 +447,7 @@ test('draft course API on isolated MongoDB', async (t) => {
     await Course.updateOne({ _id: candidate._id }, { $set: { type: 'elective' } });
     await attempt(candidate, 'current');
     const template = await ScheduleTemplate.create({
-      termId: winter._id, major: 'CS', semester: 8, studyGroup: 1, slotIds: [selectedSlot._id], createdBy: coordinator._id,
+      termId: winter._id, major: 'CS', semester: 8, lectureGroup: 1, tutorialGroup: 1, slotIds: [selectedSlot._id], createdBy: coordinator._id,
     });
     await StudentSchedule.updateOne({ _id: schedule._id }, { $set: {
       templateId: template._id, slotIds: [selectedSlot._id], courseIds: [selected._id],

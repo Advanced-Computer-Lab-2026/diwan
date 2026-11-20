@@ -85,7 +85,7 @@ test('Sprint 1 offering API on isolated standalone MongoDB', async (t) => {
   });
   const schedule = (slotIds) => StudentSchedule.create({ studentId: new mongoose.Types.ObjectId(), termId: winter._id, slotIds });
   const template = (slotIds) => ScheduleTemplate.create({
-    termId: winter._id, major: 'CS', semester: 3, studyGroup: 1, slotIds, createdBy: admin._id,
+    termId: winter._id, major: 'CS', semester: 3, lectureGroup: 1, tutorialGroup: 1, slotIds, createdBy: admin._id,
   });
 
   await t.test('admin-only access', async () => {

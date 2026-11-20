@@ -56,7 +56,7 @@ export default function StudentEligibleCoursesPage() {
   return <section className="page-stack" aria-label="Student eligible courses">
     <UnsavedChangesGuard dirty={false} busy={saving} />
     <PageHeading eyebrow="Student record" title="Eligible courses"
-      description="Review selected and eligible courses in any term. Add or remove courses in an existing Draft during an open advising period when the action's requirements are met."
+      description="Review selected and eligible courses and preview their weekly slot groups in any term; permitted course and slot changes save immediately in an existing Draft."
       backTo={withResultsUrl(`/students/${encodeURIComponent(studentId)}`, returnTo)} backLabel="Back to student details" />
     <div className="notice">
       <p>Completed courses, mandatory courses and courses with unmet prerequisites are excluded. Prerequisites are checked against passed academic results.</p>

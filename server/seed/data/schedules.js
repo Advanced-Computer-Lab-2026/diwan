@@ -1,14 +1,15 @@
 // Seed data for the schedule views (reqs 31-33, 49): the CS semester 5 offerings in the Winter term,
-// a published template for study group 1 and a few student schedules in every status.
+// published templates for Group 1 · Tutorial 1 and Group 2 · Tutorial 22, and student schedules in every status.
 
 // GUC periods, as on the weekly grid
 const PERIODS = { 1: ['08:15', '09:45'], 2: ['10:00', '11:30'], 3: ['11:45', '13:15'], 4: ['13:45', '15:15'], 5: ['15:45', '17:15'] };
 const at = (day, period, room) => ({ day, startTime: PERIODS[period][0], endTime: PERIODS[period][1], room });
 
-// Every tutorial and lab belongs to lecture group 1, so study group N = Lecture 1 + Tutorial N (+ Lab N)
-const lecture = (sessions) => ({ type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions });
-const tutorial = (groupNumber, sessions) => ({ type: 'Tutorial', groupNumber, lectureGroup: 1, maxCapacity: 25, sessions });
-const lab = (groupNumber, sessions) => ({ type: 'Lab', groupNumber, lectureGroup: 1, maxCapacity: 20, sessions });
+// GUC groups: Group 1 = Lecture 1 with Tutorials 1 and 2; Group 2 = Lecture 2 with Tutorial 22.
+// Lab N goes with Tutorial N. A student's group is Lecture L + Tutorial T (+ Lab T)
+const lecture = (sessions, groupNumber = 1) => ({ type: 'Lecture', groupNumber, maxCapacity: 120, sessions });
+const tutorial = (groupNumber, sessions, lectureGroup = 1) => ({ type: 'Tutorial', groupNumber, lectureGroup, maxCapacity: 25, sessions });
+const lab = (groupNumber, sessions, lectureGroup = 1) => ({ type: 'Lab', groupNumber, lectureGroup, maxCapacity: 20, sessions });
 
 // Only used when seed.js has not already created a Winter term
 export const term = {
@@ -38,6 +39,8 @@ export const offerings = [
       lecture([at('Saturday', 1, 'H13')]),
       tutorial(1, [at('Saturday', 3, 'C6.201')]),
       tutorial(2, [at('Saturday', 4, 'C6.207')]),
+      lecture([at('Tuesday', 1, 'H15')], 2),
+      tutorial(22, [at('Tuesday', 3, 'C6.301')], 2),
     ],
   },
   {
@@ -47,6 +50,8 @@ export const offerings = [
       lecture([at('Saturday', 2, 'H13')]),
       tutorial(1, [at('Saturday', 4, 'C6.202')]),
       tutorial(2, [at('Saturday', 3, 'C6.208')]),
+      lecture([at('Tuesday', 4, 'H15')], 2),
+      tutorial(22, [at('Tuesday', 5, 'C6.302')], 2),
     ],
   },
   {
@@ -58,6 +63,9 @@ export const offerings = [
       tutorial(2, [at('Sunday', 4, 'C6.209')]),
       lab(1, [at('Sunday', 4, 'C7.301')]),
       lab(2, [at('Sunday', 3, 'C7.302')]),
+      lecture([at('Wednesday', 3, 'H15')], 2),
+      tutorial(22, [at('Wednesday', 4, 'C6.303')], 2),
+      lab(22, [at('Wednesday', 5, 'C7.303')], 2),
     ],
   },
   {
@@ -67,6 +75,8 @@ export const offerings = [
       lecture([at('Sunday', 2, 'H14')]),
       tutorial(1, [at('Monday', 3, 'C6.204')]),
       tutorial(2, [at('Monday', 4, 'C6.210')]),
+      lecture([at('Thursday', 1, 'H15')], 2),
+      tutorial(22, [at('Thursday', 2, 'C6.304')], 2),
     ],
   },
   {
@@ -76,6 +86,8 @@ export const offerings = [
       lecture([at('Monday', 1, 'H13')]),
       tutorial(1, [at('Monday', 4, 'C6.205')]),
       tutorial(2, [at('Monday', 3, 'C6.211')]),
+      lecture([at('Thursday', 3, 'H15')], 2),
+      tutorial(22, [at('Thursday', 4, 'C6.305')], 2),
     ],
   },
   {
@@ -85,13 +97,17 @@ export const offerings = [
       lecture([at('Monday', 2, 'H13'), at('Wednesday', 1, 'H13')]),
       tutorial(1, [at('Wednesday', 2, 'C6.206')]),
       tutorial(2, [at('Tuesday', 2, 'C6.212')]),
+      lecture([at('Saturday', 5, 'H15'), at('Sunday', 5, 'H15')], 2),
+      tutorial(22, [at('Thursday', 5, 'C6.306')], 2),
     ],
   },
 ].map((offering) => ({ ...offering, eligibleGroups: [{ major: 'CS', semester: 5 }] }));
 
-// Study group 2 is left without a template, so the Coordinator can still create one (req 28)
+// Templates are chosen by tutorial; the lecture group is worked out from it (Tutorial 22 -> Group 2).
+// Tutorial 2 (Group 1) is left without a template, so the Coordinator can still create one (req 28)
 export const templates = [
-  { major: 'CS', semester: 5, studyGroup: 1, students: ['64-10458', '64-10972'] },
+  { major: 'CS', semester: 5, tutorialGroup: 1, students: ['64-10458', '64-10972'] },
+  { major: 'CS', semester: 5, tutorialGroup: 22, students: ['64-18105'] },
 ];
 
 // Advising schedules are built group by group ("<course code> <type> <group number>")
