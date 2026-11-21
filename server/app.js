@@ -31,6 +31,7 @@ import financialRecordRoutes from './routes/financial-record-routes.js';
 import slotChangeRequestRoutes from './routes/slot-change-request-routes.js';
 import graduationPlanRoutes from './routes/graduation-plan-routes.js';
 import calendarRoutes from './routes/calendar-routes.js';
+import advisingDetailsRoutes from './routes/advising-details-routes.js';
 
 const app = express();
 
@@ -75,4 +76,5 @@ app.use('/api/financial-records', financialRecordRoutes);
 app.use('/api/slot-change-requests', slotChangeRequestRoutes);
 app.use('/api/graduation-plans', graduationPlanRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/advising-schedules', advisingDetailsRoutes);
 export default app;
