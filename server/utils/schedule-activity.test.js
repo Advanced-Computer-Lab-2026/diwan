@@ -37,4 +37,6 @@ test('activity CSV has neutral formula cells and quoted commas and quotes', () =
   assert.match(csv, /^Student ID,Student name,Action,Schedule version/);
   assert.match(csv, /64-12345,"Sara, ""Ali""",Reopened,1/);
   assert.match(csv, /"'=HYPERLINK\(""x""\)"/);
+  // Cairo is UTC+2: 23:30 UTC on 2 Nov is 01:30 on 3 Nov, and the role is a readable name
+  assert.match(csv, /,Advisor,2026-11-03 01:30,/);
 });

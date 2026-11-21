@@ -164,6 +164,9 @@ describe('schedule activity history', () => {
     mount('/students/64-12345');
     expect(await screen.findByRole('heading', { name: 'Sara Ali' })).toBeInTheDocument();
     expect(await screen.findByText('Tutorial clash found')).toBeInTheDocument();
+    // The Administrator has no other panels, so the history is right there without a jump button
+    expect(screen.getByRole('region', { name: 'Schedule activity' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Schedule activity' })).not.toBeInTheDocument();
 
     mockApi(administrator, {
       'GET /api/students/64-54321': () => response({
@@ -182,6 +185,25 @@ describe('schedule activity history', () => {
     });
     mount('/students/64-54321');
     expect(await screen.findByText('No schedule activity yet')).toBeInTheDocument();
+  });
+
+  it('gives the coordinator a button that jumps down to the student history', async () => {
+    mockApi(coordinator, {
+      'GET /api/students/64-12345': () => response({
+        student: { id: 'student-1', studentId: '64-12345', fullName: 'Sara Ali', email: 'sara@student.guc.edu.eg', studentType: 'Advising', accountStatus: 'Active' },
+        term: null,
+      }),
+      'GET /api/schedule-activity/students/64-12345': () => response({ items: [entry] }),
+    });
+    mount('/students/64-12345');
+    const button = await screen.findByRole('button', { name: 'Schedule activity' });
+    await screen.findByText('Tutorial clash found');
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
+    fireEvent.click(button);
+    expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    expect(scrollIntoView.mock.contexts[0]).toBe(screen.getByRole('region', { name: 'Schedule activity' }));
+    delete Element.prototype.scrollIntoView;
   });
 
   it('denies the advisor the schedule activity page', async () => {

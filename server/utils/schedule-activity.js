@@ -1,6 +1,13 @@
 import ScheduleActivity from '../models/schedule-activity.js';
 
 const cairoDay = new Intl.DateTimeFormat('en-CA', { timeZone: 'Africa/Cairo' });
+const cairoTime = new Intl.DateTimeFormat('en-GB', { timeZone: 'Africa/Cairo', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
+// "2026-11-18 17:30" in Cairo time: readable, and Excel reads it as a date and time
+const cairoDateTime = (value) => {
+  const date = new Date(value);
+  return `${cairoDay.format(date)} ${cairoTime.format(date)}`;
+};
+const ROLE_LABELS = { advisor: 'Advisor', coordinator: 'Coordinator', admin: 'Administrator' };
 
 export const recordScheduleActivity = async ({
   studentId,
@@ -81,8 +88,8 @@ const CSV_COLUMNS = [
   ['Schedule version', (entry) => entry.scheduleVersion],
   ['Staff name', (entry) => entry.staff?.fullName ?? ''],
   ['Staff email', (entry) => entry.staff?.email ?? ''],
-  ['Staff role', (entry) => entry.staff?.role ?? ''],
-  ['Date and time (ISO)', (entry) => entry.createdAt],
+  ['Staff role', (entry) => (entry.staff ? ROLE_LABELS[entry.staff.role] ?? entry.staff.role : '')],
+  ['Date and time (Cairo)', (entry) => cairoDateTime(entry.createdAt)],
   ['Reopening reason', (entry) => entry.reason ?? ''],
 ];
 

@@ -160,7 +160,7 @@ test('schedule activity API', async (t) => {
     const csv = await call('/api/schedule-activity/export?action=Reopened', coordinator, true);
     assert.equal(csv.status, 200);
     assert.match(csv.headers.get('content-disposition'), /diwan-schedule-activity-.*\.csv/);
-    assert.match(csv.body, /^Student ID,Student name,Action,Schedule version,Staff name,Staff email,Staff role,Date and time \(ISO\),Reopening reason/);
+    assert.match(csv.body, /^Student ID,Student name,Action,Schedule version,Staff name,Staff email,Staff role,Date and time \(Cairo\),Reopening reason/);
     assert.match(csv.body, /"'=HYPERLINK\(""bad""\)"/);
   });
 

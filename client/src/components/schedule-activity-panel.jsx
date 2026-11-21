@@ -8,8 +8,8 @@ import { getStudentScheduleActivities } from '../services/schedule-activity-serv
 export default function ScheduleActivityPanel({ studentId }) {
   const { data, status, error, retry } = useResource(getStudentScheduleActivities, [studentId]);
   return (
-    <section className="panel">
-      <div className="panel-header"><h2>Schedule activity</h2></div>
+    <section className="panel" id="schedule-activity" aria-labelledby="schedule-activity-heading">
+      <div className="panel-header"><h2 id="schedule-activity-heading">Schedule activity</h2></div>
       <ResourceState status={status} error={error} onRetry={retry}>
         {data && (
           <DataTable
