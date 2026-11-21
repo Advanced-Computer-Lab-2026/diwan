@@ -301,6 +301,24 @@ test('advising schedule lifecycle API', async (t) => {
     assert.equal(again.body.lifecycle.reopenHistory[0].reason, 'Another change was needed');
   });
 
+  await t.test('Req 123: processing and reopening are recorded automatically in the schedule activity history', async () => {
+    const student = await makeStudent({ status: 'Ready for Student Review' });
+    assert.equal((await call('PATCH', path(student, 'process'), advisor)).status, 200);
+    assert.equal((await call('PATCH', path(student, 'reopen'), coordinator, { reason: 'A tutorial moved rooms' })).status, 200);
+    assert.equal((await call('PATCH', path(student, 'ready'), advisor)).status, 200);
+    assert.equal((await call('PATCH', path(student, 'process'), coordinator)).status, 200);
+    // A refused action records nothing
+    assert.equal((await call('PATCH', path(student, 'process'), advisor)).status, 409);
+    const history = await call('GET', `/api/schedule-activity/students/${student.studentId}`, coordinator);
+    assert.equal(history.status, 200);
+    // Newest first: each processing gets the next schedule version; a reopening keeps the version and its reason
+    assert.deepEqual(history.body.items.map(({ action, scheduleVersion, staff, reason }) => [action, scheduleVersion, staff.role, reason]), [
+      ['Processed', 2, 'coordinator', null],
+      ['Reopened', 1, 'coordinator', 'A tutorial moved rooms'],
+      ['Processed', 1, 'advisor', null],
+    ]);
+  });
+
   await t.test('lifecycle actions need the advising period to be open', async () => {
     const student = await makeStudent();
     await AcademicTerm.updateOne({ _id: term._id }, { $set: { advisingDeadline: new Date(Date.now() - 2 * day) } });
