@@ -1,0 +1,22 @@
+/* Advising schedule lifecycle (components/schedule-lifecycle-panel.jsx, req 79-82) */
+.schedule-lifecycle-steps { display: flex; gap: var(--space-3); margin: 0 0 var(--space-5); padding: 0; list-style: none; }
+.schedule-lifecycle-step { display: flex; flex: 1; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; color: var(--muted); font-size: 12px; }
+.schedule-lifecycle-step-number { display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; border-radius: 50%; background: var(--surface); border: 1px solid var(--border); font-size: 11px; font-weight: 600; }
+.schedule-lifecycle-step-done { color: var(--teal); }
+.schedule-lifecycle-step-done .schedule-lifecycle-step-number { border-color: var(--teal); color: var(--teal); }
+.schedule-lifecycle-step-current { border-color: var(--teal); background: var(--teal-light); color: var(--text); font-weight: 600; }
+.schedule-lifecycle-step-current .schedule-lifecycle-step-number { border-color: var(--teal); background: var(--teal); color: var(--surface); }
+.schedule-lifecycle-valid { display: flex; align-items: center; gap: var(--space-2); color: var(--teal); font-size: 12px; }
+.schedule-lifecycle-issues-header { display: flex; align-items: center; justify-content: space-between; gap: var(--space-3); }
+.schedule-lifecycle-subtitle { margin: var(--space-4) 0 var(--space-2); font-size: 13px; }
+.schedule-lifecycle-issue-list { display: grid; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.schedule-lifecycle-issue-list li { display: flex; align-items: center; gap: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; font-size: 12px; }
+.schedule-lifecycle-issue-blocking { border-color: var(--warning); background: var(--warning-light); }
+.schedule-lifecycle-issue-blocking svg { color: var(--warning); flex-shrink: 0; }
+.schedule-lifecycle-issue-note svg { color: var(--muted); flex-shrink: 0; }
+.schedule-lifecycle-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
+.schedule-lifecycle-actions .muted { margin-right: auto; }
+.schedule-lifecycle-notice { margin-bottom: var(--space-4); }
+.schedule-lifecycle-reason { width: 100%; min-height: 96px; margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; resize: vertical; }
+@media (max-width: 850px) { .schedule-lifecycle-steps { flex-direction: column; } }
+@media (max-width: 600px) { .schedule-lifecycle-issue-list li { flex-wrap: wrap; } .schedule-lifecycle-actions { justify-content: stretch; } }
