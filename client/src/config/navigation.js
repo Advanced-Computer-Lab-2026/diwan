@@ -1,4 +1,4 @@
-import { Clock, ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
+import { Clock, ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CalendarCheck, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const academicStaff = ['advisor', 'coordinator'];
 
@@ -42,6 +42,7 @@ export function getNavigation(user) {
       { to: '/advisor-assignments', title: 'Advisor assignments', icon: UserRoundCheck, section: 'Advising system' },
       { to: '/schedule-templates', title: 'Schedule templates', icon: CalendarRange, section: 'Scheduling' },
       { to: '/mandatory-course-removals', title: 'Mandatory-course removals', icon: ListChecks, section: 'Requests' },
+      { to: '/schedule-activity', title: 'Schedule activity', icon: CalendarCheck, section: 'Scheduling' },
     );
   }
   if (user.role === 'administrator') {
@@ -50,6 +51,7 @@ export function getNavigation(user) {
       { to: '/catalogue', title: 'Course catalogue', icon: BookOpen, section: 'Administration' },
       { to: '/course-offerings', title: 'Course offerings', icon: Files, section: 'Administration' },
       { to: '/user-accounts', title: 'User accounts', icon: UsersRound, section: 'Administration' },
+      { to: '/schedule-activity', title: 'Schedule activity', icon: CalendarCheck, section: 'Scheduling' },
     );
   }
   if (user.role === 'advising-student') {

@@ -57,6 +57,7 @@ import FinancialRecordDetailPage from './pages/financial-record-detail-page.jsx'
 import SlotChangeRequestsPage from './pages/slot-change-requests-page.jsx';
 import SlotChangeRequestsStaffPage, { SlotChangeRequestDetailPage } from './pages/slot-change-requests-staff-page.jsx';
 import StudentCourseSlotsPage from './pages/student-course-slots-page.jsx';
+import ScheduleActivityPage from './pages/schedule-activity-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -207,6 +208,7 @@ export default function App() {
             <Route element={<RoleGuard roles={['coordinator', 'administrator']} />}>
               <Route path="financial-records" element={<FinancialRecordsPage />} />
               <Route path="financial-records/:recordId" element={<FinancialRecordDetailPage />} />
+              <Route path="schedule-activity" element={<ScheduleActivityPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
