@@ -10,6 +10,7 @@ import BachelorProjectPanel from '../components/bachelor-project-panel.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { updateAccountStatus } from '../services/user-account-service.js';
 import SavedDraftsPanel from '../components/saved-drafts-panel.jsx';
+import AdvisingDetailsPanel from '../components/advising-details-panel.jsx';
 
 const ADVISING_REASON_LABELS = {
   probation: 'Probation', failedCourses: 'Failed courses', unattendedCourses: 'Unattended courses',
@@ -67,6 +68,7 @@ export default function StudentDetailsPage() {
         {['advisor', 'coordinator'].includes(user.role) && student.studentType === 'Advising' && <SchedulingPreferencesPanel studentId={student.studentId} />}
         {canAdvise && <BachelorProjectPanel key={student.studentId} studentId={student.studentId} onSaved={() => setDraftRefresh((current) => current + 1)} />}
         {canAdvise && <SavedDraftsPanel key={`saved-drafts:${student.studentId}:${draftRefresh}`} studentId={student.studentId} returnTo={returnTo} />}
+        {['advisor', 'coordinator', 'administrator'].includes(user.role) && isAdvisingStudent && <AdvisingDetailsPanel studentId={student.studentId} />}
       </>}
     </ResourceState>
   </section>;
