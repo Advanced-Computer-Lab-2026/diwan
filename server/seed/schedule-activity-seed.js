@@ -21,7 +21,8 @@ export const seedScheduleActivity = async ({ termId }) => {
       reason: entry.reason ?? null,
     });
     const date = new Date(entry.date);
-    await ScheduleActivity.updateOne(
+    // createdAt is read-only in Mongoose (timestamps), so write the sample date to the collection directly
+    await ScheduleActivity.collection.updateOne(
       { _id: activity._id },
       { $set: { createdAt: date, updatedAt: date } },
     );

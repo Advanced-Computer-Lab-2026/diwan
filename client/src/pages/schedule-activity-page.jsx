@@ -5,11 +5,10 @@ import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
-import { StatusBadge } from '../components/status-badge.jsx';
+import { ENTRY_COLUMNS, STUDENT_COLUMN } from '../components/schedule-activity-columns.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { exportScheduleActivities, listScheduleActivities } from '../services/schedule-activity-service.js';
-import { formatDateTime } from '../utils/format.js';
 import '../styles/schedule-activity.css';
 
 const FILTER_KEYS = ['q', 'action', 'from', 'to'];
@@ -19,17 +18,8 @@ const ACTION_OPTIONS = [
   { value: 'Reopened', label: 'Reopened' },
 ];
 
-const COLUMNS = [
-  { key: 'studentId', label: 'Student ID', render: (row) => row.student.studentId },
-  { key: 'studentName', label: 'Student name', render: (row) => row.student.fullName },
-  { key: 'action', label: 'Action', render: (row) => <StatusBadge status={row.action} /> },
-  { key: 'scheduleVersion', label: 'Schedule version', render: (row) => row.scheduleVersion },
-  { key: 'staffName', label: 'Staff name', render: (row) => row.staff?.fullName ?? 'Not available' },
-  { key: 'staffEmail', label: 'Staff email', render: (row) => row.staff?.email ?? 'Not available' },
-  { key: 'staffRole', label: 'Staff role', render: (row) => row.staff?.role ?? 'Not available' },
-  { key: 'createdAt', label: 'Date and time', render: (row) => <time dateTime={row.createdAt}>{formatDateTime(row.createdAt)}</time> },
-  { key: 'reason', label: 'Reopening reason', render: (row) => row.reason ?? 'Not available' },
-];
+// Req 123: the student, then the entry (action, version, staff, date and reason)
+const COLUMNS = [STUDENT_COLUMN, ...ENTRY_COLUMNS];
 
 // /schedule-activity (req 123-126)
 export default function ScheduleActivityPage() {

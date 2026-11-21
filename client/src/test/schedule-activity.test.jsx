@@ -65,6 +65,27 @@ describe('schedule activity history', () => {
     expect(within(screen.getByRole('table')).getByText('Reopened')).toBeInTheDocument();
   });
 
+  it('groups the student and staff details, names the role and marks a processing as having no reason', async () => {
+    const processed = { ...entry, id: 'activity-2', action: 'Processed', scheduleVersion: 2, reason: null,
+      staff: { fullName: 'Tarek Hosny', email: 'tarek.hosny@guc.edu.eg', role: 'coordinator' } };
+    mockApi(coordinator, {
+      'GET /api/schedule-activity?page=1': () => response({
+        items: [processed, entry], total: 2, page: 1, pageSize: 25, filterOptions: { actions: ['Processed', 'Reopened'] },
+      }),
+    });
+    mount('/schedule-activity');
+    const table = await screen.findByRole('table');
+    expect(within(table).getAllByRole('columnheader').map((cell) => cell.textContent))
+      .toEqual(['Student', 'Action', 'Version', 'Staff', 'Date and time', 'Reopening reason']);
+    const [, processedRow, reopenedRow] = within(table).getAllByRole('row');
+    expect(processedRow).toHaveTextContent('Sara Ali64-12345');
+    expect(processedRow).toHaveTextContent('Tarek Hosny Coordinatortarek.hosny@guc.edu.eg');
+    expect(within(processedRow).getByLabelText('No reason (not a reopening)')).toHaveTextContent('—');
+    expect(reopenedRow).toHaveTextContent('Advisor');
+    expect(reopenedRow).toHaveTextContent('Tutorial clash found');
+    expect(table).not.toHaveTextContent('Not available');
+  });
+
   it('sends search, action and date filters to the list URL', async () => {
     const fetch = mockApi(coordinator, {
       'GET /api/schedule-activity?q=64-12345&action=Reopened&from=2026-11-01&to=2026-11-30&page=1': () => response({
