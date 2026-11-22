@@ -52,6 +52,10 @@ export const swapPlacements = [
 
 // The completed request already happened, so the placements above are its result:
 // Salma moved from Tutorial 22 into Tutorial 1, and Youssef from Tutorial 1 into Tutorial 22.
+//
+// Two swap windows in the Winter term: the first closed EXPIRED_AFTER_DAYS_AGO days ago, so its open
+// requests expired the next day; the Administrator then extended the swap deadline (req 17; the seed sets
+// it SWAP_WINDOW_DAYS from today), and every later request belongs to that second window.
 export const swapRequests = [
   { scenario: 'A', studentId: '64-10458', currentGroup: 1, desiredGroups: [22], status: 'Open', daysAgo: 1 },
   { scenario: 'B', studentId: '64-18122', currentGroup: 1, desiredGroups: [22, 4], status: 'Open', daysAgo: 2 },
@@ -59,13 +63,15 @@ export const swapRequests = [
   { scenario: 'F', studentId: '64-18120', currentGroup: 4, desiredGroups: [1], status: 'Open', daysAgo: 1 },
   { scenario: 'G', studentId: '64-18123', currentGroup: 22, desiredGroups: [1], status: 'Completed', completedBy: '64-18121', completedGroup: 1, daysAgo: 6 },
   { scenario: 'H', studentId: '64-18125', currentGroup: 4, desiredGroups: [22], status: 'Withdrawn', daysAgo: 8 },
-  // From an earlier swap window that closed before the deadline was moved for this demo
-  { scenario: 'H', studentId: '64-10972', currentGroup: 1, desiredGroups: [4], status: 'Expired', daysAgo: 30 },
-  // Mohamed Asser's history: an expired request, then a completed one that moved him from Tutorial 1 into
-  // Tutorial 22 (Ziad moved the other way and later asked to come back, scenario A)
-  { scenario: 'J', studentId: '64-18105', currentGroup: 1, desiredGroups: [4], status: 'Expired', daysAgo: 28 },
+  // First window: still open when its deadline passed
+  { scenario: 'H', studentId: '64-10972', currentGroup: 1, desiredGroups: [4], status: 'Expired', daysAgo: 17 },
+  // Mohamed Asser's history: a request that expired with the first window, then, in the extended window, one that
+  // moved him from Tutorial 1 into Tutorial 22 (Ziad moved the other way and later asked to come back, scenario A)
+  { scenario: 'J', studentId: '64-18105', currentGroup: 1, desiredGroups: [4], status: 'Expired', daysAgo: 18 },
   { scenario: 'J', studentId: '64-18105', currentGroup: 1, desiredGroups: [22], status: 'Completed', completedBy: '64-10458', completedGroup: 22, daysAgo: 12 },
 ];
 
 // Keeps the Winter swap window open for the demo (seed.js sets it to the term start)
 export const SWAP_WINDOW_DAYS = 14;
+// The first window's deadline: requests from before it that were still open expired the next day
+export const EXPIRED_AFTER_DAYS_AGO = 17;

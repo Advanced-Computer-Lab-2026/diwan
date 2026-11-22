@@ -128,8 +128,8 @@ export const notifyDeferredChargeConfirmed = async ({ student, amount, installme
 export const notifyDeferredChargeCancelled = ({ student, amount, link }) =>
   toAdvisingStudent(student, MESSAGES.deferredChargeCancelled({ amount }), pick(link, '/wallet'));
 
-export const notifyRefundIssued = ({ student, amount, link }) =>
-  toAdvisingStudent(student, MESSAGES.refundIssued({ amount }), pick(link, '/wallet'));
+export const notifyRefundIssued = ({ student, amount, reason, link }) =>
+  toAdvisingStudent(student, MESSAGES.refundIssued({ amount, reason }), pick(link, '/wallet'));
 
 export const notifyGraduationPlanAccepted = ({ student, link = '/my-graduation-plan' }) =>
   toAdvisingStudent(student, MESSAGES.graduationPlanAccepted(), link);

@@ -288,7 +288,7 @@ test('graduation plan API', async (t) => {
     const rejected = await decide(plan, 'Rejected', 'Move CSEN 603 to Summer.');
     assert.equal(rejected.body.plan.status, 'Draft');
     assert.equal(rejected.body.plan.responseNote, 'Move CSEN 603 to Summer.');
-    assert.deepEqual(rejected.body.plan.history.map(({ action }) => action), ['Submitted', 'Rejected']);
+    assert.deepEqual(rejected.body.plan.history.map(({ action }) => action), ['Rejected', 'Submitted']);
     assert.equal((await call('GET', `/api/graduation-plans/${plan.id}`, coordinator)).status, 404);
     assert.equal((await call('GET', '/api/graduation-plans/me', student)).status, 404);
     // Req 117: the student only hears that it is being revised; the advisor gets the coordinator's note

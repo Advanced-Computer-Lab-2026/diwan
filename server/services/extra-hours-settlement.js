@@ -300,6 +300,7 @@ const finishPaidGatewayPayment = async (payment, gatewayReference) => {
   if (!claimed) {
     await Payment.updateOne({ _id: payment._id }, { $set: { status: 'Refunded' } });
     await creditWallet(payment.studentId, payment.amount, `Refund ${payment.reference}: the request was already settled`);
+    await notifyRefundIssued({ student: payment.studentId, amount: payment.amount, reason: 'settled', link: `/my-payments/${payment._id}` });
     return;
   }
   try {
@@ -315,6 +316,7 @@ const finishPaidGatewayPayment = async (payment, gatewayReference) => {
       },
     );
     await creditWallet(payment.studentId, payment.amount, `Refund ${payment.reference}: the advising schedule could not take the courses`);
+    await notifyRefundIssued({ student: payment.studentId, amount: payment.amount, reason: 'notActivated', link: `/my-payments/${payment._id}` });
     throw error;
   }
   await notifyPaymentSucceeded({

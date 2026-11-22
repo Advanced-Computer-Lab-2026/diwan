@@ -9,18 +9,34 @@ import Notification from '../models/notification.js';
 import Student from '../models/student.js';
 import {
   notifyAdvisorAssigned,
+  notifyAdvisorOfOpenSchedules,
+  notifyCoordinatorOfOpenSchedules,
+  notifyDeferredChargeCancelled,
+  notifyDeferredChargeConfirmed,
+  notifyExitExamDecided,
+  notifyExitExamRequested,
+  notifyExtraHoursDecided,
   notifyExtraHoursRequested,
   notifyFinancialReversalRequested,
   notifyGraduationPlanAccepted,
   notifyGraduationPlanDecided,
+  notifyGraduationPlanSubmitted,
+  notifyMandatoryRemovalRequested,
+  notifyPaymentFailed,
   notifyPaymentSucceeded,
+  notifyProbationWarning,
+  notifyRefundIssued,
+  notifyScheduleProcessed,
+  notifyScheduleReadyForReview,
   notifyScheduleReopened,
   notifySlotChangeDecided,
   notifySlotChangeSubmitted,
   notifySlotChangeWithdrawn,
   notifyStudyGroupAssigned,
   notifySwapCompleted,
+  notifySwapExpired,
   notifySwapRequestOpened,
+  schedulePage,
 } from '../utils/notifications.js';
 
 // Reqs 117, 119 and 120: who receives each notification in-app, and which ones are also emailed (AGENTS.md section 6)
@@ -135,6 +151,10 @@ test('notification delivery', async (t) => {
     await reset();
     assert.equal(await notifySlotChangeSubmitted({ student: advising, courseCode: 'CSEN 501' }), 1);
     assert.equal(await notifySlotChangeWithdrawn({ student: advising, courseCode: 'CSEN 501' }), 2);
+    assert.deepEqual(await inbox(advising), [{
+      message: 'Your slot-change request for CSEN 501 was withdrawn. Your schedule was not changed.',
+      link: '/slot-change-requests',
+    }]);
     assert.deepEqual(await inbox(advisor), [
       { message: 'Sara Ali (64-10004) requested a slot change for CSEN 501.', link: '/students/64-10004' },
       { message: 'Sara Ali (64-10004) withdrew their slot-change request for CSEN 501.', link: '/students/64-10004' },
@@ -198,5 +218,274 @@ test('notification delivery', async (t) => {
     delete process.env.SMTP_HOST;
     assert.equal((await inbox(advising)).length, 1);
     assert.match(errors[0], new RegExp(`Notification email to user ${advising._id} failed: SMTP is down`));
+  });
+
+  await t.test('schedulePage encodes a term id and falls back without one', () => {
+    assert.equal(schedulePage(null), '/schedule');
+    assert.equal(schedulePage(undefined), '/schedule');
+    assert.equal(schedulePage('abc 1'), '/schedule?termId=abc%201');
+  });
+
+  await t.test('an expired swap tells only the normal requester and is emailed', async () => {
+    await reset();
+    assert.equal(await notifySwapExpired({ student: requester }), 1);
+    assert.equal(await notifySwapExpired({ student: advising }), 0);
+    await settle();
+    assert.deepEqual(await inbox(requester), [{
+      message: 'Your whole-schedule swap request expired because the swap deadline passed. Your schedule was not changed.',
+      link: '/swaps',
+    }]);
+    assert.equal(emails.length, 1);
+    assert.match(emails[0], /Subject: Diwan: Your swap request expired/);
+  });
+
+  await t.test('study-group assignment opens the term schedule and is emailed', async () => {
+    await reset();
+    const termId = new mongoose.Types.ObjectId();
+    assert.equal(await notifyStudyGroupAssigned({
+      student: requester,
+      group: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 2, termId },
+      fromGroup: 'Group 1 · Tutorial 1',
+    }), 1);
+    await settle();
+    assert.deepEqual(await inbox(requester), [{
+      message: 'You were moved from Group 1 · Tutorial 1 to CS semester 5, Group 1 · Tutorial 2. Your new weekly schedule is ready.',
+      link: `/schedule?termId=${termId}`,
+    }]);
+    assert.equal(emails.length, 1);
+  });
+
+  await t.test('schedule ready, processed and reopened open the term page and are emailed', async () => {
+    await reset();
+    const termId = new mongoose.Types.ObjectId();
+    assert.equal(await notifyScheduleReadyForReview({ student: advising, termId }), 1);
+    assert.equal(await notifyScheduleProcessed({ student: advising, termId }), 1);
+    assert.equal(await notifyScheduleReopened({ student: advising, reason: 'Capacity', termId }), 1);
+    await settle();
+    const page = `/schedule?termId=${termId}`;
+    assert.deepEqual((await inbox(advising)).map((n) => n.link), [page, page, page]);
+    assert.equal(emails.length, 3);
+  });
+
+  await t.test('slot-change decisions cover approve with replacement and reject with a note', async () => {
+    await reset();
+    assert.equal(await notifySlotChangeDecided({
+      student: advising, decision: 'Approved', courseCode: 'CSEN 501', replacement: 'Tutorial group 4',
+    }), 1);
+    assert.equal(await notifySlotChangeDecided({
+      student: advising, decision: 'Rejected', courseCode: 'CSEN 501', responseNote: 'No seats left.',
+    }), 1);
+    await settle();
+    assert.deepEqual((await inbox(advising)).map((n) => n.message), [
+      'Your slot-change request for CSEN 501 was approved. Your schedule now uses Tutorial group 4.',
+      'Your slot-change request for CSEN 501 was rejected. Your schedule was not changed. Note: No seats left.',
+    ]);
+    assert.equal(emails.length, 2);
+  });
+
+  await t.test('extra-hours decisions tell the student whether to pay or that they were rejected', async () => {
+    await reset();
+    assert.equal(await notifyExtraHoursDecided({
+      student: advising, decision: 'Approved', hours: 3, total: 2400, link: '/my-extra-hours-requests/r1',
+    }), 1);
+    assert.equal(await notifyExtraHoursDecided({
+      student: advising, decision: 'Rejected', hours: 3, total: 2400, responseNote: 'Over the limit.',
+    }), 1);
+    await settle();
+    assert.deepEqual(await inbox(advising), [
+      {
+        message: 'Your extra-hours request for 3 credit hours was approved. Choose to pay EGP 2,400.00 now or add it to your next installment.',
+        link: '/my-extra-hours-requests/r1',
+      },
+      {
+        message: 'Your extra-hours request for 3 credit hours was rejected. Note: Over the limit.',
+        link: '/my-extra-hours-requests',
+      },
+    ]);
+    assert.equal(emails.length, 2);
+  });
+
+  await t.test('a failed payment is in-app only and a successful deferral also tells the advisor', async () => {
+    await reset();
+    assert.equal(await notifyPaymentFailed({ student: advising, amount: 1600, link: '/my-payments/p1' }), 1);
+    assert.equal(await notifyDeferredChargeConfirmed({
+      student: advising, amount: 1600, installment: 'the Winter installment', link: '/my-payments/d1',
+    }), 2);
+    await settle();
+    assert.deepEqual(await inbox(advising), [
+      {
+        message: 'Your payment of EGP 1,600.00 did not go through. You were not charged, and you can try again.',
+        link: '/my-payments/p1',
+      },
+      {
+        message: 'EGP 1,600.00 will be added to the Winter installment. Your approved extra hours and courses are now active.',
+        link: '/my-payments/d1',
+      },
+    ]);
+    assert.deepEqual((await inbox(advisor)).map((n) => n.message), [
+      'Sara Ali (64-10004) added EGP 1,600.00 for extra hours to the Winter installment. The hours are now active.',
+    ]);
+    assert.equal(emails.length, 1, 'only the deferral is emailed; a failed payment is in-app only');
+    assert.match(emails[0], /To: student4@student\.guc\.edu\.eg/);
+  });
+
+  await t.test('cancelled charges and refunds cover every refund reason and are emailed', async () => {
+    await reset();
+    assert.equal(await notifyDeferredChargeCancelled({ student: advising, amount: 800, link: '/my-payments/d2' }), 1);
+    assert.equal(await notifyRefundIssued({ student: advising, amount: 800, link: '/my-payments/p2' }), 1);
+    assert.equal(await notifyRefundIssued({ student: advising, amount: 800, reason: 'settled', link: '/my-payments/p3' }), 1);
+    assert.equal(await notifyRefundIssued({ student: advising, amount: 800, reason: 'notActivated', link: '/my-payments/p4' }), 1);
+    await settle();
+    assert.deepEqual((await inbox(advising)).map((n) => n.message), [
+      'The deferred charge of EGP 800.00 was removed from your next installment. The related extra hours were removed from your schedule.',
+      'EGP 800.00 was refunded to your wallet. The related extra hours were removed from your schedule.',
+      'EGP 800.00 was refunded to your wallet because your extra-hours request was already settled another way.',
+      'EGP 800.00 was refunded to your wallet because your advising schedule could not take the courses. Choose how to settle your extra-hours request again.',
+    ]);
+    assert.equal(emails.length, 4);
+  });
+
+  await t.test('an accepted graduation plan tells the student and the submitting advisor', async () => {
+    await reset();
+    assert.equal(await notifyGraduationPlanDecided({
+      student: advising, advisor, decision: 'Accepted', responseNote: 'Looks good.', planId: 'plan-ok',
+    }), 2);
+    await settle();
+    assert.deepEqual(await inbox(advising), [{
+      message: 'Your graduation plan was accepted. You can now view it.',
+      link: '/my-graduation-plan',
+    }]);
+    assert.deepEqual(await inbox(advisor), [{
+      message: 'The graduation plan for Sara Ali (64-10004) was accepted. Note: Looks good.',
+      link: '/graduation-plans/plan-ok',
+    }]);
+    assert.equal(emails.length, 2);
+  });
+
+  await t.test('exit-exam decisions tell the advising student and are emailed', async () => {
+    await reset();
+    assert.equal(await notifyExitExamDecided({
+      student: advising, decision: 'Approved', courseCode: 'MATH 401', link: '/my-exit-exam-requests/e1',
+    }), 1);
+    assert.equal(await notifyExitExamDecided({
+      student: advising, decision: 'Rejected', courseCode: 'MATH 401', responseNote: 'Offered in Summer.',
+    }), 1);
+    await settle();
+    assert.deepEqual((await inbox(advising)).map((n) => n.message), [
+      'Your exit-exam request for MATH 401 was approved. The course can be covered by an exit exam in your graduation plan.',
+      'Your exit-exam request for MATH 401 was rejected. Your advisor will place the course in a term instead. Note: Offered in Summer.',
+    ]);
+    assert.equal(emails.length, 2);
+  });
+
+  await t.test('the probation warning is emailed first and only then saved in-app', async () => {
+    await reset();
+    const previous = { season: 'Winter', academicYear: '2025/2026', gpa: 3.8 };
+    const current = { season: 'Spring', academicYear: '2025/2026', gpa: 3.9 };
+    assert.equal(await notifyProbationWarning({ student: advising, previous, current }), true);
+    assert.equal(await notifyProbationWarning({ student: inactive, previous, current }), false);
+    assert.equal(await notifyProbationWarning({ student: requester, previous, current }), false);
+    await settle();
+    assert.deepEqual(await inbox(advising), [{
+      message: 'You have been on academic probation for two consecutive semesters: Winter 2025/2026 (GPA 3.80) and Spring 2025/2026 (GPA 3.90). If you do not leave probation in the following semester, you may be exposed to termination from the university. Please contact your academic advisor.',
+      link: '/academic-history/64-10004',
+    }]);
+    assert.equal(emails.length, 1);
+    assert.match(emails[0], /Subject: Diwan: Warning: two consecutive semesters on academic probation/);
+    assert.equal((await inbox(inactive)).length, 0);
+  });
+
+  await t.test('a failed probation-warning email is not saved in-app so it can be retried', async () => {
+    await reset();
+    process.env.SMTP_HOST = 'smtp.test';
+    t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async () => { throw new Error('SMTP is down'); } }));
+    assert.equal(await notifyProbationWarning({
+      student: advising,
+      previous: { season: 'Winter', academicYear: '2025/2026', gpa: 3.8 },
+      current: { season: 'Spring', academicYear: '2025/2026', gpa: 3.9 },
+    }), false);
+    delete process.env.SMTP_HOST;
+    assert.equal(await Notification.countDocuments(), 0);
+    assert.match(errors[0], /SMTP is down/);
+  });
+
+  await t.test('an inactive advisor is not assigned a student notification', async () => {
+    await reset();
+    const inactiveAdvisor = await Advisor.create({
+      fullName: 'Inactive', email: 'inactive.advisor@guc.edu.eg', passwordHash, inAdvisingSystem: true, isActive: false,
+    });
+    assert.equal(await notifyAdvisorAssigned({ advisor: inactiveAdvisor, student: advising }), 0);
+    assert.equal(await Notification.countDocuments(), 0);
+  });
+
+  await t.test('coordinator action requests name the advisor and skip inactive coordinators', async () => {
+    await reset();
+    assert.equal(await notifyGraduationPlanSubmitted({
+      student: advising, advisor, link: '/graduation-plans/g1',
+    }), 2);
+    assert.equal(await notifyExitExamRequested({
+      student: advising, advisor, courseCode: 'MATH 401', link: '/exit-exam-requests/e1',
+    }), 2);
+    assert.equal(await notifyMandatoryRemovalRequested({
+      student: advising, advisor, courseCode: 'PHYS 101', link: '/mandatory-courses',
+    }), 2);
+    for (const user of [coordinator, secondCoordinator]) {
+      assert.deepEqual((await inbox(user)).map((n) => n.message), [
+        'Rania Fouad submitted a graduation plan for Sara Ali (64-10004).',
+        'Rania Fouad requested an exit exam in MATH 401 for Sara Ali (64-10004).',
+        'Rania Fouad requested removing PHYS 101 from the mandatory courses of Sara Ali (64-10004).',
+      ]);
+    }
+    assert.equal((await inbox(inactiveCoordinator)).length, 0);
+    await settle();
+    assert.equal(emails.length, 6);
+  });
+
+  await t.test('a coordinator request without an advisor record falls back to An advisor', async () => {
+    await reset();
+    assert.equal(await notifyExtraHoursRequested({ student: advising, hours: 2 }), 2);
+    assert.match((await inbox(coordinator))[0].message, /^An advisor requested 2 credit hours/);
+  });
+
+  await t.test('deadline reminders skip empty lists, removed advisors and non-coordinators', async () => {
+    await reset();
+    const term = { season: 'Winter', academicYear: '2026/2027' };
+    const deadline = new Date('2026-11-09T22:00:00.000Z');
+    assert.equal(await notifyAdvisorOfOpenSchedules({
+      advisor, term, days: 3, deadline, students: [],
+    }), 0);
+    assert.equal(await notifyAdvisorOfOpenSchedules({
+      advisor: removedAdvisor, term, days: 3, deadline, students: [advising],
+    }), 0);
+    assert.equal(await notifyCoordinatorOfOpenSchedules({
+      coordinator, term, days: 3, deadline, openCount: 0, unassignedCount: 0,
+    }), 0);
+    assert.equal(await notifyAdvisorOfOpenSchedules({
+      advisor, term, days: 3, deadline, students: [advising],
+    }), 1);
+    assert.equal(await notifyCoordinatorOfOpenSchedules({
+      coordinator, term, days: 3, deadline, openCount: 2, unassignedCount: 1,
+    }), 1);
+    await settle();
+    assert.equal((await inbox(advisor)).length, 1);
+    assert.equal((await inbox(coordinator)).length, 1);
+    assert.equal(emails.length, 2);
+  });
+
+  await t.test('when the student cannot be notified, their advisor is not told about a payment either', async () => {
+    await reset();
+    assert.equal(await notifyPaymentSucceeded({ student: inactive, amount: 800, method: 'wallet' }), 0);
+    assert.equal(await notifyDeferredChargeConfirmed({
+      student: inactive, amount: 800, installment: 'the Spring installment',
+    }), 0);
+    assert.equal(await Notification.countDocuments(), 0);
+  });
+
+  await t.test('passing an id works the same as passing a loaded document', async () => {
+    await reset();
+    assert.equal(await notifyScheduleProcessed({ student: advising._id }), 1);
+    assert.equal(await notifyAdvisorAssigned({ advisor: advisor._id, student: advising._id }), 1);
+    assert.equal((await inbox(advising)).length, 1);
+    assert.equal((await inbox(advisor)).length, 1);
   });
 });

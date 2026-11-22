@@ -29,6 +29,13 @@ export default function NotificationsPage() {
     }
   }
 
+  // Opening a notification counts as reading it. Navigation does not wait for the request,
+  // and if it fails the notification just stays unread.
+  function handleOpen(notification) {
+    if (notification.isRead) return;
+    notificationService.markAsRead(notification.id).catch(() => {});
+  }
+
   async function handleMarkAllRead() {
     try {
       await notificationService.markAllRead();
@@ -83,7 +90,7 @@ export default function NotificationsPage() {
                     </button>
                   )}
                   {n.link && (
-                    <Link className="button button-quiet" to={n.link} aria-label={`Open: ${n.message}`}>
+                    <Link className="button button-quiet" to={n.link} aria-label={`Open: ${n.message}`} onClick={() => handleOpen(n)}>
                       Open<ArrowRight size={15} aria-hidden="true" />
                     </Link>
                   )}

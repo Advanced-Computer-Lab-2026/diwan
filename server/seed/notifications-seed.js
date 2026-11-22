@@ -9,7 +9,9 @@ import Payment from '../models/payment.js';
 import SemesterGpa from '../models/semester-gpa.js';
 import SlotChangeRequest from '../models/slot-change-request.js';
 import Student from '../models/student.js';
+import AcademicTerm from '../models/academic-term.js';
 import StudentSchedule from '../models/student-schedule.js';
+import SwapRequest from '../models/swap-request.js';
 import User from '../models/user.js';
 import { priceExtraHours } from '../utils/extra-hours-pricing.js';
 import { MESSAGES } from '../utils/notification-messages.js';
@@ -132,11 +134,16 @@ export const seedNotifications = async () => {
     }
   }
 
-  // Req 117: the normal student's group (swap notifications come from the swap seed)
+  // Req 30, 117: the normal student's first group, at the start of the term and before any swap (the swap
+  // notifications come from the swap seed). After a completed swap, the first group is the one it offered.
   const asserSchedule = await StudentSchedule.findOne({ studentId: asser._id, status: 'Processed', templateId: { $ne: null } })
-    .populate('templateId', 'major semester lectureGroup tutorialGroup').lean();
+    .populate('templateId', 'termId major semester lectureGroup tutorialGroup').lean();
   if (asserSchedule) {
-    add(asser, MESSAGES.studyGroupAssigned({ group: asserSchedule.templateId }), schedulePage(asserSchedule.termId), asserSchedule.createdAt);
+    const groupFields = 'termId major semester lectureGroup tutorialGroup';
+    const firstRequest = await SwapRequest.findOne({ studentId: asser._id, termId: asserSchedule.termId }).sort({ createdAt: 1 }).populate('currentTemplateId', groupFields).lean();
+    const term = await AcademicTerm.findById(asserSchedule.termId).select('termStart').lean();
+    const assignedAt = new Date(Math.min(term.termStart.getTime(), (firstRequest?.createdAt ?? asserSchedule.createdAt).getTime() - 86400000));
+    add(asser, MESSAGES.studyGroupAssigned({ group: firstRequest?.currentTemplateId ?? asserSchedule.templateId }), schedulePage(asserSchedule.termId), assignedAt);
   }
 
   // Req 119: the advisor's assigned students and their pending slot-change requests

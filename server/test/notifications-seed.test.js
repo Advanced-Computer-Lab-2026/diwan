@@ -100,6 +100,14 @@ test('seeded notifications open their records', { timeout: 180000 }, async (t) =
     assert.ok(await Notification.exists({ userId: user._id }), `${account} has seeded notifications`);
   }
 
+  // Mohamed Asser's notifications tell his story in order: first group, expired request, completed swap, open swaps
+  const asser = await User.findOne({ studentId: '64-18105' }).lean();
+  const story = (await Notification.find({ userId: asser._id }).sort({ createdAt: 1 }).lean()).map(({ message }) => message);
+  assert.match(story[0], /^You were assigned to CS semester 5, Group 1 · Tutorial 1\./);
+  assert.match(story[1], /^Your whole-schedule swap request expired/);
+  assert.match(story[2], /^Your whole-schedule swap is complete\. You are now in CS semester 5, Group 2 · Tutorial 22/);
+  assert.ok(story.slice(3).every((message) => /^A whole-schedule swap into your group/.test(message)), story.join(' | '));
+
   const problems = [];
   for (const notification of await Notification.find({ link: { $ne: null } }).populate('userId').lean()) {
     const { api, contains, nonEmpty } = apiFor(notification);

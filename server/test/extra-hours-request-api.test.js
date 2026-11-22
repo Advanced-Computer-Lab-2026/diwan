@@ -204,8 +204,8 @@ test('extra-hours request API', async (t) => {
     assert.equal(approved.status, 200);
     assert.equal(approved.body.request.status, 'Approved');
     assert.equal(approved.body.request.settlementStatus, 'Awaiting Payment Choice');
-    assert.deepEqual(approved.body.request.history.map(({ status }) => status), ['Pending', 'Approved', 'Awaiting Payment Choice']);
-    assert.equal(approved.body.request.history[1].note, 'Checked.');
+    assert.deepEqual(approved.body.request.history.map(({ status }) => status), ['Awaiting Payment Choice', 'Approved', 'Pending']);
+    assert.equal(approved.body.request.history.find((entry) => entry.status === 'Approved').note, 'Checked.');
     const schedule = await StudentSchedule.findOne({ studentId: student._id }).lean();
     assert.deepEqual(schedule.courseIds.map(String), [String(baseCourse._id)]);
     assert.ok(await StudentWorkflowEvent.exists({ referenceId: firstId, scope: 'approval', state: 'Resolved' }));

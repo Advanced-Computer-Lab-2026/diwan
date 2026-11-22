@@ -73,6 +73,37 @@ test('decisions say what happened and include the response note when there is on
   );
 });
 
+test('a refund says why the money went back to the wallet', () => {
+  assert.equal(
+    MESSAGES.refundIssued({ amount: 800 }).message,
+    'EGP 800.00 was refunded to your wallet. The related extra hours were removed from your schedule.',
+  );
+  assert.equal(
+    MESSAGES.refundIssued({ amount: 800, reason: 'settled' }).message,
+    'EGP 800.00 was refunded to your wallet because your extra-hours request was already settled another way.',
+  );
+  assert.match(MESSAGES.refundIssued({ amount: 800, reason: 'notActivated' }).message, /could not take the courses\. Choose how to settle/);
+  assert.equal(
+    MESSAGES.refundIssued({ amount: 800, reason: 'unknown' }).message,
+    'EGP 800.00 was refunded to your wallet. The related extra hours were removed from your schedule.',
+  );
+});
+
+test('notes are omitted when empty and singular hours are worded correctly', () => {
+  assert.equal(
+    MESSAGES.slotChangeDecided({ decision: 'Approved', courseCode: 'CSEN 501' }).message,
+    'Your slot-change request for CSEN 501 was approved.',
+  );
+  assert.equal(
+    MESSAGES.extraHoursDecided({ decision: 'Rejected', hours: 1, total: 800, responseNote: '' }).message,
+    'Your extra-hours request for 1 credit hour was rejected.',
+  );
+  assert.equal(
+    MESSAGES.graduationPlanDecided({ student, decision: 'Accepted', responseNote: '' }).message,
+    'The graduation plan for Sara Ali (64-12345) was accepted.',
+  );
+});
+
 test('staff messages name the student with their ID', () => {
   assert.equal(MESSAGES.slotChangeSubmitted({ student, courseCode: 'CSEN 501' }).message, 'Sara Ali (64-12345) requested a slot change for CSEN 501.');
   assert.equal(MESSAGES.advisorAssigned({ student }).message, 'You were assigned Sara Ali (64-12345) as an advising student.');

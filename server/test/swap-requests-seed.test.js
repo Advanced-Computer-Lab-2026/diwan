@@ -84,8 +84,9 @@ test('swap request seed and reset work end to end', async (t) => {
   const coordinator = await Coordinator.create({ fullName: 'Coordinator', email: 'coordinator@guc.edu.eg', passwordHash });
   const day = 86400000;
   await AcademicTerm.create({
-    season: 'Winter', academicYear: '2026/2027', termStart: new Date(Date.now() - 10 * day), termEnd: new Date(Date.now() + 90 * day),
-    teachingStart: new Date(Date.now() - 10 * day), teachingEnd: new Date(Date.now() + 80 * day),
+    // Started a month ago, like the seeded Winter term, so both swap windows fall inside it
+    season: 'Winter', academicYear: '2026/2027', termStart: new Date(Date.now() - 30 * day), termEnd: new Date(Date.now() + 90 * day),
+    teachingStart: new Date(Date.now() - 30 * day), teachingEnd: new Date(Date.now() + 80 * day),
     advisingDeadline: new Date(Date.now() - 5 * day), swapDeadline: new Date(Date.now() - 10 * day), createdBy: admin._id,
   });
   const codes = new Set(offerings.map((offering) => offering.code));
@@ -130,6 +131,13 @@ test('swap request seed and reset work end to end', async (t) => {
     const term = await AcademicTerm.findOne({ season: 'Winter' }).lean();
     assert.ok(term.swapDeadline > new Date());
     assert.deepEqual((await SwapRequest.distinct('status')).sort(), [...SWAP_REQUEST_STATUSES].sort());
+    // Two windows: requests that expired opened and closed before the extended window's first request, inside the term
+    const requests = await SwapRequest.find().lean();
+    const expired = requests.filter((r) => r.status === 'Expired');
+    const later = requests.filter((r) => r.status !== 'Expired');
+    const latestExpiry = Math.max(...expired.map((r) => r.closedAt.getTime()));
+    assert.ok(later.every((r) => r.createdAt.getTime() > latestExpiry), 'no request opens before the first window has closed');
+    assert.ok(expired.every((r) => r.createdAt >= term.termStart && r.createdAt < r.closedAt), 'expired requests opened in the term, before they expired');
     const salma = await Student.findOne({ studentId: '64-18123' }).lean();
     assert.ok(await Notification.exists({ userId: salma._id, message: /^Your whole-schedule swap is complete/ }));
     // Req 117: Mohamed Asser's own history and the open requests he can accept

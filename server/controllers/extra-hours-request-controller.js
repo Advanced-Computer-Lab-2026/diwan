@@ -56,7 +56,8 @@ const extraHoursRequestDto = (request) => {
     decidedAt: request.decidedAt,
     settlementOption: request.settlementOption,
     settlementStatus: request.settlementStatus,
-    history: request.history.map(({ status, actor, note, at }) => ({ status, actor: actor?.fullName ?? null, note, at })),
+    // Newest first, same as other history feeds on the site
+    history: [...request.history].reverse().map(({ status, actor, note, at }) => ({ status, actor: actor?.fullName ?? null, note, at })),
     createdAt: request.createdAt,
     updatedAt: request.updatedAt,
   };

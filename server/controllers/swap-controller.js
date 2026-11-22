@@ -242,7 +242,7 @@ export const listOpenSwapRequests = async (req, res) => {
   const requests = await SwapRequest.find({
     termId: term._id, status: 'Open', desiredTemplateIds: mySchedule.templateId, studentId: { $ne: student._id },
   })
-    .sort({ createdAt: 1, _id: 1 })
+    .sort({ createdAt: -1, _id: -1 })
     .populate('currentTemplateId', GROUP_FIELDS)
     .populate('desiredTemplateIds', GROUP_FIELDS)
     .lean();

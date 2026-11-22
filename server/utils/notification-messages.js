@@ -100,9 +100,13 @@ export const MESSAGES = Object.freeze({
     subject: 'Your deferred charge was cancelled',
     message: `The deferred charge of ${formatEgp(amount)} was removed from your next installment. The related extra hours were removed from your schedule.`,
   }),
-  refundIssued: ({ amount }) => ({
+  // reason is set when the gateway took the money but the hours could not be activated with it
+  refundIssued: ({ amount, reason }) => ({
     subject: 'Your refund was issued',
-    message: `${formatEgp(amount)} was refunded to your wallet. The related extra hours were removed from your schedule.`,
+    message: {
+      settled: `${formatEgp(amount)} was refunded to your wallet because your extra-hours request was already settled another way.`,
+      notActivated: `${formatEgp(amount)} was refunded to your wallet because your advising schedule could not take the courses. Choose how to settle your extra-hours request again.`,
+    }[reason] ?? `${formatEgp(amount)} was refunded to your wallet. The related extra hours were removed from your schedule.`,
   }),
   graduationPlanAccepted: () => ({
     subject: 'Your graduation plan was accepted',
@@ -138,7 +142,6 @@ export const MESSAGES = Object.freeze({
     subject: 'A slot-change request needs your review',
     message: `${formatStudent(student)} requested a slot change for ${courseCode}.`,
   }),
-  // In-app only: for the advisor's information, nothing to decide
   // In-app only: for the advisor's information (AGENTS.md section 6)
   studentPaidForAdvisor: ({ student, amount, method }) => ({
     message: `${formatStudent(student)} paid ${formatEgp(amount)} for extra hours by ${method}. The hours are now active.`,

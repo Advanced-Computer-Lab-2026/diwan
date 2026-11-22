@@ -21,6 +21,14 @@ export function OpenRequests({ tabs, resource, current, ownOpen, onComplete }) {
   const items = resource.data?.items ?? [];
   const selected = items.find((item) => item.id === selectedId) ?? items[0];
 
+  function review(requestId) {
+    setSelectedId(requestId);
+    // Bring the preview into view and remount it (key below) so switching requests is obvious
+    requestAnimationFrame(() => {
+      document.getElementById('swap-open-changes')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    });
+  }
+
   const columns = [
     { key: 'currentGroup', label: 'They offer', render: (row) => swapGroupName(row.currentGroup) },
     { key: 'desiredGroups', label: 'They would accept', render: (row) => swapGroupList(row.desiredGroups) },
@@ -28,11 +36,21 @@ export function OpenRequests({ tabs, resource, current, ownOpen, onComplete }) {
     {
       key: 'view',
       label: <span className="sr-only">Review</span>,
-      render: (row) => (
-        <button type="button" className="button button-quiet" aria-pressed={row.id === selected?.id} onClick={() => setSelectedId(row.id)}>
-          {row.id === selected?.id ? 'Reviewing' : 'Review'}<ArrowRight size={15} aria-hidden="true" />
-        </button>
-      ),
+      render: (row) => {
+        const active = row.id === selected?.id;
+        return (
+          <button
+            type="button"
+            className={`button ${active ? 'button-secondary' : 'button-quiet'}`}
+            aria-pressed={active}
+            aria-current={active ? 'true' : undefined}
+            onClick={() => review(row.id)}
+          >
+            {active ? 'Selected' : 'Review'}
+            <ArrowRight size={15} aria-hidden="true" />
+          </button>
+        );
+      },
     },
   ];
 
@@ -57,12 +75,13 @@ export function OpenRequests({ tabs, resource, current, ownOpen, onComplete }) {
           caption="Swap requests for your group"
           columns={columns}
           rows={items}
+          rowClassName={(row) => (row.id === selected?.id ? 'swap-requests-row-selected' : undefined)}
           emptyTitle="No swap requests for your group yet"
           emptyDescription="A request appears here when a student with exactly your courses asks for your group before the swap deadline. This page refreshes when you come back to it."
         />
       </section>
       {selected && (
-        <>
+        <div key={selected.id} className="swap-requests-preview">
           <section className="panel" aria-labelledby="swap-open-changes">
             <div className="panel-header">
               <h2 id="swap-open-changes">If you accept: you move to {swapGroupName(selected.currentGroup)}</h2>
@@ -86,7 +105,7 @@ export function OpenRequests({ tabs, resource, current, ownOpen, onComplete }) {
               student takes your group. Your courses stay the same. A completed swap cannot be undone.
             </p>
           </ConfirmationDialog>
-        </>
+        </div>
       )}
     </>
   );

@@ -33,7 +33,8 @@ const graduationPlanDto = (plan) => ({
   decidedBy: plan.decidedBy?.fullName ?? null,
   decidedAt: plan.decidedAt,
   responseNote: plan.responseNote,
-  history: plan.history.map(({ action, note, at }) => ({ action, note, at })),
+  // Newest first, same as other history feeds on the site
+  history: [...plan.history].reverse().map(({ action, note, at }) => ({ action, note, at })),
   createdAt: plan.createdAt,
   updatedAt: plan.updatedAt,
 });

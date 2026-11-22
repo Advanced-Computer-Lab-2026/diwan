@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { Download } from 'lucide-react';
+import { ArrowUpFromLine } from 'lucide-react';
 import { useSearchParams } from 'react-router-dom';
 import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
@@ -74,7 +74,7 @@ export default function ScheduleActivityPage() {
         backLabel="Back to overview"
         actions={(
           <button type="button" className="button button-primary" onClick={download} disabled={exporting || invalidRange || !data?.total}>
-            <Download size={16} aria-hidden="true" />{exporting ? 'Exporting...' : 'Export history'}
+            <ArrowUpFromLine size={16} aria-hidden="true" />{exporting ? 'Exporting...' : 'Export history'}
           </button>
         )}
       />

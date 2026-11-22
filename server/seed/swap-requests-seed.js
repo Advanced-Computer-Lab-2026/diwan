@@ -11,7 +11,7 @@ import { MESSAGES } from '../utils/notification-messages.js';
 import { schedulePage } from '../utils/notifications.js';
 import { releaseSeats, takeSeats } from '../utils/seats.js';
 import { buildGroupSchedule } from '../utils/template-rules.js';
-import { SWAP_WINDOW_DAYS, swapPlacements, swapRequests, swapStudents, tutorialFourSlots } from './data/swap-requests.js';
+import { EXPIRED_AFTER_DAYS_AGO, SWAP_WINDOW_DAYS, swapPlacements, swapRequests, swapStudents, tutorialFourSlots } from './data/swap-requests.js';
 
 const DAY = 86400000;
 const MAJOR = 'CS';
@@ -75,7 +75,9 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
   for (const { studentId, currentGroup, desiredGroups, status, completedBy, completedGroup, daysAgo = 0 } of swapRequests) {
     const student = await findStudent(studentId);
     const createdAt = new Date(Date.now() - daysAgo * DAY);
-    const closedAt = status === 'Open' ? null : new Date(createdAt.getTime() + DAY);
+    // An expired request closes the day after the first window's deadline; the others a day after they opened
+    const closedAt = status === 'Open' ? null
+      : new Date(status === 'Expired' ? Date.now() - (EXPIRED_AFTER_DAYS_AGO - 1) * DAY : createdAt.getTime() + DAY);
     const completer = completedBy ? await findStudent(completedBy) : null;
     const [request] = await SwapRequest.insertMany([{
       studentId: student._id,
