@@ -267,8 +267,8 @@ export const decideGraduationPlan = async (req, res) => {
   // Req 117: the student is told about the decision; the Advisor is told too
   await notify(student._id, decision === 'Accepted'
     ? 'Your graduation plan was accepted.'
-    : 'Your graduation plan was returned to your Advisor for changes.');
-  await notify(plan.createdBy, `${student.fullName} (${student.studentId}): the graduation plan was ${decision.toLowerCase()}.`);
+    : 'Your graduation plan was returned to your Advisor for changes.', { email: 'Your graduation plan was decided' });
+  await notify(plan.createdBy, `${student.fullName} (${student.studentId}): the graduation plan was ${decision.toLowerCase()}.`, { email: 'A graduation plan was decided' });
   return sendPlan(res, plan._id);
 };
 

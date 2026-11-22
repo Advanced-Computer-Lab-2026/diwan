@@ -135,7 +135,7 @@ export const markScheduleReady = async (req, res) => {
   const updated = await moveSchedule(schedule, 'Draft', { $set: { status: 'Ready for Student Review' } });
   if (!updated) throw new AppError(409, CHANGED_MESSAGE);
   await StudentWorkflowEvent.create({ studentId: student._id, termId: term._id, scope: 'validation', state: 'Valid' });
-  await notify(student._id, 'Your schedule is ready for your review. You can view it and request a slot change before it is processed.');
+  await notify(student._id, 'Your schedule is ready for your review. You can view it and request a slot change before it is processed.', { email: 'Your schedule is ready for review' });
   return respond(res, student, term, updated);
 };
 
@@ -164,7 +164,7 @@ export const processSchedule = async (req, res) => {
   }
   // Req 123: every processing is recorded automatically, with the next schedule version
   await recordScheduleActivity({ studentId: student._id, termId: term._id, action: 'Processed', staffId: req.user._id });
-  await notify(student._id, 'Your schedule has been processed. You can now view and download your final schedule.');
+  await notify(student._id, 'Your schedule has been processed. You can now view and download your final schedule.', { email: 'Your schedule has been processed' });
   return respond(res, student, term, updated);
 };
 
@@ -184,6 +184,6 @@ export const reopenSchedule = async (req, res) => {
   await StudentWorkflowEvent.create({ studentId: student._id, termId: term._id, scope: 'scheduleLifecycle', state: 'Reopened' });
   // Req 123: every reopening is recorded automatically, with its reason
   await recordScheduleActivity({ studentId: student._id, termId: term._id, action: 'Reopened', staffId: req.user._id, reason: entry.reason });
-  await notify(student._id, `Your processed schedule was reopened for changes: ${entry.reason}`);
+  await notify(student._id, `Your processed schedule was reopened for changes: ${entry.reason}`, { email: 'Your schedule was reopened' });
   return respond(res, student, term, updated);
 };

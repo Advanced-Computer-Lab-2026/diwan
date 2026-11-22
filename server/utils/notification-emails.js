@@ -7,9 +7,11 @@ import sendEmail from './send-email.js';
 //
 // | Recipient   | Emailed                                                                | In-app only                        |
 // | ----------- | ---------------------------------------------------------------------- | ---------------------------------- |
-// | Student     | schedule assigned or moved, new advisor, slot-change decision,         | own slot-change withdrawal         |
-// |             | exit-exam decision, refund or cancelled charge                         |                                    |
-// | Advisor     | assigned a student, a student's slot-change request (needs action)     | a student paid or deferred         |
+// | Student     | schedule assigned, moved, ready for review, processed or reopened;     | own slot-change withdrawal         |
+// |             | swap completed or expired; new advisor; slot-change, exit-exam and     |                                    |
+// |             | graduation-plan decisions; refund or cancelled charge                  |                                    |
+// | Advisor     | assigned a student, a student's slot-change request (needs action),    | a student paid or deferred         |
+// |             | a decision on a graduation plan they submitted                         |                                    |
 // | Coordinator | a request that needs action (e.g. an extra-hours charge cancellation)  |                                    |
 // | Admin       | a lecture-pairing time conflict                                        |                                    |
 //

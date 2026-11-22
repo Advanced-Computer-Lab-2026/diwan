@@ -102,7 +102,7 @@ const expireSwapRequests = async () => {
     await StudentWorkflowEvent.create({
       studentId: expired.studentId, termId: expired.termId, scope: 'swap', referenceId: String(expired._id), state: 'Expired',
     });
-    await notify(expired.studentId, 'Your swap request expired because the swap deadline passed.');
+    await notify(expired.studentId, 'Your swap request expired because the swap deadline passed.', { email: 'Your swap request expired' });
   }
 };
 
@@ -336,7 +336,7 @@ export const completeSwapRequest = async (req, res) => {
     { studentId: student._id, termId: request.termId, scope: 'swap', referenceId: String(request._id), state: 'Completed' },
   ]);
   const completed = await populateGroups(SwapRequest.findById(request._id)).lean();
-  await notify(request.studentId, `Your swap request was completed. You are now in ${groupName(completed.completedTemplateId)}.`);
+  await notify(request.studentId, `Your swap request was completed. You are now in ${groupName(completed.completedTemplateId)}.`, { email: 'Your swap was completed' });
 
   return res.json({ swapRequest: swapRequestDto(completed, student._id) });
 };
