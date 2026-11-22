@@ -1,6 +1,6 @@
-import { useId, useRef, useState } from 'react';
-import { Download, Printer, Search } from 'lucide-react';
-import { useNavigate, useParams } from 'react-router-dom';
+import { useEffect, useId, useRef, useState } from 'react';
+import { CalendarSync, Download, Printer, Search } from 'lucide-react';
+import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -9,6 +9,7 @@ import SchedulingPreferencesPanel from '../components/scheduling-preferences-pan
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
+import { connectGoogleCalendar } from '../services/calendar-service.js';
 import { downloadSchedule } from '../services/schedule-pdf.js';
 import { getMySchedule, getStudentSchedule } from '../services/schedule-service.js';
 import '../styles/schedule.css';
@@ -17,6 +18,25 @@ const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
 const PREFERENCE_ROLES = ['advisor', 'coordinator'];
 const STATUS_TONES = { Processed: 'success', 'Ready for Student Review': 'info', Draft: 'warning' };
 const TYPE_TONES = { Lecture: 'info', Tutorial: 'success', Lab: 'warning' };
+
+// Req 116: the server returns from Google with a fixed code; the text lives here, never in the address
+const CALENDAR_SYNC_ERRORS = {
+  CONNECTION_CANCELLED: 'Google Calendar was not connected, so nothing was added.',
+  CONNECTION_EXPIRED: 'This calendar connection has expired. Please try again.',
+  CALENDAR_PERMISSION_DENIED: 'Please allow Diwan to manage your calendar events to sync your schedule.',
+  SCHEDULE_NOT_PROCESSED: 'Your schedule can be added to your calendar once it is processed.',
+};
+
+function calendarSyncResult(params) {
+  if (params.get('calendarSync') === 'success') {
+    const events = Number.parseInt(params.get('events'), 10) || 0;
+    return { ok: true, text: `Your schedule was added to Google Calendar as ${events} weekly ${events === 1 ? 'event' : 'events'}. Sync again after any schedule change.` };
+  }
+  if (params.get('calendarSync') === 'error') {
+    return { ok: false, text: CALENDAR_SYNC_ERRORS[params.get('reason')] ?? 'Your schedule could not be added to Google Calendar. Please try again.' };
+  }
+  return null;
+}
 
 // /schedule: a student's own schedule, or the student lookup for staff (req 31)
 // /students/:studentId/schedule: the staff view of one student's schedule (req 31)
@@ -89,8 +109,22 @@ function ScheduleView({ studentId }) {
   );
   const [selectedCode, setSelectedCode] = useState(null);
   const [pdfState, setPdfState] = useState('idle');
+  const { user } = useAuth();
+  const [searchParams, setSearchParams] = useSearchParams();
+  const [syncing, setSyncing] = useState(false);
+  const [syncError, setSyncError] = useState('');
+  // Read once, so the message stays on screen after the result code is removed from the address
+  const [syncResult, setSyncResult] = useState(() => (studentId ? null : calendarSyncResult(searchParams)));
   const details = useRef(null);
   const loaded = status === 'success' && view;
+
+  // Req 116: drop the result code from the address, so a refresh does not show the message again
+  useEffect(() => {
+    if (!searchParams.has('calendarSync')) return;
+    const next = new URLSearchParams(searchParams);
+    ['calendarSync', 'events', 'reason'].forEach((key) => next.delete(key));
+    setSearchParams(next, { replace: true });
+  }, [searchParams, setSearchParams]);
 
   function selectCourse(code) {
     setSelectedCode(code);
@@ -104,6 +138,20 @@ function ScheduleView({ studentId }) {
       setPdfState('idle');
     } catch {
       setPdfState('error');
+    }
+  }
+
+  // Req 116: the student signs in on Google's own page; Diwan never sees the password
+  async function handleCalendarSync() {
+    setSyncing(true);
+    setSyncError('');
+    setSyncResult(null);
+    try {
+      const { authUrl } = await connectGoogleCalendar(user);
+      window.location.assign(authUrl);
+    } catch (err) {
+      setSyncError(err.message);
+      setSyncing(false);
     }
   }
 
@@ -135,6 +183,11 @@ function ScheduleView({ studentId }) {
             <button type="button" className="button button-secondary" onClick={() => window.print()}>
               <Printer size={16} aria-hidden="true" />Print
             </button>
+            {!studentId && (
+              <button type="button" className="button button-secondary" onClick={handleCalendarSync} disabled={syncing}>
+                <CalendarSync size={16} aria-hidden="true" />{syncing ? 'Opening Google...' : 'Sync to Google Calendar'}
+              </button>
+            )}
             <button type="button" className="button button-primary" onClick={handleDownload} disabled={pdfState === 'loading'}>
               <Download size={16} aria-hidden="true" />{pdfState === 'loading' ? 'Preparing PDF...' : 'Download PDF'}
             </button>
@@ -142,6 +195,9 @@ function ScheduleView({ studentId }) {
         )}
       />
       {pdfState === 'error' && <p className="notice notice-warning" role="alert">The PDF could not be prepared. Please try again.</p>}
+      {syncError && <div className="form-error" role="alert">{syncError}</div>}
+      {syncResult?.ok && <div className="notice" role="status">{syncResult.text}</div>}
+      {syncResult && !syncResult.ok && <div className="form-error" role="alert">{syncResult.text}</div>}
       {body}
     </section>
   );

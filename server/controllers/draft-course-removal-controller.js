@@ -92,7 +92,8 @@ export const removeStudentDraftCourse = (req, res) => withTermMutation(req.body.
         .map((record) => ({ ...record, courseId })))[0];
       const stillSelected = updated.view?.selectedCourses.some(({ id }) => id === courseId);
       if (!updated.schedule || !advisingOpen(updated.term) || stillSelected ||
-          (record && !['current', 'passed'].includes(record.result))) {
+          (record && !['current', 'passed'].includes(record.result) &&
+            !(updated.removedCourseIds.includes(courseId) && ['failed', 'unattended'].includes(record.result)))) {
         const { schedule } = context;
         const expectedIds = schedule.courseIds.filter((id) => String(id).toLowerCase() !== courseId);
         const restored = await StudentSchedule.collection.updateOne({

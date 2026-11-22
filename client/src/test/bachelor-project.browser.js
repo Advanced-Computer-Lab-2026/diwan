@@ -15,7 +15,7 @@ process.env.JWT_SECRET = randomBytes(32).toString('hex');
 const require = createRequire(new URL('../../../server/package.json', import.meta.url));
 const mongoose = require('mongoose');
 const bcrypt = require('bcryptjs');
-const { MongoMemoryServer } = require('mongodb-memory-server');
+const { MongoMemoryReplSet } = require('mongodb-memory-server');
 let mongo, server, vite, browser, studentRequest, failure;
 let scenarioCount = 0;
 const pageErrors = [];
@@ -28,7 +28,7 @@ async function scenario(name, check) {
 }
 
 try {
-  mongo = await MongoMemoryServer.create();
+  mongo = await MongoMemoryReplSet.create({ replSet: { count: 1, storageEngine: 'wiredTiger' } });
   await mongoose.connect(mongo.getUri(`bachelor_browser_${randomUUID().replaceAll('-', '')}`));
   const { default: app } = await import('../../../server/app.js');
   const [Admin, Advisor, Coordinator, Student, Course, AcademicRecord, AcademicTerm, StudentSchedule] =

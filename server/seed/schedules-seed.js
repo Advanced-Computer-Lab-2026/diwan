@@ -7,7 +7,7 @@ import Slot from '../models/slot.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import { takeSeats } from '../utils/seats.js';
-import { buildStudyGroupSchedule } from '../utils/template-rules.js';
+import { buildGroupSchedule } from '../utils/template-rules.js';
 import { advisingSchedules, instructors, offerings, templates, term } from './data/schedules.js';
 
 const findStudent = async (studentId) => {
@@ -26,6 +26,9 @@ const createSchedule = async (schedule) => {
 // Reqs 31-33: published offerings with their groups, a template and student schedules in the Winter term.
 // Returns a one-line summary for the seed log.
 export const seedSchedules = async ({ adminId, coordinatorId }) => {
+  // Drops indexes the model no longer has (the old studyGroup one), so old databases can be reseeded
+  await ScheduleTemplate.syncIndexes();
+
   // seed.js already creates this year's terms; only one Winter per year is allowed, so reuse it
   const termDoc = (await AcademicTerm.findOne({ season: term.season }).sort({ termStart: -1 }))
     ?? (await AcademicTerm.create({ ...term, createdBy: adminId }));
@@ -57,23 +60,24 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
     created.push({ offering, course, slotDocs });
   }
 
-  // Templates use the req 28 study-group rule, so they match what the Coordinator's page would build
-  for (const { major, semester, studyGroup, students } of templates) {
+  // Templates use the req 28 group rule, so they match what the Coordinator's page would build
+  for (const { major, semester, tutorialGroup, students } of templates) {
     const group = created.filter(({ offering }) =>
       offering.eligibleGroups.some((eligible) => eligible.major === major && eligible.semester === semester)
     );
-    const { slots, problems } = buildStudyGroupSchedule({
+    const { slots, lectureGroup, problems } = buildGroupSchedule({
       offerings: group.map(({ offering, course }) => ({ _id: offering._id, courseId: course })),
       slots: group.flatMap(({ slotDocs }) => slotDocs),
-      studyGroup,
+      tutorialGroup,
     });
-    if (problems.length > 0) throw new Error(`Schedules: ${major} ${semester} group ${studyGroup}: ${problems.join('; ')}`);
+    if (problems.length > 0) throw new Error(`Schedules: ${major} ${semester} Tutorial ${tutorialGroup}: ${problems.join('; ')}`);
 
     const template = await ScheduleTemplate.create({
       termId: termDoc._id,
       major,
       semester,
-      studyGroup,
+      lectureGroup,
+      tutorialGroup,
       slotIds: slots.map((slot) => slot._id),
       isPublished: true,
       createdBy: coordinatorId,
@@ -105,6 +109,6 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
   const normalCount = templates.reduce((total, template) => total + template.students.length, 0);
   return (
     `Seeded schedules: ${termDoc.season} ${termDoc.academicYear}, ${created.length} offerings, ${slotCount} groups, ` +
-    `${templates.length} template, ${normalCount} normal + ${advisingSchedules.length} advising schedules`
+    `${templates.length} templates, ${normalCount} normal + ${advisingSchedules.length} advising schedules`
   );
 };

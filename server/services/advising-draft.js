@@ -10,6 +10,7 @@ import { getDraftCoursePolicy } from '../utils/draft-course-policy.js';
 import { getDraftCourseRemovalPolicy } from '../utils/draft-course-removal-policy.js';
 import { getDraftSaveMetadata } from '../utils/draft-save-metadata.js';
 import { getEligibleCourses } from '../utils/eligible-courses.js';
+import { loadRemovedCourseIds } from '../utils/mandatory-course-removals.js';
 
 export const loadAdvisingDraft = async (studentId, termId, { session = null, transactionsSupported: supported } = {}) => {
   const run = async (queries) => {
@@ -21,15 +22,16 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
   };
   const [student, term] = await run([
     Student.findOne({ studentId: studentId.trim(), studentType: 'Advising' })
-      .select('_id studentId fullName major currentSemester gpa').session(session).lean(),
-    AcademicTerm.findById(termId).select('season academicYear advisingDeadline').session(session).lean(),
+      .select('_id studentId studentType fullName major currentSemester gpa updatedAt __v').session(session).lean(),
+    AcademicTerm.findById(termId).select('season academicYear advisingDeadline updatedAt __v').session(session).lean(),
   ]);
   if (!student || !term) return { student, term };
+  const removedCourseIds = await loadRemovedCourseIds(student._id, term, { session });
 
   const [courses, records, offerings, schedule] = await run([
-    Course.find().select('code name creditHours type studyPlan offeringSeasons prerequisites').session(session).lean(),
-    AcademicRecord.find({ studentId: student._id }).select('courseId result academicYear season').session(session).lean(),
-    CourseOffering.find({ termId: term._id, isPublished: true }).select('courseId termId isPublished eligibleGroups').session(session).lean(),
+    Course.find().select('code name creditHours lectureHours tutorialHours labHours type studyPlan offeringSeasons prerequisites updatedAt __v').session(session).lean(),
+    AcademicRecord.find({ studentId: student._id }).select('studentId courseId result academicYear season updatedAt __v').session(session).lean(),
+    CourseOffering.find({ termId: term._id, isPublished: true }).select('courseId termId isPublished eligibleGroups updatedAt __v').session(session).lean(),
     StudentSchedule.findOne({ studentId: student._id, termId: term._id }).session(session).lean(),
   ]);
   const courseIds = Array.isArray(schedule?.courseIds) ? [...schedule.courseIds] : [];
@@ -40,10 +42,10 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
   let transactionsSupported = supported === true;
   if (slotIds.length) {
     const storedSlots = await Slot.find({ _id: { $in: slotIds.filter(mongoose.isObjectIdOrHexString) } })
-      .select('offeringId assignedCount maxCapacity type').session(session).lean();
+      .select('offeringId assignedCount maxCapacity type groupNumber lectureGroup sessions updatedAt __v').session(session).lean();
     const assignedOfferings = await CourseOffering.find({ _id: {
       $in: storedSlots.map(({ offeringId }) => offeringId).filter(mongoose.isObjectIdOrHexString),
-    } }).select('courseId termId').session(session).lean();
+    } }).select('courseId termId isPublished eligibleGroups updatedAt __v').session(session).lean();
     const offeringMap = new Map(assignedOfferings.map((offering) => [String(offering._id), offering]));
     slots = storedSlots.map((slot) => ({
       ...slot, offeringReference: slot.offeringId,
@@ -61,10 +63,10 @@ export const loadAdvisingDraft = async (studentId, termId, { session = null, tra
   }
   const bachelorProjectSelected = Boolean(schedule?.bachelorProject);
   const eligibility = getEligibleCourses({ student, term, courses, offerings, records, courseIds, bachelorProjectSelected });
-  const policy = getDraftCoursePolicy({ student, term, schedule, courses, records, courseIds, eligibility });
-  const removal = getDraftCourseRemovalPolicy({ term, schedule, courses, records, slots, transactionsSupported });
+  const policy = getDraftCoursePolicy({ student, term, schedule, courses, records, courseIds, eligibility, removedCourseIds });
+  const removal = getDraftCourseRemovalPolicy({ term, schedule, courses, records, slots, transactionsSupported, removedCourseIds });
   return {
-    student, term, schedule, courses, records, courseIds, slots, transactionsSupported,
+    student, term, schedule, courses, records, offerings, courseIds, slots, transactionsSupported, removedCourseIds,
     view: {
       student: {
         studentId: student.studentId, fullName: student.fullName,
