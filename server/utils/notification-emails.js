@@ -3,17 +3,20 @@ import sendEmail from './send-email.js';
 
 // Sprint 1 feedback: only important notifications are also emailed. The requirements ask for email only
 // for the reset code (req 2), advisor membership (req 13) and the probation warning (req 118); every
-// other notification is in-app (reqs 117, 119-121) and is emailed only when it is important:
+// other notification is in-app (reqs 117, 119-121) and is emailed only when it is important
+// (AGENTS.md section 6):
 //
-// | Recipient   | Emailed                                                                | In-app only                        |
-// | ----------- | ---------------------------------------------------------------------- | ---------------------------------- |
-// | Student     | schedule assigned, moved, ready for review, processed or reopened;     | own swap request opened; a swap    |
-// |             | swap completed or expired; new advisor; slot-change, extra-hours,      | into their group opened; a failed  |
-// |             | exit-exam and graduation-plan decisions; payments, refunds, cancelled  | payment                            |
-// |             | or deferred charges; probation warning (req 118)                       |                                    |
-// | Advisor     | assigned a student, a student's slot-change request (needs action),    | a student withdrew a slot-change   |
-// |             | advising-deadline reminder (req 121)                                   | request                            |
-// | Coordinator | a request that needs action (req 120); advising-deadline reminder      |                                    |
+// | Recipient     | Emailed                                                              | In-app only                          |
+// | ------------- | -------------------------------------------------------------------- | ------------------------------------ |
+// | Student       | schedule assigned, moved, ready for review, processed or reopened;   | own submissions and withdrawals; a   |
+// |               | swap completed or expired; new advisor; slot-change, extra-hours,    | swap opened into their group; a      |
+// |               | graduation-plan and exit-exam decisions; payments, refunds,          | failed payment                       |
+// |               | cancelled or deferred charges; probation warning (req 118)           |                                      |
+// | Advisor       | assigned a student; a student's request that needs a decision; a     | a student paid or deferred; a        |
+// |               | decision on a graduation plan they submitted; deadline reminder      | student withdrew a slot-change       |
+// |               | (req 121)                                                            | request                              |
+// | Coordinator   | a request that needs action (req 120); deadline reminder (req 121)   |                                      |
+// | Administrator | a lecture-pairing time conflict                                      |                                      |
 //
 // The notification is already saved, so a failed email is logged and never fails the request.
 

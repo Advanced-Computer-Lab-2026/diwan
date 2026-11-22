@@ -122,6 +122,7 @@ with a unit test beside it:
 | Low-level in-app notification (and its email, if important) | `server/utils/notify.js` | `notify(userId, message, { email: subject, link })` |
 | Notification email and which ones are emailed | `server/utils/notification-emails.js` | `emailNotification(userId, subject, message, link)` |
 | Low-level email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
+| GUC teaching slots (client) | `client/src/config/guc-slots.js` | `GUC_SLOTS`, `gucSlotFor`, `formatTimeRange` |
 | Client formats | `client/src/utils/format.js` | `formatDate`, `formatDateTime`, `formatEgp`, `formatCreditHours` |
 | Client status badge | `client/src/components/status-badge.jsx` | `StatusBadge` |
 
@@ -221,16 +222,31 @@ with a unit test beside it:
   `update<Thing>`, `delete<Thing>`, `decide<Thing>`, `withdraw<Thing>`. Clients use the same verbs.
 - **Notify** after the write succeeds by calling the matching function in `utils/notifications.js`
   (for example `await notifySlotChangeDecided({ student, decision, courseCode, responseNote })`).
-  It always sends in-app, loads and checks the recipients itself (active, right student type,
-  assigned advisor, every coordinator), and emails only **important** events through
-  `notify(..., { email })`; a failed email is logged without failing the request. Important means: a
-  decision on the recipient's own request, their schedule or advisor changing, money moving, or
-  something needing their action. Confirmations of the user's own action and for-your-information
-  updates are in-app only. The per-persona table is in `utils/notification-emails.js`. Never call
-  `notify()` or `sendEmail()` directly for a 117–121 event. A missing event gets one new `MESSAGES`
-  entry (one sentence: to students `Your ...`, to staff `Sara Ali (64-12345) ...`; a short email
-  `subject` only if it is important) and one `notify<Event>` function, both with tests. Pass `link`
-  for your own page; links must be in-app paths.
+  It always sends in-app and loads and checks the recipients itself (active, right student type,
+  assigned advisor, every coordinator). Never call `notify()` or `sendEmail()` directly for a
+  117–121 event. A missing event gets one new `MESSAGES` entry (one sentence: to students
+  `Your ...`, to staff `Sara Ali (64-12345) ...`; a short email `subject` only if it is important)
+  and one `notify<Event>` function, both with tests. Pass `link` for your own page; links must be
+  in-app paths. A notification outside reqs 117–121 (for example a lecture-pairing conflict) calls
+  `notify(userId, message, { email, link })` directly.
+- **Email** only (a) where a requirement says so (req 2 reset code, req 13 advisor membership,
+  req 118 probation warning), with templates in `utils/<feature>-emails.js` like
+  `utils/advisor-emails.js` (subject names Diwan, text starts `Hello <name>,`), or through
+  `notifyProbationWarning`, which waits for the email so a failed one can be retried; or (b) for an
+  **important** notification, through notify's `{ email: '<short subject>' }` (the `MESSAGES`
+  `subject`). Important means: a decision on the recipient's own request, their schedule or advisor
+  changing, money moving, or something that needs the recipient's action. Not important (in-app
+  only): confirmations of the user's own action and for-your-information updates. Keep the
+  per-persona table in `utils/notification-emails.js` current:
+
+  | Recipient | Emailed | In-app only |
+  | --- | --- | --- |
+  | Student | schedule assigned, moved, ready for review, processed or reopened; swap completed or expired; new advisor; slot-change / extra-hours / graduation-plan / exit-exam decisions; payments, refunds, cancelled or deferred charges; probation warning (req 118) | own submissions and withdrawals; a swap opened into their group; a failed payment |
+  | Advisor | assigned a student; a student's request that needs a decision; a decision on a graduation plan they submitted; advising-deadline reminder (req 121) | a student paid or deferred; a student withdrew a slot-change request |
+  | Coordinator | a request that needs action (req 120); advising-deadline reminder (req 121) | |
+  | Administrator | a lecture-pairing time conflict | |
+
+  A failed email is `console.error`-logged and never fails the request.
 - **Style:** ES modules, async/await, 2 spaces, single quotes, semicolons, trailing commas.
   Controllers stay thin; any rule longer than a few lines is a pure function in `utils/` with a test.
   Comments: one short line of *why* or `// Req N`; never narrate. No `console.log` outside
