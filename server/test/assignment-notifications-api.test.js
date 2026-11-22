@@ -78,8 +78,8 @@ test('assignment notifications', async (t) => {
     });
     const lecture = await slot('Lecture', 1, 'Saturday');
     const [tutorial1, tutorial2] = [await slot('Tutorial', 1, 'Sunday'), await slot('Tutorial', 2, 'Monday')];
-    const template = (studyGroup, tutorial) => ScheduleTemplate.create({
-      termId: term._id, major: 'CS', semester: 5, studyGroup, slotIds: [lecture._id, tutorial._id], isPublished: true, createdBy: coordinator._id,
+    const template = (tutorialGroup, tutorial) => ScheduleTemplate.create({
+      termId: term._id, major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup, slotIds: [lecture._id, tutorial._id], isPublished: true, createdBy: coordinator._id,
     });
     const [group1, group2] = [await template(1, tutorial1), await template(2, tutorial2)];
 
@@ -90,8 +90,8 @@ test('assignment notifications', async (t) => {
     assert.equal(moved.body[0].ok, true);
 
     assert.deepEqual(await inbox(normal), [
-      { message: 'You were assigned to CS semester 5, study group 1. Your weekly schedule is ready.', link: '/schedule' },
-      { message: 'You were moved from study group 1 to CS semester 5, study group 2. Your new weekly schedule is ready.', link: '/schedule' },
+      { message: 'You were assigned to CS semester 5, Group 1 · Tutorial 1. Your weekly schedule is ready.', link: '/schedule' },
+      { message: 'You were moved from Group 1 · Tutorial 1 to CS semester 5, Group 1 · Tutorial 2. Your new weekly schedule is ready.', link: '/schedule' },
     ]);
     assert.equal(emails.filter((text) => text.includes('To: ziad.hesham@student.guc.edu.eg')).length, 2);
   });

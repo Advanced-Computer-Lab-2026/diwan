@@ -131,3 +131,8 @@ The browser fixtures represent drafts and mandatory selections already persisted
 by the upstream workflow. They use real login, Express, Vite, and disposable
 MongoDB without mocked APIs, application seeding, development `.env` access, or
 development-data writes. They do not create a substitute draft-creation UI.
+
+Approved mandatory removals are loaded for the current student and term before
+course and slot validation. They no longer block other course additions. Pending,
+rejected, other-student and other-term removals grant no exemption; full academic
+history remains available for prerequisites and completed-course filtering.

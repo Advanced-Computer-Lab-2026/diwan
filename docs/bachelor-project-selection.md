@@ -8,6 +8,15 @@ from an advising student's details page. Administrators and students cannot edit
 - The project is a separate activity on an actual Winter or Spring schedule. Its
   season and academic year come from that schedule's term. No course code, credit
   hours, or teaching slots are invented for it.
+- Req 60 decision: one project selection per student and academic year, in Winter
+  or Spring. Remove the existing selection before choosing the other season.
+  Existing duplicate selections remain visible and can be removed individually;
+  no automatic cleanup deletes a draft or its courses.
+- Writes use a MongoDB transaction and serialize on the student document, so
+  simultaneous selections in different terms cannot both succeed. They require
+  replica-set or sharded transaction support, as do slot writes. Standalone reads
+  still work; standalone writes return 503 without changing selections. Student
+  and term guard revisions/timestamps may advance; academic values do not change.
 - Selection creates a minimal Draft if one does not already exist. Removing the
   project preserves the draft, selected courses, and assigned slots.
 - Edits require an open advising deadline, using the existing Cairo-day policy,

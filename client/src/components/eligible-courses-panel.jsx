@@ -1,4 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
+import { CalendarDays } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { DataTable } from './data-table.jsx';
 import ConfirmationDialog from './confirmation-dialog.jsx';
 import { ResourceState } from './resource-state.jsx';
@@ -8,6 +10,7 @@ import { useResource } from '../hooks/use-resource.js';
 import { addStudentDraftCourse, getStudentEligibleCourses, removeStudentDraftCourse } from '../services/eligible-course-service.js';
 import { formatCreditHours, formatDateTime } from '../utils/format.js';
 import '../styles/eligible-courses.css';
+import '../styles/slot-assignment.css';
 
 const TYPE_LABELS = { core: 'Core', huma: 'Humanities', elective: 'Elective' };
 const columns = [
@@ -24,6 +27,7 @@ const columns = [
 
 export default function EligibleCoursesPanel({ studentId, termId, onPendingChange }) {
   const { user } = useAuth();
+  const [params] = useSearchParams();
   const { data: resource, status, error, retry } = useResource(getStudentEligibleCourses, [studentId, termId]);
   const [savedData, setSavedData] = useState(null);
   const [saving, setSaving] = useState(null);
@@ -60,7 +64,9 @@ export default function EligibleCoursesPanel({ studentId, termId, onPendingChang
         setSuccess(`${course.code ?? course.id} ${action === 'add' ? 'added to' : 'removed from'} the draft.`);
       }
     } catch (cause) {
-      if (!controller.signal.aborted) setFailure({ message: cause.message || 'The course change could not be confirmed.', resource, reloadRequested: false });
+      if (!controller.signal.aborted) {
+        setFailure({ message: cause.message || 'The course change could not be confirmed.', resource, reloadRequested: false });
+      }
     } finally {
       if (!controller.signal.aborted) {
         pending.current = null;
@@ -76,6 +82,15 @@ export default function EligibleCoursesPanel({ studentId, termId, onPendingChang
     setRemovingCourse(course);
   }
 
+  // Reqs 75-78: each course's groups open on their own calendar page
+  const slotsPath = (course) => {
+    const query = new URLSearchParams({ termId, ...(params.get('returnTo') ? { returnTo: params.get('returnTo') } : {}) });
+    return `/eligible-courses/${encodeURIComponent(studentId)}/courses/${encodeURIComponent(course.id)}/slots?${query}`;
+  };
+  const slotsLink = (course) => (Boolean(saving) || needsReload
+    ? <button type="button" className="button button-quiet slot-assignment-open" aria-label={`Open slots for ${course.code ?? course.id}`} disabled><CalendarDays size={15} aria-hidden="true" /></button>
+    : <Link className="button button-quiet slot-assignment-open" to={slotsPath(course)} aria-label={`Open slots for ${course.code ?? course.id}`} title={`Open slots for ${course.code ?? course.id}`}><CalendarDays size={15} aria-hidden="true" /></Link>);
+
   function reload() {
     if (pending.current || status === 'loading') return;
     setFailure((current) => current && { ...current, reloadRequested: true });
@@ -84,6 +99,7 @@ export default function EligibleCoursesPanel({ studentId, termId, onPendingChang
   }
 
   const actionColumns = [...columns, { key: 'actions', label: 'Actions', render: (course) => course.selected ? 'Already selected' : <>
+    {slotsLink(course)}
     <button type="button" className="button button-primary" aria-label={`Add ${course.code} to draft`}
       disabled={!course.canAdd || !data.draft.canAdd || Boolean(saving) || needsReload} aria-busy={saving?.action === 'add' && saving.courseId === course.id} onClick={() => changeCourse(course, 'add')}>{saving?.action === 'add' && saving.courseId === course.id ? 'Adding...' : 'Add to draft'}</button>
     {course.blockingReasons.some((reason) => !data.draft.blockingReasons.includes(reason)) && <ul>{course.blockingReasons.filter((reason) => !data.draft.blockingReasons.includes(reason)).map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
@@ -100,6 +116,7 @@ export default function EligibleCoursesPanel({ studentId, termId, onPendingChang
         disabled={!course.canRemove || !data.draft.canRemove || course.mandatory !== false || Boolean(saving) || needsReload}
         aria-busy={saving?.action === 'remove' && saving.courseId === course.id}
         onClick={() => confirmRemoval(course)}>{saving?.action === 'remove' && saving.courseId === course.id ? 'Removing...' : 'Remove'}</button>
+      {slotsLink(course)}
       {course.blockingReasons.some((reason) => !data.draft.removalBlockingReasons.includes(reason)) && <ul>{course.blockingReasons.filter((reason) => !data.draft.removalBlockingReasons.includes(reason)).map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
     </> },
   ];

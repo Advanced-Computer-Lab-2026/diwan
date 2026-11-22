@@ -93,7 +93,7 @@ test('notification delivery', async (t) => {
   await t.test('students only receive events for their own student type', async () => {
     await reset();
     assert.equal(await notifyPaymentSucceeded({ student: requester, amount: 800, method: 'wallet' }), 0);
-    assert.equal(await notifyStudyGroupAssigned({ student: advising, group: { major: 'CS', semester: 5, studyGroup: 1 } }), 0);
+    assert.equal(await notifyStudyGroupAssigned({ student: advising, group: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 1 } }), 0);
     assert.equal(await Notification.countDocuments(), 0);
     assert.equal(emails.length, 0);
     assert.equal(errors.length, 2);
@@ -115,11 +115,11 @@ test('notification delivery', async (t) => {
   await t.test('a completed swap tells each student their own new group', async () => {
     await reset();
     await notifySwapCompleted({
-      requester, requesterNewGroup: { major: 'CS', semester: 5, studyGroup: 2 },
-      completer: eligible, completerNewGroup: { major: 'CS', semester: 5, studyGroup: 1 },
+      requester, requesterNewGroup: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 2 },
+      completer: eligible, completerNewGroup: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 1 },
     });
-    assert.match((await inbox(requester))[0].message, /You are now in CS semester 5, study group 2,/);
-    assert.match((await inbox(eligible))[0].message, /You are now in CS semester 5, study group 1,/);
+    assert.match((await inbox(requester))[0].message, /You are now in CS semester 5, Group 1 · Tutorial 2,/);
+    assert.match((await inbox(eligible))[0].message, /You are now in CS semester 5, Group 1 · Tutorial 1,/);
     assert.ok(!(await inbox(eligible))[0].message.includes(requester.fullName));
   });
 

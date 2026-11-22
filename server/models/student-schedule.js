@@ -19,6 +19,15 @@ const studentScheduleSchema = new mongoose.Schema(
       }, { _id: false }),
       default: null,
     },
+    // Req 82: every reopening of a processed schedule, with its required reason; never removed
+    reopenHistory: {
+      type: [new mongoose.Schema({
+        reason: { type: String, required: true, trim: true, maxlength: 500 },
+        reopenedBy: { type: ObjectId, ref: 'User', required: true },
+        reopenedAt: { type: Date, required: true },
+      }, { _id: false })],
+      default: [],
+    },
     // Stored schedule state. The wider workflow status (req 6) is calculated, not stored here
     status: {
       type: String,

@@ -1,4 +1,4 @@
-import { Navigate, Outlet, Route, Routes, useParams } from 'react-router-dom';
+import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from './context/auth-context.jsx';
 import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory, canViewWallet } from './services/access.js';
 import { ResourceState } from './components/resource-state.jsx';
@@ -54,6 +54,14 @@ import MyPaymentPage from './pages/my-payment-page.jsx';
 import PaymentGatewayPage from './pages/payment-gateway-page.jsx';
 import FinancialRecordsPage from './pages/financial-records-page.jsx';
 import FinancialRecordDetailPage from './pages/financial-record-detail-page.jsx';
+import SlotChangeRequestsPage from './pages/slot-change-requests-page.jsx';
+import SlotChangeRequestsStaffPage, { SlotChangeRequestDetailPage } from './pages/slot-change-requests-staff-page.jsx';
+import StudentCourseSlotsPage from './pages/student-course-slots-page.jsx';
+import ScheduleActivityPage from './pages/schedule-activity-page.jsx';
+import GraduationPlansPage from './pages/graduation-plans-page.jsx';
+import GraduationPlanDetailPage from './pages/graduation-plan-detail-page.jsx';
+import GraduationPlanFormPage from './pages/graduation-plan-form-page.jsx';
+import MyGraduationPlanPage from './pages/my-graduation-plan-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -107,6 +115,19 @@ function AdminGuard() {
   return user.role === 'administrator' ? <Outlet /> : <StatusPage denied />;
 }
 
+// The swap requests page is now the "Requests for your group" and "My requests" tabs of /swaps; old links still work
+function SwapRequestsRedirect() {
+  const [params] = useSearchParams();
+  return <Navigate to={params.get('tab') === 'mine' ? '/swaps?tab=mine' : '/swaps?tab=open'} replace />;
+}
+
+function SlotChangeRequestsRoute() {
+  const { user } = useAuth();
+  return user.role === 'advising-student'
+    ? <SlotChangeRequestsPage />
+    : <SlotChangeRequestsStaffPage />;
+}
+
 export default function App() {
   return (
       <Routes>
@@ -134,16 +155,22 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
+              <Route path="swap-requests" element={<SwapRequestsRedirect />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
               <Route path="my-advisor" element={<MyAdvisorPage />} />
               <Route path="my-extra-hours-requests" element={<MyExtraHoursRequestsPage />} />
               <Route path="my-exit-exam-requests" element={<MyExitExamRequestsPage />} />
               <Route path="my-extra-hours-requests/:requestId" element={<MyExtraHoursRequestDetailPage />} />
+              <Route path="my-graduation-plan" element={<MyGraduationPlanPage />} />
               <Route path="my-extra-hours-requests/:requestId/payment" element={<ExtraHoursPaymentPage />} />
               <Route path="my-payments" element={<MyPaymentsPage />} />
               <Route path="my-payments/:paymentId" element={<MyPaymentPage />} />
               <Route path="payment-gateway/:sessionId" element={<PaymentGatewayPage />} />
+              <Route path="slot-change-requests/new" element={<Navigate to="/slot-change-requests" replace />} />
+            </Route>
+            <Route element={<RoleGuard roles={['advising-student', 'advisor', 'coordinator']} />}>
+              <Route path="slot-change-requests" element={<SlotChangeRequestsRoute />} />
             </Route>
             <Route element={<RoleGuard roles={['administrator']} />}>
               <Route path="user-accounts" element={<UserAccountsPage />} />
@@ -160,6 +187,7 @@ export default function App() {
             <Route path="mandatory-courses/:studentId" element={<StudentMandatoryCoursesGuard />} />
             <Route element={<RoleGuard roles={['advisor', 'coordinator']} />}>
               <Route path="eligible-courses/:studentId" element={<StudentEligibleCoursesPage />} />
+              <Route path="eligible-courses/:studentId/courses/:courseId/slots" element={<StudentCourseSlotsPage />} />
             </Route>
             <Route path="modules/offerings" element={<Navigate to="/course-offerings" replace />} />
             <Route element={<AdminGuard />}>
@@ -176,14 +204,19 @@ export default function App() {
               <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
               <Route path="extra-hours-requests" element={<ExtraHoursRequestsPage />} />
               <Route path="extra-hours-requests/:requestId" element={<ExtraHoursRequestDetailPage />} />
+              <Route path="slot-change-requests/:requestId" element={<SlotChangeRequestDetailPage />} />
+              <Route path="graduation-plans" element={<GraduationPlansPage />} />
+              <Route path="graduation-plans/:planId" element={<GraduationPlanDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advisor']} />}>
               <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
               <Route path="students/:studentId/exit-exam-requests/new" element={<ExitExamRequestFormPage />} />
+              <Route path="students/:studentId/graduation-plan" element={<GraduationPlanFormPage />} />
             </Route>
             <Route element={<RoleGuard roles={['coordinator', 'administrator']} />}>
               <Route path="financial-records" element={<FinancialRecordsPage />} />
               <Route path="financial-records/:recordId" element={<FinancialRecordDetailPage />} />
+              <Route path="schedule-activity" element={<ScheduleActivityPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

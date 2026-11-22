@@ -13,13 +13,13 @@ test('formats money, hours and study groups', () => {
   assert.equal(formatEgp(1000.5), 'EGP 1,000.50');
   assert.equal(formatHours(1), '1 credit hour');
   assert.equal(formatHours(6), '6 credit hours');
-  assert.equal(formatGroup({ major: 'CS', semester: 5, studyGroup: 3 }), 'CS semester 5, study group 3');
+  assert.equal(formatGroup({ major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 3 }), 'CS semester 5, Group 1 · Tutorial 3');
 });
 
 test('every message has a subject naming Diwan and a non-empty sentence', () => {
   const samples = {
-    swapRequestOpened: {}, swapIntoYourGroupOpened: {}, swapCompleted: { newGroup: { major: 'CS', semester: 5, studyGroup: 2 } },
-    studyGroupAssigned: { group: { major: 'CS', semester: 5, studyGroup: 2 } }, scheduleReadyForReview: {},
+    swapRequestOpened: {}, swapIntoYourGroupOpened: {}, swapCompleted: { newGroup: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 2 } },
+    studyGroupAssigned: { group: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 2 } }, scheduleReadyForReview: {},
     slotChangeDecided: { decision: 'Approved', courseCode: 'CSEN 501' }, scheduleProcessed: {}, scheduleReopened: { reason: 'Clash' },
     extraHoursDecided: { decision: 'Rejected', hours: 3, total: 2400 }, paymentSucceeded: { amount: 800, method: 'wallet' },
     paymentFailed: { amount: 800 }, deferredChargeConfirmed: { amount: 800, installment: 'the Spring installment' },
@@ -43,7 +43,7 @@ test('every message has a subject naming Diwan and a non-empty sentence', () => 
 
 test('a swap opened into your group never names the requester', () => {
   const { message } = MESSAGES.swapIntoYourGroupOpened();
-  assert.equal(message, 'A whole-schedule swap into your study group is open. You can review and complete it from Schedule swaps.');
+  assert.equal(message, 'A whole-schedule swap into your group is open. You can review and complete it from Schedule swaps.');
 });
 
 test('decisions say what happened and include the response note when there is one', () => {
@@ -105,11 +105,11 @@ test('the probation warning names both semesters and the termination risk', () =
 });
 
 test('the study-group message keeps the existing wording', () => {
-  const group = { major: 'CS', semester: 5, studyGroup: 3 };
-  assert.equal(MESSAGES.studyGroupAssigned({ group }).message, 'You were assigned to CS semester 5, study group 3. Your weekly schedule is ready.');
+  const group = { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 3 };
+  assert.equal(MESSAGES.studyGroupAssigned({ group }).message, 'You were assigned to CS semester 5, Group 1 · Tutorial 3. Your weekly schedule is ready.');
   assert.equal(
-    MESSAGES.studyGroupAssigned({ group, fromGroup: 1 }).message,
-    'You were moved from study group 1 to CS semester 5, study group 3. Your new weekly schedule is ready.',
+    MESSAGES.studyGroupAssigned({ group, fromGroup: 'Group 1 · Tutorial 1' }).message,
+    'You were moved from Group 1 · Tutorial 1 to CS semester 5, Group 1 · Tutorial 3. Your new weekly schedule is ready.',
   );
 });
 

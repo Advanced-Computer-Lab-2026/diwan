@@ -7,8 +7,9 @@ import Instructor from '../models/instructor.js';
 import ScheduleTemplate from '../models/schedule-template.js';
 import Slot from '../models/slot.js';
 import StudentSchedule from '../models/student-schedule.js';
+
+import { findInstructorClashes, findMissingLectureGroups, findRoomClashes, findScheduleClashes } from '../utils/slot-clash.js';
 import { withTermMutation } from '../services/term-mutation.js';
-import { findMissingLectureGroups, findRoomClashes, findScheduleClashes } from '../utils/slot-clash.js';
 
 const COURSE_FIELDS = 'code name creditHours offeringSeasons lectureHours tutorialHours labHours studyPlan';
 const OFFERING_FIELDS = ['instructorIds', 'eligibleGroups'];
@@ -491,4 +492,110 @@ export const setPublication = mutation(publicationSchema, async (req, res) => {
   }
   return res.json({ message: `${toChange.length} offering(s) ${publish ? 'published' : 'unpublished'}`,
     changed: toChange.length, alreadyInState: targets.length - toChange.length });
+});
+
+// Req 24: the target term is sent as `termId` so `mutation` queues this behind other writes to that term.
+const duplicateSchema = Joi.object({
+  sourceAcademicYear: Joi.string().pattern(/^\d{4}\/\d{4}$/).required(),
+  sourceSeason: Joi.string().valid('Winter', 'Spring', 'Summer').required(),
+  termId: idSchema.required(),
+});
+const termName = (term) => `${term.season} ${term.academicYear}`;
+
+// Req 24: copies offerings, instructors, eligible groups and slot structure only. Never students,
+// counts, schedules, requests, publication or history. Copies are drafts; conflicts are reported, not blocked.
+export const duplicateCourseOfferings = mutation(duplicateSchema, async (req, res) => {
+  const { sourceAcademicYear, sourceSeason, termId } = req.body;
+  const [source, target] = await Promise.all([
+    AcademicTerm.findOne({ academicYear: sourceAcademicYear, season: sourceSeason }).lean(),
+    AcademicTerm.findById(termId).lean(),
+  ]);
+  if (!source) fail(404, 'Source term not found', [{ path: 'sourceSeason', message: `There is no ${sourceSeason} ${sourceAcademicYear} term` }]);
+  if (!target) fail(404, 'Academic term not found', [{ path: 'termId', message: 'Academic term not found' }]);
+  // Req 24: "previous term" is read strictly: the source must start before the target.
+  if (source.termStart >= target.termStart) {
+    fail(400, 'Choose a source term that comes before the target term', [{ path: 'sourceSeason', message: `${termName(source)} does not come before ${termName(target)}` }]);
+  }
+
+  const sourceOfferings = await CourseOffering.find({ termId: source._id }).populate('courseId', 'code offeringSeasons').lean();
+  if (!sourceOfferings.length) fail(404, `${termName(source)} has no course offerings to copy`);
+  const sourceSlots = await Slot.find({ offeringId: { $in: sourceOfferings.map((offering) => offering._id) } }).lean();
+  const alreadyOffered = new Set((await CourseOffering.find({ termId }).select('courseId').lean()).map((offering) => String(offering.courseId)));
+
+  const created = [];
+  const skipped = [];
+  try {
+    for (const offering of sourceOfferings) {
+      const course = offering.courseId;
+      const code = course?.code ?? String(offering._id);
+      if (!course) {
+        skipped.push({ code, reason: 'Its catalogue course no longer exists' });
+        continue;
+      }
+      if (alreadyOffered.has(String(course._id))) {
+        skipped.push({ code, reason: `Already offered in ${termName(target)}` });
+        continue;
+      }
+      // Req 24 (pending PM confirmation): a course not offered in the target season is skipped, not copied.
+      if (!course.offeringSeasons?.includes(target.season)) {
+        skipped.push({ code, reason: `Not offered in ${target.season}` });
+        continue;
+      }
+      const copy = new CourseOffering({
+        courseId: course._id, termId, instructorIds: offering.instructorIds, eligibleGroups: offering.eligibleGroups, createdBy: req.user._id,
+      });
+      const slots = sourceSlots
+        .filter((slot) => String(slot.offeringId) === String(offering._id))
+        .map((slot) => new Slot({ ...pick(slot, SLOT_FIELDS), offeringId: copy._id }));
+      const invalid = [...await validationDetails(copy), ...(await Promise.all(slots.map((slot) => validationDetails(slot)))).flat()];
+      if (invalid.length) {
+        skipped.push({ code, reason: `Its saved data is no longer valid: ${invalid[0].message}` });
+        continue;
+      }
+      try {
+        await copy.save();
+      } catch (error) {
+        // Another process copied or created this course in the target term first.
+        if (error.code !== 11000) throw error;
+        skipped.push({ code, reason: `Already offered in ${termName(target)}` });
+        continue;
+      }
+      created.push({ copy, slots, code });
+      if (slots.length) await Slot.insertMany(slots);
+    }
+  } catch (error) {
+    // Compensate on standalone MongoDB: remove every draft this request made. They are unpublished, so no student uses them.
+    const ids = created.map((entry) => entry.copy._id);
+    await Slot.deleteMany({ offeringId: { $in: ids }, assignedCount: 0 });
+    await CourseOffering.deleteMany({ _id: { $in: ids }, isPublished: false });
+    throw error;
+  }
+
+  const conflicts = [];
+  for (const { slots, code } of created) {
+    const rooms = await findRoomClashes(termId, slots, slots.map((slot) => slot._id));
+    conflicts.push(...rooms.map((message) => ({ code, type: 'Room', message })));
+  }
+  const createdIds = new Set(created.map((entry) => String(entry.copy._id)));
+  const termOfferings = await CourseOffering.find({ termId }).populate('courseId', 'code').populate('instructorIds', 'fullName').lean();
+  const termSlots = await Slot.find({ offeringId: { $in: termOfferings.map((offering) => offering._id) } }).lean();
+  const withSlots = termOfferings.map((offering) => ({
+    id: String(offering._id), code: offering.courseId?.code, instructorIds: offering.instructorIds,
+    slots: termSlots.filter((slot) => String(slot.offeringId) === String(offering._id)),
+  }));
+  const copies = withSlots.filter((offering) => createdIds.has(offering.id));
+  const existing = withSlots.filter((offering) => !createdIds.has(offering.id));
+  // Each copy is checked against the existing offerings and the later copies, so every pair is reported once.
+  copies.forEach((copy, index) => {
+    for (const other of [...existing, ...copies.slice(index + 1)]) {
+      conflicts.push(...findInstructorClashes([copy, other]).map((message) => ({ code: copy.code, type: 'Instructor', message })));
+    }
+  });
+
+  return res.status(created.length ? 201 : 200).json({
+    message: `${created.length} offering(s) copied to ${termName(target)} as drafts, ${skipped.length} skipped`,
+    created: created.map(({ copy, code }) => ({ id: String(copy._id), code })),
+    skipped,
+    conflicts,
+  });
 });

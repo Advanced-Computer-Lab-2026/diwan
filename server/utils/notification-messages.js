@@ -1,3 +1,5 @@
+import { groupName } from './template-rules.js';
+
 // The wording of every notification (reqs 117-121). Each one is sent in-app and by email, so it
 // returns the email subject and one plain sentence or two for the message.
 
@@ -8,7 +10,7 @@ const LISTED_STUDENTS = 5;
 export const formatEgp = (amount) => `EGP ${moneyFormat.format(amount)}`;
 export const formatDate = (date) => dateFormat.format(new Date(date));
 export const formatHours = (hours) => `${hours} credit ${hours === 1 ? 'hour' : 'hours'}`;
-export const formatGroup = ({ major, semester, studyGroup }) => `${major} semester ${semester}, study group ${studyGroup}`;
+export const formatGroup = (group) => `${group.major} semester ${group.semester}, ${groupName(group)}`;
 export const formatStudent = ({ fullName, studentId }) => `${fullName} (${studentId})`;
 const withNote = (message, note) => (note ? `${message} Note: ${note}` : message);
 const formatSemester = ({ season, academicYear, gpa }) => `${season} ${academicYear} (GPA ${gpa.toFixed(2)})`;
@@ -28,16 +30,16 @@ export const MESSAGES = Object.freeze({
   }),
   swapIntoYourGroupOpened: () => ({
     subject: 'A Diwan schedule swap is open for your group',
-    message: 'A whole-schedule swap into your study group is open. You can review and complete it from Schedule swaps.',
+    message: 'A whole-schedule swap into your group is open. You can review and complete it from Schedule swaps.',
   }),
   swapCompleted: ({ newGroup }) => ({
     subject: 'Your Diwan schedule swap is complete',
     message: `Your whole-schedule swap is complete. You are now in ${formatGroup(newGroup)}, and your weekly schedule has been updated.`,
   }),
   studyGroupAssigned: ({ group, fromGroup }) => ({
-    subject: 'Your Diwan study group',
+    subject: 'Your Diwan group',
     message: fromGroup
-      ? `You were moved from study group ${fromGroup} to ${formatGroup(group)}. Your new weekly schedule is ready.`
+      ? `You were moved from ${fromGroup} to ${formatGroup(group)}. Your new weekly schedule is ready.`
       : `You were assigned to ${formatGroup(group)}. Your weekly schedule is ready.`,
   }),
 

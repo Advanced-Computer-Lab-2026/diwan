@@ -24,3 +24,7 @@ import './advising-reminder.js';
 import './semester-gpa.js';
 import './payment.js';
 import './deferred-charge.js';
+import './swap-request.js';
+import './slot-change-request.js';
+import './schedule-activity.js';
+import './graduation-plan.js';
