@@ -27,6 +27,17 @@ function mockApi({ data = projectData(), role = 'advisor', studentType = 'Advisi
     if (path === '/api/auth/me') return response({ user: { _id: 'staff-id', fullName: 'Test Staff', email: 'staff@example.com', role, studentType } });
     if (path === '/api/students/PUBLIC-A') return response({ student: { ...student, studentType }, term: null });
     if (path === '/api/students/PUBLIC-B') return response({ student: { ...student, studentId: 'PUBLIC-B', fullName: 'Next Bachelor Student' }, term: null });
+    if (path.startsWith('/api/advising-schedules/') && path.endsWith('/details')) {
+      const studentId = decodeURIComponent(path.split('/').at(-2));
+      const fullName = studentId === 'PUBLIC-B' ? 'Next Bachelor Student' : student.fullName;
+      return response({
+        student: { studentId, fullName, major: student.major, currentSemester: 3, academicStanding: 'Not available' },
+        advisingReasons: [],
+        creditHours: 30,
+        scheduleStatus: 'Not Started',
+        bachelorEligibility: { eligible: false },
+      });
+    }
     if (path.startsWith('/api/scheduling-preferences/students/')) return response({ preferences: { priorityOrder: [], note: '' } });
     if (['/api/saved-drafts/students/PUBLIC-A', '/api/saved-drafts/students/PUBLIC-B'].includes(path)) {
       const studentId = path.split('/').at(-1);

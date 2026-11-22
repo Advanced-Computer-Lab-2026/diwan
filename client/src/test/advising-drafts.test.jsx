@@ -68,6 +68,16 @@ function mockApi({ user = advisor, studentType = 'Advising', getEligible, getDra
     if (['/api/students/PUBLIC-A', '/api/students/PUBLIC-B'].includes(path)) return response({ student: {
       ...student, studentId: path.split('/').at(-1), id: 'mongo-student', email: 'student@example.com', studentType, accountStatus: 'Active',
     }, term: null });
+    if (path.startsWith('/api/advising-schedules/') && path.endsWith('/details')) {
+      const studentId = decodeURIComponent(path.split('/').at(-2));
+      return response({
+        student: { studentId, fullName: student.fullName, major: student.major, currentSemester: student.currentSemester, academicStanding: 'Not available' },
+        advisingReasons: [],
+        creditHours: 30,
+        scheduleStatus: 'Not Started',
+        bachelorEligibility: { eligible: false },
+      });
+    }
     if (path.startsWith('/api/scheduling-preferences/students/')) return response({ preferences: { priorityOrder: [], note: '' } });
     if (path.startsWith('/api/bachelor-projects/students/')) return response({
       student: { ...student, studentId: path.split('/').at(-1) },
