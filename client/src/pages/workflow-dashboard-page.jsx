@@ -1,0 +1,182 @@
+import { useSearchParams } from 'react-router-dom';
+import { DataTable } from '../components/data-table.jsx';
+import { FilterBar } from '../components/filter-bar.jsx';
+import { PageHeading } from '../components/page-heading.jsx';
+import { ResourceState } from '../components/resource-state.jsx';
+import { StatusBadge } from '../components/status-badge.jsx';
+import { useResource } from '../hooks/use-resource.js';
+import { getWorkflowDashboard } from '../services/workflow-dashboard-service.js';
+import '../styles/workflow-dashboard.css';
+
+const GROUP_OPTIONS = [
+  { value: 'studentType', label: 'Student type' },
+  { value: 'requestType', label: 'Request type' },
+  { value: 'advisor', label: 'Advisor' },
+];
+
+const STATUS_OPTIONS = [
+  { value: '', label: 'All workflow statuses' },
+  'Not Assigned',
+  'Schedule Assigned',
+  'Swap Request Open',
+  'Swap Completed',
+  'Swap Withdrawn',
+  'Swap Expired',
+  'Not Started',
+  'Draft',
+  'Ready for Student Review',
+  'Change Request Pending',
+  'Pending Approval',
+  'Awaiting Payment Choice',
+  'Deferred to Next Installment',
+  'Ready to Process',
+  'Processed',
+  'Reopened',
+].map((status) => typeof status === 'string'
+  ? { value: status, label: status }
+  : status);
+
+const REQUEST_TYPE_OPTIONS = [
+  { value: '', label: 'All request types' },
+  { value: 'Swap', label: 'Swap' },
+  { value: 'Slot change', label: 'Slot change' },
+  { value: 'Extra-hours approval', label: 'Extra-hours approval' },
+  { value: 'Extra-hours payment', label: 'Extra-hours payment' },
+  { value: 'Mandatory-course removal', label: 'Mandatory-course removal' },
+  { value: 'Exit exam', label: 'Exit exam' },
+  { value: 'Graduation plan', label: 'Graduation plan' },
+];
+
+const COLUMNS = [
+  { key: 'studentId', label: 'Student ID' },
+  { key: 'fullName', label: 'Student name' },
+  { key: 'studentType', label: 'Student type' },
+  { key: 'advisor', label: 'Advisor', render: (row) => row.advisor?.fullName ?? 'Unassigned' },
+  { key: 'workflowStatus', label: 'Workflow status', render: (row) => <StatusBadge status={row.workflowStatus} /> },
+  { key: 'blockingStep', label: 'Blocking step', render: (row) => row.blockingStep ?? 'None' },
+  {
+    key: 'awaiting',
+    label: 'Awaiting action',
+    render: (row) => row.awaiting.length
+      ? row.awaiting.map((request) => request.label).join(', ')
+      : 'None',
+  },
+];
+
+// /workflow-dashboard (Req 122)
+export default function WorkflowDashboardPage() {
+  const [params, setParams] = useSearchParams();
+  const filters = {
+    q: params.get('q') ?? '',
+    status: params.get('status') ?? '',
+    requestType: params.get('requestType') ?? '',
+    group: params.get('group') ?? 'studentType',
+    page: params.get('page') ?? '1',
+  };
+  const { data, status, error, retry } = useResource(getWorkflowDashboard, [filters]);
+  const isFiltered = Boolean(filters.q || filters.status || filters.requestType);
+
+  function change(key, value) {
+    const next = new URLSearchParams(params);
+    if (value) next.set(key, value);
+    else next.delete(key);
+    if (key !== 'page') next.set('page', '1');
+    setParams(next, { replace: key === 'q' });
+  }
+
+  function clearFilters() {
+    const next = new URLSearchParams(params);
+    next.delete('q');
+    next.delete('status');
+    next.delete('requestType');
+    next.set('page', '1');
+    setParams(next, { replace: true });
+  }
+
+  const rows = data?.items ?? [];
+  const groups = data?.groups?.[filters.group] ?? [];
+  const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+
+  return (
+    <section className="page-stack" aria-label="Pending work">
+      <PageHeading
+        eyebrow="Scheduling"
+        title="Pending work"
+        description="System-derived student workflow status and requests awaiting action."
+        backTo="/"
+        backLabel="Back to overview"
+      />
+      <section className="panel">
+        <FilterBar
+          search={filters.q}
+          onSearch={(value) => change('q', value)}
+          searchLabel="Search pending work"
+          placeholder="Student ID or name"
+          filters={[
+            { key: 'status', label: 'Workflow status', value: filters.status, options: STATUS_OPTIONS },
+            { key: 'requestType', label: 'Request type', value: filters.requestType, options: REQUEST_TYPE_OPTIONS },
+            { key: 'group', label: 'Group by', value: filters.group, options: GROUP_OPTIONS },
+          ]}
+          onFilterChange={change}
+          onClear={isFiltered ? clearFilters : undefined}
+        />
+        <ResourceState status={status} error={error} onRetry={retry}>
+          {data && (
+            <>
+              <p className="muted" role="status">
+                {data.totals.students} students, {data.totals.awaitingRequests} awaiting requests.
+              </p>
+              {groups.length > 0 && (
+                <div className="workflow-dashboard-summary-grid">
+                  {groups.map((group) => {
+                    const awaitingCount = group.awaitingCount ?? group.studentIds.length;
+                    const content = (
+                      <>
+                        <strong>{group.key}</strong>
+                        <span>{group.count} {group.count === 1 ? 'student' : 'students'}</span>
+                        <span>{awaitingCount} with requests awaiting action</span>
+                      </>
+                    );
+                    return (
+                      <section className="workflow-dashboard-summary-card" key={group.key} aria-label={group.key}>
+                        {filters.group === 'requestType'
+                          ? <button type="button" className="workflow-dashboard-summary-button" onClick={() => change('requestType', group.key)}>
+                              {content}
+                            </button>
+                          : <div className="workflow-dashboard-summary-display">{content}</div>}
+                      </section>
+                    );
+                  })}
+                </div>
+              )}
+              {rows.length === 0 ? (
+                <DataTable
+                  columns={COLUMNS}
+                  rows={[]}
+                  rowKey="studentId"
+                  caption="Pending work"
+                  emptyTitle={isFiltered ? 'No pending work matches these filters' : 'No pending work yet'}
+                  emptyDescription={isFiltered
+                    ? 'Try a different search or clear the filters.'
+                    : 'Students with workflow information will appear here.'}
+                />
+              ) : (
+                <DataTable
+                  columns={COLUMNS}
+                  rows={rows}
+                  rowKey="studentId"
+                  caption="Pending work"
+                />
+              )}
+              <nav className="pagination" aria-label="Pending work pages">
+                <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
+                <span>Page {data.page} of {pageCount}</span>
+                <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
+              </nav>
+            </>
+          )}
+        </ResourceState>
+      </section>
+    </section>
+  );
+}
