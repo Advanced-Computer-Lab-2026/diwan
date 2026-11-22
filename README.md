@@ -73,7 +73,14 @@ Every notification is shown in-app (Notifications page, with an **Open** link to
 Only important ones are also emailed to the user's GUC address (the table in
 `server/utils/notification-emails.js`); without SMTP the email is printed in the server terminal.
 Events are sent through `server/utils/notifications.js`, so features only call one function.
-After `npm run seed`, every role already has sample notifications of every event type.
+After `npm run seed`, the demo accounts already have notifications built from seeded records, so
+**Open** shows the payment, request, plan or schedule each one is about: Nour Adel (64-11872), Mohamed
+Asser (64-18105), Omar Hassan (64-10234), Abdelrahman Wasfy (58-18101), the lifecycle students
+(64-190xx), Rania Fouad, Tarek Hosny and Amira Saleh. A schedule notification opens the term it is about
+(`/schedule?termId=...`). Notification types with no seeded record on these accounts (a swap opened,
+completed or expired by the requester, a failed payment, a cancelled deferred charge, an accepted
+graduation plan, exit-exam decisions, slot-change withdrawals) appear once you trigger them below; the
+advising-deadline reminders arrive on the server's first start.
 
 Try each one (seeded password for every account; all emails end in `guc.edu.eg`):
 

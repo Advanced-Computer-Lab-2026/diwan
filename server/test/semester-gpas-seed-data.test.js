@@ -1,22 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { notifications } from '../seed/data/notifications.js';
 import { semesterGpas } from '../seed/data/semester-gpas.js';
-import { advisingStudents, normalStudents, admin, coordinator, otherCoordinators, advisors } from '../seed/data/users.js';
-import { MESSAGES } from '../utils/notification-messages.js';
+import { advisingStudents } from '../seed/data/users.js';
 import { isProbationWarningDue, probationStreak } from '../utils/probation.js';
-
-// The seed shows every notification event (reqs 117-121) with the app's real wording
-test('seeded notifications cover every event and belong to seeded users', () => {
-  const emails = new Set([admin, coordinator, ...otherCoordinators, ...advisors, ...advisingStudents, ...normalStudents].map(({ email }) => email));
-  for (const entry of notifications) {
-    assert.ok(emails.has(entry.userEmail), entry.userEmail);
-    assert.ok(entry.event ? MESSAGES[entry.event] : entry.message, JSON.stringify(entry));
-    assert.ok(entry.link === null || /^\/(?!\/)\S*$/.test(entry.link), entry.link);
-  }
-  const events = new Set(notifications.map(({ event }) => event).filter(Boolean));
-  assert.deepEqual([...events].sort(), Object.keys(MESSAGES).sort());
-});
 
 // Req 118: each seeded GPA history is the case its comment describes
 test('seeded semester GPAs demo each probation-warning case', () => {

@@ -353,7 +353,7 @@ export const completeSwapRequest = async (req, res) => {
   // Req 117: both students are told their own new group only
   await notifySwapCompleted({
     requester: request.studentId, requesterNewGroup: completed.completedTemplateId,
-    completer: student._id, completerNewGroup: completed.currentTemplateId,
+    completer: student._id, completerNewGroup: completed.currentTemplateId, termId: request.termId,
   });
 
   return res.json({ swapRequest: swapRequestDto(completed, student._id) });

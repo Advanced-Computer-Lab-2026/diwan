@@ -14,6 +14,8 @@ import { notify } from './notify.js';
 const RECIPIENT_FIELDS = 'fullName email isActive role studentType studentId advisorId inAdvisingSystem';
 const idOf = (value) => value?._id ?? value;
 const pick = (link, fallback) => (link === undefined ? fallback : link);
+// The weekly schedule of one term, so a notification about next term's schedule opens that term
+export const schedulePage = (termId) => (termId ? `/schedule?termId=${encodeURIComponent(String(termId))}` : '/schedule');
 const studentPage = (student) => `/students/${encodeURIComponent(student.studentId)}`;
 
 const loadUser = (value) => User.findById(idOf(value)).select(RECIPIENT_FIELDS).lean();
@@ -76,30 +78,30 @@ export const notifySwapRequestOpened = async ({ requester, eligibleStudents = []
 };
 
 // Both students learn their own new group only
-export const notifySwapCompleted = async ({ requester, requesterNewGroup, completer, completerNewGroup, link }) =>
-  (await toNormalStudent(requester, MESSAGES.swapCompleted({ newGroup: requesterNewGroup }), pick(link, '/schedule')))
-  + (await toNormalStudent(completer, MESSAGES.swapCompleted({ newGroup: completerNewGroup }), pick(link, '/schedule')));
+export const notifySwapCompleted = async ({ requester, requesterNewGroup, completer, completerNewGroup, termId, link }) =>
+  (await toNormalStudent(requester, MESSAGES.swapCompleted({ newGroup: requesterNewGroup }), pick(link, schedulePage(termId))))
+  + (await toNormalStudent(completer, MESSAGES.swapCompleted({ newGroup: completerNewGroup }), pick(link, schedulePage(termId))));
 
 export const notifySwapExpired = ({ student, link }) =>
   toNormalStudent(student, MESSAGES.swapExpired(), pick(link, '/swaps'));
 
 // Req 30: a normal student was assigned to, or moved between, study groups
 export const notifyStudyGroupAssigned = ({ student, group, fromGroup = null, link }) =>
-  toNormalStudent(student, MESSAGES.studyGroupAssigned({ group, fromGroup }), pick(link, '/schedule'));
+  toNormalStudent(student, MESSAGES.studyGroupAssigned({ group, fromGroup }), pick(link, schedulePage(group.termId)));
 
 // Req 117: advising students
 
-export const notifyScheduleReadyForReview = ({ student, link }) =>
-  toAdvisingStudent(student, MESSAGES.scheduleReadyForReview(), pick(link, '/schedule'));
+export const notifyScheduleReadyForReview = ({ student, termId, link }) =>
+  toAdvisingStudent(student, MESSAGES.scheduleReadyForReview(), pick(link, schedulePage(termId)));
 
 export const notifySlotChangeDecided = ({ student, decision, courseCode, replacement, responseNote, link }) =>
   toAdvisingStudent(student, MESSAGES.slotChangeDecided({ decision, courseCode, replacement, responseNote }), pick(link, '/schedule'));
 
-export const notifyScheduleProcessed = ({ student, link }) =>
-  toAdvisingStudent(student, MESSAGES.scheduleProcessed(), pick(link, '/schedule'));
+export const notifyScheduleProcessed = ({ student, termId, link }) =>
+  toAdvisingStudent(student, MESSAGES.scheduleProcessed(), pick(link, schedulePage(termId)));
 
-export const notifyScheduleReopened = ({ student, reason, link }) =>
-  toAdvisingStudent(student, MESSAGES.scheduleReopened({ reason }), pick(link, '/schedule'));
+export const notifyScheduleReopened = ({ student, reason, termId, link }) =>
+  toAdvisingStudent(student, MESSAGES.scheduleReopened({ reason }), pick(link, schedulePage(termId)));
 
 export const notifyExtraHoursDecided = ({ student, decision, hours, total, responseNote, link }) =>
   toAdvisingStudent(student, MESSAGES.extraHoursDecided({ decision, hours, total, responseNote }), pick(link, '/my-extra-hours-requests'));

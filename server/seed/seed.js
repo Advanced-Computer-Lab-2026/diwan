@@ -132,9 +132,6 @@ const seed = async () => {
     }))
   );
 
-  // 4b. Notifications (reqs 5, 117-121)
-  console.log(await seedNotifications());
-
   // 5. Courses. Give every course its _id up front, so prerequisites (codes) can become ids
   const courseIdByCode = new Map(courses.map((course) => [course.code, new mongoose.Types.ObjectId()]));
 
@@ -204,6 +201,8 @@ const seed = async () => {
   console.log(await seedScheduleActivity({ termId: springTerm._id }));
   console.log(await seedGraduationPlans({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedScheduleLifecycle({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
+  // 9. Notifications (reqs 5, 117-121), built from the records seeded above
+  console.log(await seedNotifications());
 };
 
 seed()

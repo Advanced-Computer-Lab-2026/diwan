@@ -93,8 +93,8 @@ test('assignment notifications', async (t) => {
     assert.equal(moved.body[0].ok, true);
 
     assert.deepEqual(await inbox(normal), [
-      { message: 'You were assigned to CS semester 5, Group 1 · Tutorial 1. Your weekly schedule is ready.', link: '/schedule' },
-      { message: 'You were moved from Group 1 · Tutorial 1 to CS semester 5, Group 1 · Tutorial 2. Your new weekly schedule is ready.', link: '/schedule' },
+      { message: 'You were assigned to CS semester 5, Group 1 · Tutorial 1. Your weekly schedule is ready.', link: `/schedule?termId=${term._id}` },
+      { message: 'You were moved from Group 1 · Tutorial 1 to CS semester 5, Group 1 · Tutorial 2. Your new weekly schedule is ready.', link: `/schedule?termId=${term._id}` },
     ]);
     await settle();
     assert.equal(emails.filter((text) => text.includes('To: ziad.hesham@student.guc.edu.eg')).length, 2);

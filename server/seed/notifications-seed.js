@@ -1,25 +1,163 @@
+import Coordinator from '../models/coordinator.js';
+import DeferredCharge from '../models/deferred-charge.js';
+import ExitExamRequest from '../models/exit-exam-request.js';
+import ExtraHoursRequest from '../models/extra-hours-request.js';
+import GraduationPlan from '../models/graduation-plan.js';
+import MandatoryCourseRemoval from '../models/mandatory-course-removal.js';
 import Notification from '../models/notification.js';
+import Payment from '../models/payment.js';
+import SemesterGpa from '../models/semester-gpa.js';
+import Slot from '../models/slot.js';
+import SlotChangeRequest from '../models/slot-change-request.js';
+import Student from '../models/student.js';
+import StudentSchedule from '../models/student-schedule.js';
+import SwapRequest from '../models/swap-request.js';
 import User from '../models/user.js';
+import { priceExtraHours } from '../utils/extra-hours-pricing.js';
 import { MESSAGES } from '../utils/notification-messages.js';
-import { notifications } from './data/notifications.js';
+import { schedulePage } from '../utils/notifications.js';
+import { previousSemester } from '../utils/probation.js';
 
-const DAY_MS = 86400000;
+// Reqs 5, 117-121: sample notifications for the demo accounts, each built from a seeded record with the
+// app's real wording, amounts and dates, and linked to that record's own page, so "Open" always shows
+// it. A notification type with no matching record on these accounts is left out. Runs after every other
+// seed; the advising-deadline reminders (req 121) are sent by the server itself on its first start.
+const DEMO_STUDENTS = {
+  nour: '64-11872', // advising student
+  asser: '64-18105', // normal student
+  omar: '64-10234', // probation, schedule ready for review
+  abdelrahman: '58-18101', // paid, refunded, returned graduation plan
+};
+const ADVISOR_EMAIL = 'rania.fouad@guc.edu.eg';
+const LIFECYCLE_PREFIX = /^64-190/;
 
-// Reqs 5, 117-121: sample notifications with the app's real wording and links. A reminder's
-// `deadlineInDays` becomes a deadline that many days from now. Returns a one-line summary for the seed log.
-export const seedNotifications = async (now = new Date()) => {
+const courseCodes = async (slotIds) => (await Slot.find({ _id: { $in: slotIds } })
+  .populate({ path: 'offeringId', select: 'courseId', populate: { path: 'courseId', select: 'code' } })
+  .lean()).map((slot) => slot.offeringId?.courseId?.code).sort().join(',');
+const slotPopulate = { path: 'offeringId', select: 'courseId', populate: { path: 'courseId', select: 'code' } };
+const codeOf = (slot) => slot?.offeringId?.courseId?.code ?? 'your course';
+const groupLabel = (slot) => `${slot.type} group ${slot.groupNumber}`;
+const person = (user) => ({ fullName: user.fullName, studentId: user.studentId });
+const installmentLabel = ({ season, academicYear }) => `the ${season} ${academicYear} installment`;
+const methodLabel = (method) => (method === 'Wallet' ? 'wallet' : 'the payment gateway');
+
+export const seedNotifications = async () => {
   const docs = [];
-  for (const { userEmail, event, input, message, link = null, isRead, daysAgo } of notifications) {
-    const user = await User.findOne({ email: userEmail }).select('_id').lean();
-    if (!user) throw new Error(`Notification: no user with email ${userEmail}`);
-    if (event && !MESSAGES[event]) throw new Error(`Notification: unknown event ${event}`);
-    const { deadlineInDays, ...rest } = input ?? {};
-    const values = deadlineInDays === undefined ? rest : { ...rest, deadline: new Date(now.getTime() + deadlineInDays * DAY_MS) };
-    const createdAt = new Date(now.getTime() - daysAgo * DAY_MS);
-    docs.push({ userId: user._id, message: event ? MESSAGES[event](values).message : message, link, isRead, createdAt, updatedAt: createdAt });
+  // isRead alternates so the page shows read and unread notifications
+  const add = (user, content, link, at) => {
+    if (!user?.isActive) return;
+    const createdAt = new Date(at ?? Date.now());
+    docs.push({ userId: user._id, message: content.message, link, isRead: docs.length % 3 === 2, createdAt, updatedAt: createdAt });
+  };
+  const student = (key) => Student.findOne({ studentId: DEMO_STUDENTS[key] }).lean();
+  const [nour, asser, omar, abdelrahman, advisor, coordinators] = await Promise.all([
+    student('nour'), student('asser'), student('omar'), student('abdelrahman'),
+    User.findOne({ email: ADVISOR_EMAIL }).lean(), Coordinator.find({ isActive: true }).lean(),
+  ]);
+  const toCoordinators = (content, link, at) => coordinators.forEach((coordinator) => add(coordinator, content, link, at));
+  const advisorOf = async (record) => User.findById(record.requestedBy ?? record.createdBy).select('fullName').lean();
+  const studentPage = (user) => `/students/${encodeURIComponent(user.studentId)}`;
+
+  // Req 117: the advising student's schedule and requests
+  const nourSchedule = await StudentSchedule.findOne({ studentId: nour._id, status: 'Ready for Student Review' }).lean();
+  if (nourSchedule) add(nour, MESSAGES.scheduleReadyForReview(), schedulePage(nourSchedule.termId), nourSchedule.updatedAt);
+  for (const request of await SlotChangeRequest.find({ studentId: { $in: [nour._id, omar._id] }, status: { $in: ['Approved', 'Rejected'] } })
+    .populate({ path: 'currentSlotId', populate: slotPopulate }).populate('replacementSlotId').lean()) {
+    const owner = String(request.studentId) === String(nour._id) ? nour : omar;
+    add(owner, MESSAGES.slotChangeDecided({
+      decision: request.status,
+      courseCode: codeOf(request.currentSlotId),
+      replacement: request.replacementSlotId ? groupLabel(request.replacementSlotId) : null,
+      responseNote: request.responseNote,
+    }), '/slot-change-requests', request.decidedAt ?? request.updatedAt);
   }
-  // timestamps: false keeps the sample dates instead of stamping everything with "now"
+  for (const request of await ExtraHoursRequest.find({ studentId: nour._id, status: { $in: ['Approved', 'Rejected'] } }).lean()) {
+    const { totalHours, totalCost } = priceExtraHours(request.courses);
+    add(nour, MESSAGES.extraHoursDecided({ decision: request.status, hours: totalHours, total: totalCost, responseNote: request.responseNote }),
+      `/my-extra-hours-requests/${request._id}`, request.decidedAt ?? request.updatedAt);
+  }
+
+  // Req 117: payments and refunds; the advisor is told of each payment in-app
+  for (const payment of await Payment.find({ studentId: abdelrahman._id, status: { $in: ['Paid', 'Refunded'] } }).lean()) {
+    const paid = { amount: payment.amount, method: methodLabel(payment.method) };
+    add(abdelrahman, MESSAGES.paymentSucceeded(paid), `/my-payments/${payment._id}`, payment.paidAt ?? payment.createdAt);
+    add(advisor, MESSAGES.studentPaidForAdvisor({ student: person(abdelrahman), ...paid }), studentPage(abdelrahman), payment.paidAt ?? payment.createdAt);
+    if (payment.status === 'Refunded') {
+      add(abdelrahman, MESSAGES.refundIssued({ amount: payment.amount }), `/my-payments/${payment._id}`, payment.reversal?.decidedAt ?? payment.updatedAt);
+    }
+  }
+  const lifecycleIds = (await Student.find({ studentId: LIFECYCLE_PREFIX, advisorId: advisor._id }).select('_id').lean()).map(({ _id }) => _id);
+  for (const charge of await DeferredCharge.find({ studentId: { $in: lifecycleIds }, status: 'Deferred to Next Installment' }).populate('studentId').lean()) {
+    const values = { amount: charge.amount, installment: installmentLabel(charge.installment) };
+    add(charge.studentId, MESSAGES.deferredChargeConfirmed(values), `/my-payments/${charge._id}`, charge.confirmedAt);
+    add(advisor, MESSAGES.studentDeferredForAdvisor({ student: person(charge.studentId), ...values }), studentPage(charge.studentId), charge.confirmedAt);
+  }
+
+  // Req 117, 113: a returned graduation plan; its advisor gets the coordinator's note
+  for (const plan of await GraduationPlan.find({ studentId: abdelrahman._id, status: 'Draft', 'history.action': 'Rejected' }).lean()) {
+    add(abdelrahman, MESSAGES.graduationPlanReturned(), null, plan.decidedAt ?? plan.updatedAt);
+    add(advisor, MESSAGES.graduationPlanDecided({ student: person(abdelrahman), decision: 'Rejected', responseNote: plan.responseNote }),
+      `/graduation-plans/${plan._id}`, plan.decidedAt ?? plan.updatedAt);
+  }
+
+  // Req 118: the probation warning that the seeded GPA history records as sent
+  const omarGpas = await SemesterGpa.find({ studentId: omar._id }).lean();
+  for (const warned of omarGpas.filter((record) => record.probationWarningSentAt)) {
+    const previous = previousSemester(omarGpas, warned);
+    if (previous) {
+      add(omar, MESSAGES.probationWarning({ previous, current: warned }), `/academic-history/${encodeURIComponent(omar.studentId)}`, warned.probationWarningSentAt);
+    }
+  }
+
+  // Req 117: the normal student's group, and open swaps they can complete (req 36)
+  const asserSchedule = await StudentSchedule.findOne({ studentId: asser._id, status: 'Processed', templateId: { $ne: null } })
+    .populate('templateId', 'major semester lectureGroup tutorialGroup').lean();
+  if (asserSchedule) {
+    add(asser, MESSAGES.studyGroupAssigned({ group: asserSchedule.templateId }), schedulePage(asserSchedule.termId), asserSchedule.createdAt);
+    const myCodes = await courseCodes(asserSchedule.slotIds);
+    for (const swap of await SwapRequest.find({ status: 'Open', termId: asserSchedule.termId, desiredTemplateIds: asserSchedule.templateId._id, studentId: { $ne: asser._id } }).lean()) {
+      const requesterSchedule = await StudentSchedule.findOne({ studentId: swap.studentId, termId: swap.termId, status: 'Processed' }).lean();
+      if (requesterSchedule && await courseCodes(requesterSchedule.slotIds) === myCodes) {
+        add(asser, MESSAGES.swapIntoYourGroupOpened(), '/swaps', swap.createdAt);
+      }
+    }
+  }
+
+  // Req 119: the advisor's assigned students and their pending slot-change requests
+  for (const assigned of [nour, omar, abdelrahman]) {
+    const entry = assigned.advisorHistory?.find((item) => String(item.advisorId) === String(advisor._id));
+    add(advisor, MESSAGES.advisorAssigned({ student: person(assigned) }), studentPage(assigned), entry?.assignedAt ?? assigned.createdAt);
+  }
+  for (const owner of [nour, omar]) {
+    const pending = await SlotChangeRequest.findOne({ studentId: owner._id, status: 'Pending' }).populate({ path: 'currentSlotId', populate: slotPopulate }).lean();
+    if (pending) add(advisor, MESSAGES.slotChangeSubmitted({ student: person(owner), courseCode: codeOf(pending.currentSlotId) }), `/slot-change-requests/${pending._id}`, pending.createdAt);
+  }
+
+  // Req 120: requests waiting for a coordinator, sent to every active coordinator
+  for (const plan of await GraduationPlan.find({ status: 'Submitted' }).populate('studentId').lean()) {
+    toCoordinators(MESSAGES.graduationPlanSubmitted({ student: person(plan.studentId), advisor: await advisorOf(plan) }), `/graduation-plans/${plan._id}`, plan.submittedAt);
+  }
+  for (const request of await ExitExamRequest.find({ status: 'Pending' }).populate('studentId').populate('courseId', 'code').lean()) {
+    toCoordinators(MESSAGES.exitExamRequested({ student: person(request.studentId), advisor: await advisorOf(request), courseCode: request.courseId.code }),
+      `/exit-exam-requests/${request._id}`, request.createdAt);
+  }
+  for (const removal of await MandatoryCourseRemoval.find({ status: 'Pending' }).populate('studentId').populate('courseId', 'code').lean()) {
+    toCoordinators(MESSAGES.mandatoryRemovalRequested({ student: person(removal.studentId), advisor: await advisorOf(removal), courseCode: removal.courseId.code }),
+      `/mandatory-course-removals/${removal._id}`, removal.createdAt);
+  }
+  for (const request of await ExtraHoursRequest.find({ status: 'Pending' }).populate('studentId').lean()) {
+    toCoordinators(MESSAGES.extraHoursRequested({ student: person(request.studentId), advisor: await advisorOf(request), hours: priceExtraHours(request.courses).totalHours }),
+      `/extra-hours-requests/${request._id}`, request.createdAt);
+  }
+  const waitingReversal = { 'reversal.requestedAt': { $ne: null }, 'reversal.decidedAt': null };
+  for (const [kind, model] of [['refund', Payment], ['cancellation', DeferredCharge]]) {
+    for (const record of await model.find(waitingReversal).populate('studentId').lean()) {
+      toCoordinators(MESSAGES.financialReversalRequested({ student: person(record.studentId), kind, amount: record.amount }),
+        `/financial-records/${record._id}`, record.reversal.requestedAt);
+    }
+  }
+
+  // timestamps: false keeps each notification's date the same as its record's
   await Notification.insertMany(docs, { timestamps: false });
-  const events = new Set(notifications.map(({ event }) => event).filter(Boolean));
-  return `Seeded ${docs.length} notifications covering ${events.size} of ${Object.keys(MESSAGES).length} notification events`;
+  return `Seeded ${docs.length} notifications from seeded records`;
 };
