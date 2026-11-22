@@ -112,7 +112,7 @@ export default function UserAccountsPage() {
           </button>
         ) : (
           <button
-            className="button button-secondary"
+            className="button button-secondary advisor-row-button"
             type="button"
             disabled={savingId === user.id}
             onClick={() => { setDialogError(null); setPendingAccount(user); }}

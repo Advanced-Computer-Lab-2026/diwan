@@ -6,5 +6,6 @@
 .eligible-courses-hours dd { margin: 0; color: var(--text); font-size: 13px; font-weight: 600; }
 .eligible-courses-hours-over dd { color: var(--warning); }
 .eligible-courses-hours-status { margin: 0 0 0 auto; color: var(--muted); font-size: 12px; }
+.eligible-courses-row-button { white-space: nowrap; }
 @media (max-width: 850px) { .eligible-courses-hours { gap: var(--space-2) var(--space-4); } }
 @media (max-width: 600px) { .eligible-courses-hours-status { margin-left: 0; width: 100%; } }

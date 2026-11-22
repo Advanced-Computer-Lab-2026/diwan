@@ -225,7 +225,7 @@ export default function AdvisorAssignmentsPage() {
       label: <span className="sr-only">Actions</span>,
       render: (student) => (
         <button
-          className={`button ${student.needsReassignment ? 'button-primary' : 'button-secondary'}`}
+          className={`button advisor-row-button ${student.needsReassignment ? 'button-primary' : 'button-secondary'}`}
           type="button"
           onClick={() => {
             setMessage('');
