@@ -20,6 +20,8 @@ test('advising-deadline reminders', async (t) => {
   t.after(async () => { await mongoose.disconnect(); await mongo.stop(); });
   await mongoose.connect(mongo.getUri('advising_reminders_test'));
   const emails = [];
+  // Emails are sent after the response, without being awaited; wait for them
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   t.mock.method(console, 'log', (text) => emails.push(text));
   const inbox = async (user) => (await Notification.find({ userId: user._id }).sort({ _id: 1 }).lean()).map(({ message, link }) => ({ message, link }));
   const cairo = (date, time = '12:00') => new Date(`${date}T${time}:00+02:00`);
@@ -77,8 +79,9 @@ test('advising-deadline reminders', async (t) => {
     assert.deepEqual(await inbox(coordinatorOne), [coordinatorMessage('in 5 days')]);
     assert.deepEqual(await inbox(coordinatorTwo), [coordinatorMessage('in 5 days')]);
     assert.deepEqual(await inbox(inactiveCoordinator), []);
+    await settle();
     assert.equal(emails.length, 3);
-    assert.match(emails[0], /Subject: Diwan reminder: the advising deadline is in 5 days/);
+    assert.match(emails[0], /Subject: Diwan: Reminder: the advising deadline is in 5 days/);
   });
 
   await t.test('checking again the same day or the next sends nothing new', async () => {

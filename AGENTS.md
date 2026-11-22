@@ -116,10 +116,11 @@ with a unit test beside it:
 | Extra-hours limit and price (new) | `server/utils/extra-hours-pricing.js` | `getExtraHoursLimit`, `priceExtraHours` |
 | Bachelor eligibility (new) | `server/utils/bachelor-eligibility.js` | `isBachelorEligible(records, courses)` |
 | Course eligibility for a term (new) | `server/utils/course-eligibility.js` | `getEligibleCourses` |
-| Notifications for reqs 117–121 (in-app and email) | `server/utils/notifications.js` | `notifySwapRequestOpened`, `notifySlotChangeDecided`, `notifyExtraHoursRequested`, ... |
+| Notifications for reqs 117–121 (in-app; important ones also emailed) | `server/utils/notifications.js` | `notifySwapRequestOpened`, `notifySlotChangeDecided`, `notifyExtraHoursRequested`, ... |
 | Notification wording | `server/utils/notification-messages.js` | `MESSAGES` |
 | Probation and semester order | `server/utils/probation.js` | `isProbationGpa`, `probationStreak`, `isProbationWarningDue` |
-| Low-level in-app notification | `server/utils/notify.js` | `notify(userId, message, { link })` |
+| Low-level in-app notification (and its email, if important) | `server/utils/notify.js` | `notify(userId, message, { email: subject, link })` |
+| Notification email and which ones are emailed | `server/utils/notification-emails.js` | `emailNotification(userId, subject, message, link)` |
 | Low-level email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
 | Client formats | `client/src/utils/format.js` | `formatDate`, `formatDateTime`, `formatEgp`, `formatCreditHours` |
 | Client status badge | `client/src/components/status-badge.jsx` | `StatusBadge` |
@@ -197,12 +198,16 @@ with a unit test beside it:
   `update<Thing>`, `delete<Thing>`, `decide<Thing>`, `withdraw<Thing>`. Clients use the same verbs.
 - **Notify** after the write succeeds by calling the matching function in `utils/notifications.js`
   (for example `await notifySlotChangeDecided({ student, decision, courseCode, responseNote })`).
-  It sends in-app and email, loads and checks the recipients itself (active, right student type,
-  assigned advisor, every coordinator), and logs a failed email without failing the request. Never
-  call `notify()` or `sendEmail()` directly for a 117–121 event. A missing event gets one new
-  `MESSAGES` entry (subject names Diwan; one sentence: to students `Your ...`, to staff
-  `Sara Ali (64-12345) ...`) and one `notify<Event>` function, both with tests. Pass `link` for your
-  own page; links must be in-app paths.
+  It always sends in-app, loads and checks the recipients itself (active, right student type,
+  assigned advisor, every coordinator), and emails only **important** events through
+  `notify(..., { email })`; a failed email is logged without failing the request. Important means: a
+  decision on the recipient's own request, their schedule or advisor changing, money moving, or
+  something needing their action. Confirmations of the user's own action and for-your-information
+  updates are in-app only. The per-persona table is in `utils/notification-emails.js`. Never call
+  `notify()` or `sendEmail()` directly for a 117–121 event. A missing event gets one new `MESSAGES`
+  entry (one sentence: to students `Your ...`, to staff `Sara Ali (64-12345) ...`; a short email
+  `subject` only if it is important) and one `notify<Event>` function, both with tests. Pass `link`
+  for your own page; links must be in-app paths.
 - **Style:** ES modules, async/await, 2 spaces, single quotes, semicolons, trailing commas.
   Controllers stay thin; any rule longer than a few lines is a pure function in `utils/` with a test.
   Comments: one short line of *why* or `// Req N`; never narrate. No `console.log` outside

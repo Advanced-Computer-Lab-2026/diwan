@@ -36,6 +36,8 @@ test('semester GPA API and probation warning', async (t) => {
     return { status: response.status, body: await response.json() };
   };
   const emails = [];
+  // Emails are sent after the response, without being awaited; wait for them
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   t.mock.method(console, 'log', (text) => emails.push(text));
   const warningsTo = (student) => emails.filter((text) => text.includes(`To: ${student.email}`) && text.includes('two consecutive semesters'));
   const record = (student, academicYear, season, gpa, actor = admin) =>
@@ -87,6 +89,7 @@ test('semester GPA API and probation warning', async (t) => {
     assert.equal(body.semesterGpa.standing, 'Probation');
     assert.deepEqual(body.student, { studentId: '64-10001', fullName: 'Sara Ali', studentType: 'Advising', gpa: 3.8, academicStanding: 'Probation' });
     assert.equal((await Student.findById(sara._id)).gpa, 3.8);
+    await settle();
     assert.equal(warningsTo(sara).length, 0);
   });
 
@@ -94,8 +97,9 @@ test('semester GPA API and probation warning', async (t) => {
     const { body } = await record(sara, '2025/2026', 'Spring', 3.9);
     assert.equal(body.warningSent, true);
     assert.ok(body.semesterGpa.probationWarningSentAt);
+    await settle();
     const [email] = warningsTo(sara);
-    assert.match(email, /Subject: Diwan warning: two consecutive semesters on academic probation/);
+    assert.match(email, /Subject: Diwan: Warning: two consecutive semesters on academic probation/);
     assert.match(email, /Winter 2025\/2026 \(GPA 3\.80\) and Spring 2025\/2026 \(GPA 3\.90\)/);
     assert.match(email, /may be exposed to termination from the university/);
     const notification = await Notification.findOne({ userId: sara._id }).lean();
@@ -105,6 +109,7 @@ test('semester GPA API and probation warning', async (t) => {
   await t.test('correcting that semester or a third probation semester does not warn again', async () => {
     assert.equal((await record(sara, '2025/2026', 'Spring', 3.95)).body.warningSent, false);
     assert.equal((await record(sara, '2025/2026', 'Summer', 3.75)).body.warningSent, false);
+    await settle();
     assert.equal(warningsTo(sara).length, 1);
     const { body } = await call('GET', `/api/semester-gpas/students/${sara.studentId}`, admin);
     assert.deepEqual(body.items.map(({ season, gpa, standing }) => [season, gpa, standing]), [
@@ -121,6 +126,7 @@ test('semester GPA API and probation warning', async (t) => {
     for (const student of [normal, inactive]) {
       await record(student, '2025/2026', 'Winter', 3.8);
       assert.equal((await record(student, '2025/2026', 'Spring', 3.9)).body.warningSent, false);
+      await settle();
       assert.equal(warningsTo(student).length, 0);
     }
     assert.equal(await SemesterGpa.countDocuments({ studentId: inactive._id, probationWarningSentAt: { $ne: null } }), 0);
@@ -136,6 +142,7 @@ test('semester GPA API and probation warning', async (t) => {
     const results = await Promise.all([record(racer, '2025/2026', 'Spring', 3.9), record(racer, '2025/2026', 'Spring', 3.9)]);
     assert.deepEqual(results.map((r) => r.status), [200, 200]);
     assert.equal(results.filter((r) => r.body.warningSent).length, 1);
+    await settle();
     assert.equal(warningsTo(racer).length, 1);
     assert.equal(await SemesterGpa.countDocuments({ studentId: racer._id }), 2);
   });

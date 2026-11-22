@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { emailText, formatEgp, formatGroup, formatHours, MESSAGES } from './notification-messages.js';
+import { formatEgp, formatGroup, formatHours, MESSAGES } from './notification-messages.js';
 
 const student = { fullName: 'Sara Ali', studentId: '64-12345' };
 const advisor = { fullName: 'Rania Fouad' };
@@ -16,7 +16,10 @@ test('formats money, hours and study groups', () => {
   assert.equal(formatGroup({ major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 3 }), 'CS semester 5, Group 1 · Tutorial 3');
 });
 
-test('every message has a subject naming Diwan and a non-empty sentence', () => {
+// AGENTS.md section 6: confirmations of the user's own action and for-your-information updates are in-app only
+const IN_APP_ONLY = ['swapRequestOpened', 'swapIntoYourGroupOpened', 'paymentFailed', 'slotChangeWithdrawn'];
+
+test('important messages have an email subject, in-app-only ones have none, and every message is a sentence', () => {
   const samples = {
     swapRequestOpened: {}, swapIntoYourGroupOpened: {}, swapCompleted: { newGroup: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 2 } },
     studyGroupAssigned: { group: { major: 'CS', semester: 5, lectureGroup: 1, tutorialGroup: 2 } }, scheduleReadyForReview: {},
@@ -36,7 +39,8 @@ test('every message has a subject naming Diwan and a non-empty sentence', () => 
   assert.deepEqual(Object.keys(samples).sort(), Object.keys(MESSAGES).sort());
   for (const [name, input] of Object.entries(samples)) {
     const { subject, message } = MESSAGES[name](input);
-    assert.match(subject, /Diwan/, name);
+    if (IN_APP_ONLY.includes(name)) assert.equal(subject, undefined, name);
+    else assert.ok(subject.length > 5 && !subject.includes('Diwan'), name);
     assert.ok(message.length > 20 && !message.includes('undefined'), name);
   }
 });
@@ -55,7 +59,7 @@ test('decisions say what happened and include the response note when there is on
     MESSAGES.slotChangeDecided({ decision: 'Rejected', courseCode: 'CSEN 501', responseNote: 'No seats left.' }).message,
     'Your slot-change request for CSEN 501 was rejected. Your schedule was not changed. Note: No seats left.',
   );
-  assert.equal(MESSAGES.slotChangeDecided({ decision: 'Rejected', courseCode: 'CSEN 501' }).subject, 'Your Diwan slot-change request was rejected');
+  assert.equal(MESSAGES.slotChangeDecided({ decision: 'Rejected', courseCode: 'CSEN 501' }).subject, 'Your slot-change request was rejected');
   assert.equal(
     MESSAGES.extraHoursDecided({ decision: 'Approved', hours: 6, total: 4800 }).message,
     'Your extra-hours request for 6 credit hours was approved. Choose to pay EGP 4,800.00 now or add it to your next installment.',
@@ -79,7 +83,7 @@ test('deadline reminders name the term, the days left and the open schedules', (
     'The advising deadline for Winter 2026/2027 is in 3 days (10 Nov 2026). 2 of your assigned students still have open schedules: Student 1 (64-10001), Student 2 (64-10002).',
   );
   const one = MESSAGES.advisingDeadlineForAdvisor({ term, days: 1, deadline, students: students.slice(0, 1) });
-  assert.equal(one.subject, 'Diwan reminder: the advising deadline is tomorrow');
+  assert.equal(one.subject, 'Reminder: the advising deadline is tomorrow');
   assert.equal(one.message, 'The advising deadline for Winter 2026/2027 is tomorrow (10 Nov 2026). 1 of your assigned students still has an open schedule: Student 1 (64-10001).');
   assert.match(MESSAGES.advisingDeadlineForAdvisor({ term, days: 7, deadline, students }).message, /Student 5 \(64-10005\), and 2 more\.$/);
   assert.equal(
@@ -97,7 +101,7 @@ test('the probation warning names both semesters and the termination risk', () =
     previous: { season: 'Spring', academicYear: '2025/2026', gpa: 3.8 },
     current: { season: 'Summer', academicYear: '2025/2026', gpa: 3.75 },
   });
-  assert.equal(subject, 'Diwan warning: two consecutive semesters on academic probation');
+  assert.equal(subject, 'Warning: two consecutive semesters on academic probation');
   assert.equal(
     message,
     'You have been on academic probation for two consecutive semesters: Spring 2025/2026 (GPA 3.80) and Summer 2025/2026 (GPA 3.75). If you do not leave probation in the following semester, you may be exposed to termination from the university. Please contact your academic advisor.',
@@ -111,14 +115,6 @@ test('the study-group message keeps the existing wording', () => {
     MESSAGES.studyGroupAssigned({ group, fromGroup: 'Group 1 · Tutorial 1' }).message,
     'You were moved from Group 1 · Tutorial 1 to CS semester 5, Group 1 · Tutorial 3. Your new weekly schedule is ready.',
   );
-});
-
-test('emails greet the person and say where to open the notification', () => {
-  assert.equal(
-    emailText({ fullName: 'Sara Ali', message: 'Your schedule was processed.', url: 'http://127.0.0.1:5173/schedule' }),
-    'Hello Sara Ali,\n\nYour schedule was processed.\n\nOpen it in Diwan: http://127.0.0.1:5173/schedule',
-  );
-  assert.equal(emailText({ fullName: 'Sara Ali', message: 'Done.', url: null }), 'Hello Sara Ali,\n\nDone.\n\nLog in to Diwan to see the details.');
 });
 
 test('exit-exam decisions are addressed to the student and say what happens next', () => {

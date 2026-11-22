@@ -22,7 +22,7 @@ import {
   notifySwapRequestOpened,
 } from '../utils/notifications.js';
 
-// Reqs 117, 119 and 120: who receives each notification, in-app and by email
+// Reqs 117, 119 and 120: who receives each notification in-app, and which ones are also emailed (AGENTS.md section 6)
 test('notification delivery', async (t) => {
   process.env.NODE_ENV = 'test';
   delete process.env.SMTP_HOST;
@@ -36,6 +36,8 @@ test('notification delivery', async (t) => {
   t.mock.method(console, 'log', (text) => emails.push(text));
   const errors = [];
   t.mock.method(console, 'error', (text) => errors.push(text));
+  // Emails are sent after the notification is saved, without being awaited; wait for them
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   const reset = async () => { emails.length = 0; errors.length = 0; await Notification.deleteMany({}); };
   const inbox = async (user) => (await Notification.find({ userId: user._id }).sort({ _id: 1 }).lean())
     .map(({ message, link }) => ({ message, link }));
@@ -63,12 +65,13 @@ test('notification delivery', async (t) => {
   await t.test('sends one in-app notification and one email with the same message and link', async () => {
     await reset();
     assert.equal(await notifyScheduleReopened({ student: advising, reason: 'A course clash' }), 1);
+    await settle();
     const [notification] = await inbox(advising);
     assert.equal(notification.link, '/schedule');
     assert.match(notification.message, /^Your advising schedule was reopened for changes\. Reason: A course clash\./);
     assert.equal(emails.length, 1);
     assert.match(emails[0], /To: student4@student\.guc\.edu\.eg/);
-    assert.match(emails[0], /Subject: Your Diwan schedule was reopened/);
+    assert.match(emails[0], /Subject: Diwan: Your schedule was reopened/);
     assert.match(emails[0], /Hello Sara Ali,/);
     assert.ok(emails[0].includes(notification.message));
     assert.match(emails[0], /Open it in Diwan: http:\/\/diwan\.test\/schedule/);
@@ -78,6 +81,7 @@ test('notification delivery', async (t) => {
     await reset();
     await notifySlotChangeDecided({ student: advising, decision: 'Approved', courseCode: 'CSEN 501', link: '/slot-change-requests/abc' });
     await notifyGraduationPlanAccepted({ student: advising });
+    await settle();
     const links = (await inbox(advising)).map((n) => n.link).sort();
     assert.deepEqual(links, ['/slot-change-requests/abc', null].sort());
     assert.match(emails[1], /Log in to Diwan to see the details\./);
@@ -86,6 +90,7 @@ test('notification delivery', async (t) => {
   await t.test('deactivated accounts receive nothing', async () => {
     await reset();
     assert.equal(await notifyPaymentSucceeded({ student: inactive, amount: 800, method: 'wallet' }), 0);
+    await settle();
     assert.equal(await Notification.countDocuments(), 0);
     assert.equal(emails.length, 0);
   });
@@ -110,6 +115,8 @@ test('notification delivery', async (t) => {
       assert.ok(!notification.message.includes(requester.fullName) && !notification.message.includes(requester.studentId));
     }
     assert.equal((await inbox(advising)).length, 0);
+    await settle();
+    assert.equal(emails.length, 0, 'opening a swap is in-app only');
   });
 
   await t.test('a completed swap tells each student their own new group', async () => {
@@ -134,6 +141,9 @@ test('notification delivery', async (t) => {
     assert.equal(await notifySlotChangeSubmitted({ student: unadvised, courseCode: 'CSEN 501' }), 0);
     assert.equal(await notifySlotChangeSubmitted({ student: removedAdvisorsStudent, courseCode: 'CSEN 501' }), 0);
     assert.equal((await inbox(removedAdvisor)).length, 0);
+    await settle();
+    assert.equal(emails.length, 1, 'only the submission needs a decision, so only it is emailed');
+    assert.match(emails[0], /Subject: Diwan: A slot-change request needs your review/);
   });
 
   await t.test('assigning an advising student notifies the advisor', async () => {
@@ -160,8 +170,9 @@ test('notification delivery', async (t) => {
     process.env.SMTP_HOST = 'smtp.test';
     t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async () => { throw new Error('SMTP is down'); } }));
     assert.equal(await notifyScheduleReopened({ student: advising, reason: 'Clash' }), 1);
+    await settle();
     delete process.env.SMTP_HOST;
     assert.equal((await inbox(advising)).length, 1);
-    assert.match(errors[0], /Notification email to student4@student\.guc\.edu\.eg failed: SMTP is down/);
+    assert.match(errors[0], new RegExp(`Notification email to user ${advising._id} failed: SMTP is down`));
   });
 });

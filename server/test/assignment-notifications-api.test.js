@@ -41,6 +41,8 @@ test('assignment notifications', async (t) => {
     return { status: response.status, body: await response.json() };
   };
   const emails = [];
+  // Emails are sent after the response, without being awaited; wait for them
+  const settle = () => new Promise((resolve) => setTimeout(resolve, 50));
   t.mock.method(console, 'log', (text) => emails.push(text));
   const inbox = async (user) => (await Notification.find({ userId: user._id }).sort({ _id: 1 }).lean()).map(({ message, link }) => ({ message, link }));
 
@@ -57,8 +59,9 @@ test('assignment notifications', async (t) => {
     const { status } = await call('PUT', `/api/advisors/assignments/${advising.studentId}`, coordinator, { advisorEmail: advisor.email });
     assert.equal(status, 200);
     assert.deepEqual(await inbox(advisor), [{ message: 'You were assigned Sara Ali (64-12345) as an advising student.', link: '/students/64-12345' }]);
+    await settle();
     const email = emails.find((text) => text.includes('To: rania.fouad@guc.edu.eg'));
-    assert.match(email, /Subject: A Diwan advising student was assigned to you/);
+    assert.match(email, /Subject: Diwan: An advising student was assigned to you/);
     assert.match(email, /\/students\/64-12345/);
   });
 
@@ -93,6 +96,7 @@ test('assignment notifications', async (t) => {
       { message: 'You were assigned to CS semester 5, Group 1 · Tutorial 1. Your weekly schedule is ready.', link: '/schedule' },
       { message: 'You were moved from Group 1 · Tutorial 1 to CS semester 5, Group 1 · Tutorial 2. Your new weekly schedule is ready.', link: '/schedule' },
     ]);
+    await settle();
     assert.equal(emails.filter((text) => text.includes('To: ziad.hesham@student.guc.edu.eg')).length, 2);
   });
 });

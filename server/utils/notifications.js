@@ -2,8 +2,7 @@ import Coordinator from '../models/coordinator.js';
 import User from '../models/user.js';
 import '../models/advisor.js';
 import '../models/student.js';
-import sendEmail from './send-email.js';
-import { emailText, MESSAGES } from './notification-messages.js';
+import { MESSAGES } from './notification-messages.js';
 import { notify } from './notify.js';
 
 // Every notification of reqs 117-121 goes through this file. Each function takes the records it is
@@ -15,20 +14,14 @@ const RECIPIENT_FIELDS = 'fullName email isActive role studentType studentId adv
 const idOf = (value) => value?._id ?? value;
 const pick = (link, fallback) => (link === undefined ? fallback : link);
 const studentPage = (student) => `/students/${encodeURIComponent(student.studentId)}`;
-const appUrl = (link) => (link ? `${(process.env.CLIENT_URL || 'http://127.0.0.1:5173').replace(/\/$/, '')}${link}` : null);
 
 const loadUser = (value) => User.findById(idOf(value)).select(RECIPIENT_FIELDS).lean();
 
-// Saves the in-app notification and emails the same message. The action that caused it is already
-// saved, so a failed email is logged instead of failing the request.
-const send = async (user, { subject, message }, link) => {
+// Saves the in-app notification. Only an important message (one with a `subject`) is also emailed,
+// through notify's email opt-in (AGENTS.md section 6, utils/notification-emails.js)
+const send = async (user, { subject = null, message }, link) => {
   if (!user?.isActive) return 0;
-  await notify(user._id, message, { link });
-  try {
-    await sendEmail({ to: user.email, subject, text: emailText({ fullName: user.fullName, message, url: appUrl(link) }) });
-  } catch (error) {
-    console.error(`Notification email to ${user.email} failed: ${error.message}`);
-  }
+  await notify(user._id, message, { link, email: subject });
   return 1;
 };
 
@@ -69,7 +62,8 @@ const toCoordinators = async (student, buildContent, link, advisor) => {
 
 // Req 117: normal students
 
-// The requester gets a confirmation; students who can complete it are told without the requester's identity
+// The requester gets a confirmation; students who can complete it are told without the requester's identity.
+// Both are in-app only
 export const notifySwapRequestOpened = async ({ requester, eligibleStudents = [], link }) => {
   let sent = await toNormalStudent(requester, MESSAGES.swapRequestOpened(), pick(link, '/swaps'));
   for (const student of eligibleStudents) {
@@ -128,7 +122,7 @@ export const notifyGraduationPlanAccepted = ({ student, link = null }) =>
 export const notifyExitExamDecided = ({ student, decision, courseCode, responseNote, link }) =>
   toAdvisingStudent(student, MESSAGES.exitExamDecided({ decision, courseCode, responseNote }), pick(link, '/my-exit-exam-requests'));
 
-// Req 118: the probation warning, in-app and to the student's GUC email
+// Req 118: the probation warning, in-app and to the student's GUC email (the requirement asks for the email)
 export const notifyProbationWarning = async ({ student, previous, current, link }) => {
   const studentUser = await loadStudent(student, 'Advising');
   if (!studentUser) return 0;
