@@ -32,6 +32,7 @@ import slotChangeRequestRoutes from './routes/slot-change-request-routes.js';
 import scheduleActivityRoutes from './routes/schedule-activity-routes.js';
 import graduationPlanRoutes from './routes/graduation-plan-routes.js';
 import calendarRoutes from './routes/calendar-routes.js';
+import workflowDashboardRoutes from './routes/workflow-dashboard-routes.js';
 
 const app = express();
 
@@ -77,4 +78,5 @@ app.use('/api/slot-change-requests', slotChangeRequestRoutes);
 app.use('/api/schedule-activity', scheduleActivityRoutes);
 app.use('/api/graduation-plans', graduationPlanRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/workflow-dashboard', workflowDashboardRoutes);
 export default app;
