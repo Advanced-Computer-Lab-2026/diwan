@@ -452,7 +452,7 @@ describe('List, sections and exact publication scope', () => {
     const published = { ...offering, isPublished: true, publicationReadiness: { ready: false, blockers: ['Add a required lab session.'] } };
     const { fetch } = workspace('/course-offerings/offering1', { 'GET /offering1': () => json(200, published), 'PATCH /publish': () => json(409, { message: 'Unpublishing would break schedules.', errors: ['2 student schedules use these groups.'] }) });
     await screen.findAllByRole('button', { name: 'Unpublish offering' });
-    expect(screen.getByRole('region', { name: 'Ready to publish?' })).toHaveTextContent('Add a required lab session.');
+    expect(screen.getByRole('region', { name: 'Publishing check' })).toHaveTextContent('Add a required lab session.');
     // jsdom does not hide a closed <dialog>, so pick the page's button, not the dialog's confirm button
     fireEvent.click(screen.getAllByRole('button', { name: 'Unpublish offering' }).find((button) => !button.closest('dialog')));
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unpublish offering' }));

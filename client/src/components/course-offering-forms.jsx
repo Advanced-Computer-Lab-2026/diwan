@@ -114,8 +114,8 @@ export function publicationReadiness(offering, course = offering.courseId) {
 export function PublicationReadiness({ offering, course }) {
   const readiness = publicationReadiness(offering, course);
   return (
-    <section className={`offering-readiness${readiness.blockers.length ? ' offering-readiness-blocked' : ''}`} aria-label="Ready to publish?">
-      <h3>Ready to publish? {readiness.checked ? readiness.ready ? 'Ready' : 'Blocked' : 'Not checked'}</h3>
+    <section className={`offering-readiness${readiness.blockers.length ? ' offering-readiness-blocked' : ''}`} aria-label="Publishing check">
+      <h3>Publishing check: {readiness.checked ? readiness.ready ? 'Ready' : 'Blocked' : 'Not checked'}</h3>
       {!readiness.checked && <p className="muted">Everything is checked again when you publish. Anything missing is listed below.</p>}
       {readiness.blockers.length > 0 && <ul>{readiness.blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
     </section>
