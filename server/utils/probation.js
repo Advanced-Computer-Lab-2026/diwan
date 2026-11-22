@@ -10,17 +10,28 @@ export const semesterIndex = ({ academicYear, season }) =>
 
 export const sortBySemester = (records) => [...records].sort((a, b) => semesterIndex(a) - semesterIndex(b));
 
-export const previousSemester = (records, semester) =>
-  records.find((record) => semesterIndex(record) === semesterIndex(semester) - 1) ?? null;
+// Summer is optional, so a Summer with no recorded GPA is skipped: Spring and then Winter are
+// still consecutive semesters. A missing Winter or Spring breaks the run
+const SUMMER = SEMESTER_SEASONS.indexOf('Summer');
+const previousIndex = (byIndex, index) => {
+  const before = index - 1;
+  return before % SEMESTER_SEASONS.length === SUMMER && !byIndex.has(before) ? before - 1 : before;
+};
+const indexRecords = (records) => new Map(records.map((record) => [semesterIndex(record), record]));
+
+export const previousSemester = (records, semester) => {
+  const byIndex = indexRecords(records);
+  return byIndex.get(previousIndex(byIndex, semesterIndex(semester))) ?? null;
+};
 
 export const isLatestSemester = (records, semester) =>
   records.every((record) => semesterIndex(record) <= semesterIndex(semester));
 
-// Probation semesters in a row, ending at `semester`. A semester with no recorded GPA breaks the run
+// Probation semesters in a row, ending at `semester`. A Winter or Spring with no recorded GPA breaks the run
 export const probationStreak = (records, semester) => {
-  const byIndex = new Map(records.map((record) => [semesterIndex(record), record]));
+  const byIndex = indexRecords(records);
   let streak = 0;
-  for (let index = semesterIndex(semester); byIndex.has(index) && isProbationGpa(byIndex.get(index).gpa); index -= 1) {
+  for (let index = semesterIndex(semester); byIndex.has(index) && isProbationGpa(byIndex.get(index).gpa); index = previousIndex(byIndex, index)) {
     streak += 1;
   }
   return streak;

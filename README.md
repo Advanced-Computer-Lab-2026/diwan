@@ -100,10 +100,12 @@ Try each one (seeded password for every account; all emails end in `guc.edu.eg`)
   is sent twice. After `npm run seed` the Spring advising deadline is 7 days away, so `npm run dev`
   sends the 7-day reminders immediately; reseed after a week to keep the Spring advising period open.
 - **118 probation warning:** as an Administrator, open a student's details and record a semester's
-  cumulative GPA under **Semester GPAs**. The second probation semester in a row (GPA 3.70 or above;
-  Winter, Spring and Summer count) emails an advising student a warning, once. Demo: record
-  Summer of last academic year with 3.80 for Hussein Elrayes (61-18102), whose Spring was his first
-  probation semester. Cases that must **not** warn: Omar Hassan (64-10234) is already on his third
+  cumulative GPA under **Semester GPAs**. The second probation semester in a row (GPA 3.70 or above)
+  emails an advising student a warning, once. A recorded Summer counts as a semester; a Summer with no
+  GPA is skipped, so Spring and the next Winter are consecutive; a missing Winter or Spring breaks the
+  run. The email is required, so if it fails the panel says so and saving the semester again retries
+  it. Demo: record Summer of last academic year (or Winter of this one) with 3.80 for Hussein Elrayes
+  (61-18102), whose Spring was his first probation semester. Cases that must **not** warn: Omar Hassan (64-10234) is already on his third
   probation semester and was warned at the second; Hassan Tarek (58-10987) has no Spring GPA, so his
   run is broken (recording that Spring does not warn, as it is not his latest semester); recording a
   probation GPA for Nour Adel (64-11872) is only her first; Youssef Kamal (61-10561) was already warned.

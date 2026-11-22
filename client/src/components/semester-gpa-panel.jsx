@@ -48,8 +48,12 @@ export default function SemesterGpaPanel({ studentId, onSaved }) {
         ...(values.gpa !== '' && { gpa: Number(values.gpa) }),
       });
       const { season, academicYear, gpa } = result.semesterGpa;
-      setMessage(`${season} ${academicYear} was saved with a cumulative GPA of ${gpa.toFixed(2)}.${result.warningSent
-        ? ` ${result.student.fullName} was emailed a warning for a second consecutive probation semester.` : ''}`);
+      const warning = result.warningSent
+        ? ` ${result.student.fullName} was emailed a warning for a second consecutive probation semester.`
+        : result.warningFailed
+          ? ` The probation warning email to ${result.student.fullName} could not be sent. Save this semester again to retry.`
+          : '';
+      setMessage(`${season} ${academicYear} was saved with a cumulative GPA of ${gpa.toFixed(2)}.${warning}`);
       setValues(EMPTY_FORM);
       onSaved?.(result);
       retry();

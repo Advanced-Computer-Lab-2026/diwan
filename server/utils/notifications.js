@@ -2,6 +2,7 @@ import Coordinator from '../models/coordinator.js';
 import User from '../models/user.js';
 import '../models/advisor.js';
 import '../models/student.js';
+import { emailNotification } from './notification-emails.js';
 import { MESSAGES } from './notification-messages.js';
 import { notify } from './notify.js';
 
@@ -145,11 +146,16 @@ export const notifyGraduationPlanDecided = async ({ student, advisor, decision, 
 export const notifyExitExamDecided = ({ student, decision, courseCode, responseNote, link }) =>
   toAdvisingStudent(student, MESSAGES.exitExamDecided({ decision, courseCode, responseNote }), pick(link, '/my-exit-exam-requests'));
 
-// Req 118: the probation warning, in-app and to the student's GUC email (the requirement asks for the email)
+// Req 118: the requirement asks for this email, so it is awaited (unlike notify's opt-in) and only a sent
+// email is also shown in-app. Returns whether the email was sent, so a failed one can be retried
 export const notifyProbationWarning = async ({ student, previous, current, link }) => {
   const studentUser = await loadStudent(student, 'Advising');
-  if (!studentUser) return 0;
-  return send(studentUser, MESSAGES.probationWarning({ previous, current }), pick(link, `/academic-history/${encodeURIComponent(studentUser.studentId)}`));
+  if (!studentUser?.isActive) return false;
+  const { subject, message } = MESSAGES.probationWarning({ previous, current });
+  const page = pick(link, `/academic-history/${encodeURIComponent(studentUser.studentId)}`);
+  if (!(await emailNotification(studentUser._id, subject, message, page))) return false;
+  await notify(studentUser._id, message, { link: page });
+  return true;
 };
 
 // Req 119: advisors

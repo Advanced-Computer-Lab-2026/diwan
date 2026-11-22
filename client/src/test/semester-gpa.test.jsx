@@ -63,6 +63,22 @@ describe('semester GPAs on the student details page', () => {
     expect(within(standing).getByText('Probation')).toBeInTheDocument();
   });
 
+  it('says when the warning email could not be sent and how to retry', async () => {
+    mockApi(admin, {
+      'GET /api/semester-gpas/students/64-10001': () => response({ student, items: [winter] }),
+      'PUT /api/semester-gpas/students/64-10001': () => response({
+        student: { ...student, gpa: 3.9, academicStanding: 'Probation' }, semesterGpa: { ...spring, probationWarningSentAt: null }, warningSent: false, warningFailed: true,
+      }),
+    });
+    mount('/students/64-10001');
+    const panel = (await screen.findByRole('heading', { name: 'Semester GPAs' })).closest('section');
+    fireEvent.change(within(panel).getByLabelText('Academic year'), { target: { value: '2025/2026' } });
+    fireEvent.change(within(panel).getByLabelText('Semester'), { target: { value: 'Spring' } });
+    fireEvent.change(within(panel).getByLabelText('Cumulative GPA'), { target: { value: '3.9' } });
+    fireEvent.click(within(panel).getByRole('button', { name: 'Save semester GPA' }));
+    expect(await screen.findByText('Spring 2025/2026 was saved with a cumulative GPA of 3.90. The probation warning email to Sara Ali could not be sent. Save this semester again to retry.')).toBeInTheDocument();
+  });
+
   it('shows the server\'s reasons and keeps the input', async () => {
     mockApi(admin, {
       'GET /api/semester-gpas/students/64-10001': () => response({ student, items: [] }),

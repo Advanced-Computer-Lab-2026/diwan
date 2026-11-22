@@ -55,6 +55,7 @@ export const recordSemesterGpa = async (req, res) => {
 
   let record = saved;
   let warningSent = false;
+  let warningFailed = false;
   if (student.studentType === 'Advising' && student.isActive && isProbationWarningDue(records, saved)) {
     // Claiming the semester first means a repeated or concurrent save cannot warn twice
     const claimed = await SemesterGpa.findOneAndUpdate(
@@ -63,8 +64,14 @@ export const recordSemesterGpa = async (req, res) => {
       { returnDocument: 'after' },
     ).lean();
     if (claimed) {
-      record = claimed;
-      warningSent = (await notifyProbationWarning({ student: student._id, previous: previousSemester(records, saved), current: saved })) > 0;
+      warningSent = await notifyProbationWarning({ student: student._id, previous: previousSemester(records, saved), current: saved });
+      if (warningSent) {
+        record = claimed;
+      } else {
+        // Req 118: the email is required, so a failed one is released and saving the semester again retries it
+        await SemesterGpa.updateOne({ _id: saved._id }, { $set: { probationWarningSentAt: null } });
+        warningFailed = true;
+      }
     }
   }
 
@@ -73,5 +80,6 @@ export const recordSemesterGpa = async (req, res) => {
     student: { ...studentDto(student), gpa: currentGpa, academicStanding: currentGpa == null ? 'Not available' : isProbationGpa(currentGpa) ? 'Probation' : 'Good' },
     semesterGpa: semesterGpaDto(record),
     warningSent,
+    warningFailed,
   });
 };

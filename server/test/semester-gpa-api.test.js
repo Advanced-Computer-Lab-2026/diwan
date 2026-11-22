@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { once } from 'node:events';
 import mongoose from 'mongoose';
+import nodemailer from 'nodemailer';
 import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import Admin from '../models/admin.js';
@@ -51,9 +52,9 @@ test('semester GPA API and probation warning', async (t) => {
     fullName: `Student ${n}`, email: `student${n}@student.guc.edu.eg`, passwordHash, studentId: `64-1000${n}`,
     studentType: 'Advising', major: 'CS', currentSemester: 5, gpa: 2.0, ...extra,
   });
-  const [sara, normal, inactive, racer, gapped] = await Student.create([
+  const [sara, normal, inactive, racer, gapped, sara2, retried] = await Student.create([
     makeStudent(1, { fullName: 'Sara Ali' }), makeStudent(2, { studentType: 'Normal' }), makeStudent(3, { isActive: false }),
-    makeStudent(4), makeStudent(5),
+    makeStudent(4), makeStudent(5), makeStudent(6), makeStudent(7),
   ]);
 
   await t.test('only Administrators can record or view semester GPAs', async () => {
@@ -132,9 +133,26 @@ test('semester GPA API and probation warning', async (t) => {
     assert.equal(await SemesterGpa.countDocuments({ studentId: inactive._id, probationWarningSentAt: { $ne: null } }), 0);
   });
 
-  await t.test('a semester with no recorded GPA breaks the run', async () => {
-    await record(gapped, '2025/2026', 'Spring', 3.8);
-    assert.equal((await record(gapped, '2026/2027', 'Winter', 3.9)).body.warningSent, false);
+  await t.test('a missing Spring breaks the run, but a skipped Summer does not', async () => {
+    await record(gapped, '2025/2026', 'Winter', 3.8);
+    assert.equal((await record(gapped, '2025/2026', 'Summer', 3.9)).body.warningSent, false);
+    // Spring 2025/2026 on probation, no Summer, then Winter 2026/2027 on probation: consecutive semesters
+    await record(sara2, '2025/2026', 'Spring', 3.8);
+    assert.equal((await record(sara2, '2026/2027', 'Winter', 3.9)).body.warningSent, true);
+  });
+
+  await t.test('a failed warning email is reported and retried on the next save', async () => {
+    process.env.SMTP_HOST = 'smtp.test';
+    const mock = t.mock.method(nodemailer, 'createTransport', () => ({ sendMail: async () => { throw new Error('SMTP is down'); } }));
+    await record(retried, '2025/2026', 'Winter', 3.8);
+    const failed = (await record(retried, '2025/2026', 'Spring', 3.9)).body;
+    assert.deepEqual([failed.warningSent, failed.warningFailed], [false, true]);
+    assert.equal(await Notification.countDocuments({ userId: retried._id }), 0);
+    mock.mock.restore();
+    delete process.env.SMTP_HOST;
+    const again = (await record(retried, '2025/2026', 'Spring', 3.9)).body;
+    assert.deepEqual([again.warningSent, again.warningFailed], [true, false]);
+    assert.equal(await Notification.countDocuments({ userId: retried._id }), 1);
   });
 
   await t.test('two saves of the second probation semester at once warn only once', async () => {

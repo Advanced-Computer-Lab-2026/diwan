@@ -41,6 +41,19 @@ test('counts probation semesters in a row, and a missing semester breaks the run
   assert.equal(probationStreak([semester('2025/2026', 'Winter', 2.1)], semester('2025/2026', 'Winter', 2.1)), 0);
 });
 
+test('Summer is optional: a Spring and the next Winter without a Summer are consecutive', () => {
+  const spring = semester('2025/2026', 'Spring', 3.8);
+  const winter = semester('2026/2027', 'Winter', 3.9);
+  assert.deepEqual(previousSemester([spring, winter], winter), spring);
+  assert.equal(probationStreak([spring, winter], winter), 2);
+  assert.equal(isProbationWarningDue([spring, winter], winter), true);
+  // A recorded Summer counts as a semester of its own
+  const goodSummer = semester('2025/2026', 'Summer', 2.5);
+  assert.equal(isProbationWarningDue([spring, goodSummer, winter], winter), false);
+  // A missing Spring still breaks the run
+  assert.equal(probationStreak([semester('2025/2026', 'Winter', 3.8), semester('2025/2026', 'Summer', 3.8)], semester('2025/2026', 'Summer', 3.8)), 1);
+});
+
 test('the warning is due only for the latest semester, on exactly the second probation semester in a row', () => {
   const winter = semester('2025/2026', 'Winter', 3.8);
   const spring = semester('2025/2026', 'Spring', 3.9);

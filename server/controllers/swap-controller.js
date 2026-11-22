@@ -84,6 +84,20 @@ const loadEligibleGroups = async (term, schedule) => {
     .filter(({ template, slots }) => slots.length === template.slotIds.length && courseCodes(slots) === myCodes);
 };
 
+// Req 36, 117: the students who may complete a new request: a processed schedule this term in one of
+// the desired groups, with exactly the requester's course-code set
+const findSwapAudience = async (request, requesterSchedule) => {
+  const schedules = await StudentSchedule.find({
+    termId: request.termId, status: 'Processed', templateId: { $in: request.desiredTemplateIds }, studentId: { $ne: request.studentId },
+  }).select('studentId slotIds').lean();
+  const slotsById = new Map((await findSlots([...requesterSchedule.slotIds, ...schedules.flatMap((s) => s.slotIds)]))
+    .map((slot) => [String(slot._id), slot]));
+  const requesterCodes = courseCodes(slotsOf(requesterSchedule.slotIds, slotsById));
+  return schedules
+    .filter((s) => s.slotIds.length > 0 && courseCodes(slotsOf(s.slotIds, slotsById)) === requesterCodes)
+    .map((s) => s.studentId);
+};
+
 // Req 38: an open request becomes Expired once its term's swap deadline day has passed
 const expireSwapRequests = async () => {
   const terms = await AcademicTerm.find({}, 'swapDeadline').lean();
@@ -185,11 +199,8 @@ export const createSwapRequest = async (req, res) => {
   await StudentWorkflowEvent.create({
     studentId: student._id, termId: term._id, scope: 'swap', referenceId: String(request._id), state: 'Open',
   });
-  // Req 117: the requester and every student now in a desired group (who could complete it) are told
-  const eligibleStudents = await StudentSchedule.find({
-    termId: term._id, status: 'Processed', templateId: { $in: request.desiredTemplateIds },
-  }).distinct('studentId');
-  await notifySwapRequestOpened({ requester: student._id, eligibleStudents });
+  // Req 117: the requester and every student who can now see it (req 36) are told
+  await notifySwapRequestOpened({ requester: student._id, eligibleStudents: await findSwapAudience(request, schedule) });
 
   const created = await populateGroups(SwapRequest.findById(request._id)).lean();
   return res.status(201).json({ swapRequest: swapRequestDto(created, student._id) });
