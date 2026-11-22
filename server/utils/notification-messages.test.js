@@ -17,7 +17,10 @@ test('formats money, hours and study groups', () => {
 });
 
 // AGENTS.md section 6: confirmations of the user's own action and for-your-information updates are in-app only
-const IN_APP_ONLY = ['swapRequestOpened', 'swapIntoYourGroupOpened', 'paymentFailed', 'slotChangeWithdrawn'];
+const IN_APP_ONLY = [
+  'swapRequestOpened', 'swapIntoYourGroupOpened', 'paymentFailed', 'slotChangeWithdrawn', 'slotChangeWithdrawnByStudent',
+  'studentPaidForAdvisor', 'studentDeferredForAdvisor',
+];
 
 test('important messages have an email subject, in-app-only ones have none, and every message is a sentence', () => {
   const samples = {
@@ -32,6 +35,10 @@ test('important messages have an email subject, in-app-only ones have none, and 
     graduationPlanSubmitted: { student, advisor }, exitExamRequested: { student, advisor, courseCode: 'MATH 401' },
     mandatoryRemovalRequested: { student, advisor, courseCode: 'PHYS 101' }, extraHoursRequested: { student, advisor, hours: 3 },
     financialReversalRequested: { student, kind: 'refund', amount: 800 },
+    swapExpired: {}, slotChangeWithdrawnByStudent: { courseCode: 'CSEN 501' }, graduationPlanReturned: {},
+    graduationPlanDecided: { student, decision: 'Rejected', responseNote: 'Move CSEN 601.' },
+    studentPaidForAdvisor: { student, amount: 800, method: 'wallet' },
+    studentDeferredForAdvisor: { student, amount: 800, installment: 'the Spring installment' },
     probationWarning: { previous: { season: 'Winter', academicYear: '2025/2026', gpa: 3.8 }, current: { season: 'Spring', academicYear: '2025/2026', gpa: 3.9 } },
     advisingDeadlineForAdvisor: { term, days: 3, deadline, students: [student] },
     advisingDeadlineForCoordinator: { term, days: 3, deadline, openCount: 4, unassignedCount: 1 },

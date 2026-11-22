@@ -38,6 +38,10 @@ export const MESSAGES = Object.freeze({
     subject: 'Your schedule swap is complete',
     message: `Your whole-schedule swap is complete. You are now in ${formatGroup(newGroup)}, and your weekly schedule has been updated.`,
   }),
+  swapExpired: () => ({
+    subject: 'Your swap request expired',
+    message: 'Your whole-schedule swap request expired because the swap deadline passed. Your schedule was not changed.',
+  }),
   studyGroupAssigned: ({ group, fromGroup }) => ({
     subject: 'Your group',
     message: fromGroup
@@ -58,6 +62,10 @@ export const MESSAGES = Object.freeze({
         : `Your slot-change request for ${courseCode} was rejected. Your schedule was not changed.`,
       responseNote,
     ),
+  }),
+  // In-app only: a confirmation of the student's own action
+  slotChangeWithdrawnByStudent: ({ courseCode }) => ({
+    message: `Your slot-change request for ${courseCode} was withdrawn. Your schedule was not changed.`,
   }),
   scheduleProcessed: () => ({
     subject: 'Your schedule was processed',
@@ -100,6 +108,11 @@ export const MESSAGES = Object.freeze({
     subject: 'Your graduation plan was accepted',
     message: 'Your graduation plan was accepted. You can now view it.',
   }),
+  // Req 106: a returned plan is a private draft again, so the student hears only that it is being changed
+  graduationPlanReturned: () => ({
+    subject: 'Your graduation plan is being revised',
+    message: 'Your graduation plan was returned to your advisor for changes. You will be notified when it is accepted.',
+  }),
   exitExamDecided: ({ decision, courseCode, responseNote }) => ({
     subject: `Your exit-exam request was ${decision.toLowerCase()}`,
     message: withNote(
@@ -126,8 +139,25 @@ export const MESSAGES = Object.freeze({
     message: `${formatStudent(student)} requested a slot change for ${courseCode}.`,
   }),
   // In-app only: for the advisor's information, nothing to decide
+  // In-app only: for the advisor's information (AGENTS.md section 6)
+  studentPaidForAdvisor: ({ student, amount, method }) => ({
+    message: `${formatStudent(student)} paid ${formatEgp(amount)} for extra hours by ${method}. The hours are now active.`,
+  }),
+  studentDeferredForAdvisor: ({ student, amount, installment }) => ({
+    message: `${formatStudent(student)} added ${formatEgp(amount)} for extra hours to ${installment}. The hours are now active.`,
+  }),
   slotChangeWithdrawn: ({ student, courseCode }) => ({
     message: `${formatStudent(student)} withdrew their slot-change request for ${courseCode}.`,
+  }),
+
+  graduationPlanDecided: ({ student, decision, responseNote }) => ({
+    subject: decision === 'Accepted' ? 'A graduation plan you submitted was accepted' : 'A graduation plan you submitted was returned',
+    message: withNote(
+      decision === 'Accepted'
+        ? `The graduation plan for ${formatStudent(student)} was accepted.`
+        : `The graduation plan for ${formatStudent(student)} was returned to you for changes. It is a draft again.`,
+      responseNote,
+    ),
   }),
 
   // Req 120: coordinators

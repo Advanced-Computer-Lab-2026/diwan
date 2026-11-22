@@ -79,6 +79,9 @@ export const notifySwapCompleted = async ({ requester, requesterNewGroup, comple
   (await toNormalStudent(requester, MESSAGES.swapCompleted({ newGroup: requesterNewGroup }), pick(link, '/schedule')))
   + (await toNormalStudent(completer, MESSAGES.swapCompleted({ newGroup: completerNewGroup }), pick(link, '/schedule')));
 
+export const notifySwapExpired = ({ student, link }) =>
+  toNormalStudent(student, MESSAGES.swapExpired(), pick(link, '/swaps'));
+
 // Req 30: a normal student was assigned to, or moved between, study groups
 export const notifyStudyGroupAssigned = ({ student, group, fromGroup = null, link }) =>
   toNormalStudent(student, MESSAGES.studyGroupAssigned({ group, fromGroup }), pick(link, '/schedule'));
@@ -100,14 +103,24 @@ export const notifyScheduleReopened = ({ student, reason, link }) =>
 export const notifyExtraHoursDecided = ({ student, decision, hours, total, responseNote, link }) =>
   toAdvisingStudent(student, MESSAGES.extraHoursDecided({ decision, hours, total, responseNote }), pick(link, '/my-extra-hours-requests'));
 
-export const notifyPaymentSucceeded = ({ student, amount, method, link }) =>
-  toAdvisingStudent(student, MESSAGES.paymentSucceeded({ amount, method }), pick(link, '/wallet'));
+// The student's assigned advisor is also told, in-app only, once the student was notified
+const alsoTellAdvisor = async (sent, student, buildContent) =>
+  (sent ? sent + await toAssignedAdvisor(student, buildContent) : 0);
+
+export const notifyPaymentSucceeded = async ({ student, amount, method, link }) => alsoTellAdvisor(
+  await toAdvisingStudent(student, MESSAGES.paymentSucceeded({ amount, method }), pick(link, '/wallet')),
+  student,
+  (studentUser) => MESSAGES.studentPaidForAdvisor({ student: studentUser, amount, method }),
+);
 
 export const notifyPaymentFailed = ({ student, amount, link }) =>
   toAdvisingStudent(student, MESSAGES.paymentFailed({ amount }), pick(link, '/wallet'));
 
-export const notifyDeferredChargeConfirmed = ({ student, amount, installment, link }) =>
-  toAdvisingStudent(student, MESSAGES.deferredChargeConfirmed({ amount, installment }), pick(link, '/wallet'));
+export const notifyDeferredChargeConfirmed = async ({ student, amount, installment, link }) => alsoTellAdvisor(
+  await toAdvisingStudent(student, MESSAGES.deferredChargeConfirmed({ amount, installment }), pick(link, '/wallet')),
+  student,
+  (studentUser) => MESSAGES.studentDeferredForAdvisor({ student: studentUser, amount, installment }),
+);
 
 export const notifyDeferredChargeCancelled = ({ student, amount, link }) =>
   toAdvisingStudent(student, MESSAGES.deferredChargeCancelled({ amount }), pick(link, '/wallet'));
@@ -115,9 +128,19 @@ export const notifyDeferredChargeCancelled = ({ student, amount, link }) =>
 export const notifyRefundIssued = ({ student, amount, link }) =>
   toAdvisingStudent(student, MESSAGES.refundIssued({ amount }), pick(link, '/wallet'));
 
-// Only acceptance: a rejected plan goes back to the advisor as a private draft the student never sees
-export const notifyGraduationPlanAccepted = ({ student, link = null }) =>
+export const notifyGraduationPlanAccepted = ({ student, link = '/my-graduation-plan' }) =>
   toAdvisingStudent(student, MESSAGES.graduationPlanAccepted(), link);
+
+// Req 113, 117: the student hears the outcome (a returned plan is a private draft again, so no link),
+// and the advisor who submitted it hears the decision and the coordinator's note
+export const notifyGraduationPlanDecided = async ({ student, advisor, decision, responseNote, planId }) => {
+  const toStudent = decision === 'Accepted'
+    ? await notifyGraduationPlanAccepted({ student })
+    : await toAdvisingStudent(student, MESSAGES.graduationPlanReturned(), null);
+  const [studentUser, advisorUser] = await Promise.all([loadUser(student), loadUser(advisor)]);
+  if (advisorUser?.role !== 'advisor' || !studentUser) return toStudent;
+  return toStudent + await send(advisorUser, MESSAGES.graduationPlanDecided({ student: studentUser, decision, responseNote }), `/graduation-plans/${planId}`);
+};
 
 export const notifyExitExamDecided = ({ student, decision, courseCode, responseNote, link }) =>
   toAdvisingStudent(student, MESSAGES.exitExamDecided({ decision, courseCode, responseNote }), pick(link, '/my-exit-exam-requests'));
@@ -140,8 +163,10 @@ export const notifyAdvisorAssigned = async ({ advisor, student, link }) => {
 export const notifySlotChangeSubmitted = ({ student, courseCode, link }) =>
   toAssignedAdvisor(student, (studentUser) => MESSAGES.slotChangeSubmitted({ student: studentUser, courseCode }), link);
 
-export const notifySlotChangeWithdrawn = ({ student, courseCode, link }) =>
-  toAssignedAdvisor(student, (studentUser) => MESSAGES.slotChangeWithdrawn({ student: studentUser, courseCode }), link);
+// The student gets an in-app confirmation; their assigned advisor is told (in-app only)
+export const notifySlotChangeWithdrawn = async ({ student, courseCode, link }) =>
+  (await toAdvisingStudent(student, MESSAGES.slotChangeWithdrawnByStudent({ courseCode }), '/slot-change-requests'))
+  + (await toAssignedAdvisor(student, (studentUser) => MESSAGES.slotChangeWithdrawn({ student: studentUser, courseCode }), link));
 
 // Req 120: coordinators
 

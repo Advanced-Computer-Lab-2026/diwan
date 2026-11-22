@@ -12,6 +12,7 @@ import {
   notifyExtraHoursRequested,
   notifyFinancialReversalRequested,
   notifyGraduationPlanAccepted,
+  notifyGraduationPlanDecided,
   notifyPaymentSucceeded,
   notifyScheduleReopened,
   notifySlotChangeDecided,
@@ -80,7 +81,7 @@ test('notification delivery', async (t) => {
   await t.test('a link can be overridden or turned off', async () => {
     await reset();
     await notifySlotChangeDecided({ student: advising, decision: 'Approved', courseCode: 'CSEN 501', link: '/slot-change-requests/abc' });
-    await notifyGraduationPlanAccepted({ student: advising });
+    await notifyGraduationPlanAccepted({ student: advising, link: null });
     await settle();
     const links = (await inbox(advising)).map((n) => n.link).sort();
     assert.deepEqual(links, ['/slot-change-requests/abc', null].sort());
@@ -133,7 +134,7 @@ test('notification delivery', async (t) => {
   await t.test('slot-change submissions and withdrawals go to the assigned advisor only', async () => {
     await reset();
     assert.equal(await notifySlotChangeSubmitted({ student: advising, courseCode: 'CSEN 501' }), 1);
-    assert.equal(await notifySlotChangeWithdrawn({ student: advising, courseCode: 'CSEN 501' }), 1);
+    assert.equal(await notifySlotChangeWithdrawn({ student: advising, courseCode: 'CSEN 501' }), 2);
     assert.deepEqual(await inbox(advisor), [
       { message: 'Sara Ali (64-10004) requested a slot change for CSEN 501.', link: '/students/64-10004' },
       { message: 'Sara Ali (64-10004) withdrew their slot-change request for CSEN 501.', link: '/students/64-10004' },
@@ -163,6 +164,29 @@ test('notification delivery', async (t) => {
       ]);
     }
     assert.equal((await inbox(inactiveCoordinator)).length, 0);
+  });
+
+  await t.test('a payment also tells the assigned advisor, in-app only', async () => {
+    await reset();
+    assert.equal(await notifyPaymentSucceeded({ student: advising, amount: 800, method: 'wallet' }), 2);
+    await settle();
+    assert.deepEqual((await inbox(advisor)).map((n) => n.message), ['Sara Ali (64-10004) paid EGP 800.00 for extra hours by wallet. The hours are now active.']);
+    assert.equal(emails.length, 1);
+    assert.match(emails[0], /To: student4@student\.guc\.edu\.eg/);
+  });
+
+  await t.test('a graduation-plan decision tells the student and the submitting advisor', async () => {
+    await reset();
+    assert.equal(await notifyGraduationPlanDecided({ student: advising, advisor, decision: 'Rejected', responseNote: 'Move CSEN 601.', planId: 'p1' }), 2);
+    await settle();
+    assert.deepEqual(await inbox(advising), [{
+      message: 'Your graduation plan was returned to your advisor for changes. You will be notified when it is accepted.', link: null,
+    }]);
+    assert.deepEqual(await inbox(advisor), [{
+      message: 'The graduation plan for Sara Ali (64-10004) was returned to you for changes. It is a draft again. Note: Move CSEN 601.',
+      link: '/graduation-plans/p1',
+    }]);
+    assert.equal(emails.length, 2);
   });
 
   await t.test('a failed email is logged and never fails the action', async () => {

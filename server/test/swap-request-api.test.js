@@ -112,6 +112,11 @@ test('swap request API', async (t) => {
     assert.deepEqual(body.swapRequest.desiredGroups.map((group) => group.tutorialGroup), [2, 3]);
     aliceRequestId = body.swapRequest.id;
     assert.equal(await StudentWorkflowEvent.countDocuments({ scope: 'swap', referenceId: aliceRequestId, state: 'Open' }), 1);
+    // Req 117: the requester and the students in the desired groups are told, without naming the requester
+    assert.ok(await Notification.exists({ userId: alice._id, message: /^Your whole-schedule swap request is open/ }));
+    const forBob = await Notification.findOne({ userId: bob._id, message: /swap into your group is open/ }).lean();
+    assert.ok(forBob && !forBob.message.includes(alice.fullName));
+    assert.equal(await Notification.countDocuments({ userId: emad._id }), 0);
   });
 
   await t.test('only one open request per student, even when submitted twice at once', async () => {
@@ -187,7 +192,9 @@ test('swap request API', async (t) => {
     assert.deepEqual(counts.map((s) => s.assignedCount), [1, 2]);
 
     assert.equal(await StudentWorkflowEvent.countDocuments({ scope: 'swap', referenceId: aliceRequestId, state: 'Completed' }), 2);
-    assert.ok(await Notification.exists({ userId: alice._id, message: /Your swap request was completed/ }));
+    // Req 117: both students hear their own new group
+    assert.ok(await Notification.exists({ userId: alice._id, message: /^Your whole-schedule swap is complete\. You are now in CS semester \d, Group 1 · Tutorial 2/ }));
+    assert.ok(await Notification.exists({ userId: winner._id, message: /^Your whole-schedule swap is complete\. You are now in CS semester \d, Group 1 · Tutorial 1/ }));
   });
 
   await t.test('students see their submitted and completed requests with group details', async () => {

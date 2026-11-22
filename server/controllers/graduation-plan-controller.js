@@ -10,7 +10,7 @@ import { getAllowance } from '../utils/credit-hours.js';
 import { nextTerms } from '../utils/exit-exam.js';
 import { cairoDayStart, nextDay } from '../utils/cairo-day.js';
 import { entryProblems, planIssues, staleEntryIssues } from '../utils/graduation-plan.js';
-import { notify } from '../utils/notify.js';
+import { notifyGraduationPlanDecided, notifyGraduationPlanSubmitted } from '../utils/notifications.js';
 
 const PAGE_SIZE = 25;
 // Req 110-111: what a Coordinator can see. Private drafts are left out.
@@ -184,6 +184,8 @@ export const submitGraduationPlan = async (req, res) => {
     { returnDocument: 'after' },
   );
   if (!plan) throw new AppError(409, 'This plan changed or was already submitted. Reload and try again.');
+  // Req 120: every coordinator is asked to decide it
+  await notifyGraduationPlanSubmitted({ student: student._id, advisor: req.user._id, link: `/graduation-plans/${plan._id}` });
   return sendPlan(res, plan._id);
 };
 
@@ -264,11 +266,8 @@ export const decideGraduationPlan = async (req, res) => {
   );
   if (!plan) throw new AppError(409, 'This plan has already been decided');
 
-  // Req 117: the student is told about the decision; the Advisor is told too
-  await notify(student._id, decision === 'Accepted'
-    ? 'Your graduation plan was accepted.'
-    : 'Your graduation plan was returned to your Advisor for changes.');
-  await notify(plan.createdBy, `${student.fullName} (${student.studentId}): the graduation plan was ${decision.toLowerCase()}.`);
+  // Req 117: the student is told about the decision; the Advisor who submitted it is told too
+  await notifyGraduationPlanDecided({ student: student._id, advisor: plan.createdBy, decision, responseNote, planId: plan._id });
   return sendPlan(res, plan._id);
 };
 
