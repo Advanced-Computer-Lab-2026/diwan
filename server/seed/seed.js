@@ -9,7 +9,7 @@ import '../models/academic-term.js';
 import AcademicRecord from '../models/academic-record.js';
 import '../models/course-offering.js';
 import '../models/instructor.js';
-import Notification from '../models/notification.js';
+import '../models/notification.js';
 import '../models/schedule-template.js';
 import '../models/scheduling-preference.js';
 import '../models/slot.js';
@@ -23,9 +23,9 @@ import Student from '../models/student.js';
 import User from '../models/user.js';
 import AcademicTerm from '../models/academic-term.js';
 import SchedulingPreference from '../models/scheduling-preference.js';
-import { notifications } from './data/notifications.js';
+import { seedNotifications } from './notifications-seed.js';
 
-import { admin, coordinator, advisors, advisingStudents, normalStudents } from './data/users.js';
+import { admin, coordinator, otherCoordinators, advisors, advisingStudents, normalStudents } from './data/users.js';
 import { courses } from './data/courses.js';
 import { academicRecords } from './data/academic-records.js';
 import { walletTransactions } from './data/wallet.js';
@@ -66,6 +66,7 @@ const seed = async () => {
   // 3. Staff
   const adminDoc = await Admin.create({ ...admin, passwordHash });
   const coordinatorDoc = await Coordinator.create({ ...coordinator, passwordHash });
+  await Coordinator.insertMany(otherCoordinators.map((other) => ({ ...other, passwordHash })));
 
   if (!(await AcademicTerm.countDocuments())) {
     const now = new Date();
@@ -131,16 +132,8 @@ const seed = async () => {
     }))
   );
 
-  // 4b. Notifications (req 5). userEmail in the data becomes the user's real _id
-  const notificationDocs = [];
-  for (const { userEmail, message, isRead, date } of notifications) {
-    const user = await User.findOne({ email: userEmail });
-    if (!user) throw new Error(`Notification: no user with email ${userEmail}`);
-    notificationDocs.push({ userId: user._id, message, isRead, createdAt: new Date(date), updatedAt: new Date(date) });
-  }
-  // timestamps: false keeps the sample dates instead of stamping everything with "now"
-  await Notification.insertMany(notificationDocs, { timestamps: false });
-  console.log(`Seeded ${notificationDocs.length} notifications`);
+  // 4b. Notifications (reqs 5, 117-121)
+  console.log(await seedNotifications());
 
   // 5. Courses. Give every course its _id up front, so prerequisites (codes) can become ids
   const courseIdByCode = new Map(courses.map((course) => [course.code, new mongoose.Types.ObjectId()]));
@@ -191,7 +184,7 @@ const seed = async () => {
   }
 
   console.log(
-    `Seeded: 1 admin, 1 coordinator, ${advisorDocs.length} advisors, ` +
+    `Seeded: 1 admin, ${1 + otherCoordinators.length} coordinators, ${advisorDocs.length} advisors, ` +
       `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses, ` +
       `${walletDocs.length} wallet transactions`
   );

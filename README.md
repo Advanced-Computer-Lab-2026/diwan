@@ -69,9 +69,30 @@ See [scope, checks, and remaining limitations](docs/sprint-one-admin-updates.md)
 
 ## Notifications (Requirements 117-121)
 
-Every notification is shown in-app (Notifications page, with an **Open** link to the related page)
-and emailed to the user's GUC address; without SMTP the email is printed in the server terminal.
+Every notification is shown in-app (Notifications page, with an **Open** link to the related page).
+Only important ones are also emailed to the user's GUC address (the table in
+`server/utils/notification-emails.js`); without SMTP the email is printed in the server terminal.
 Events are sent through `server/utils/notifications.js`, so features only call one function.
+After `npm run seed`, every role already has sample notifications of every event type.
+
+Try each one (seeded password for every account; all emails end in `guc.edu.eg`):
+
+| Event | Log in as | Do | Who is notified (✉ = also emailed) |
+| --- | --- | --- | --- |
+| Swap opened (117) | a CS semester 5 normal student without an open request | Schedule swaps → request a swap | you (in-app); students in the groups you chose (in-app) |
+| Swap completed (117) | a student in a desired group of an open request | Schedule swaps → complete it | both students ✉ |
+| Swap expired (117) | Administrator | set the Winter swap deadline to yesterday, then open Schedule swaps as a student | the requester ✉ |
+| Study group assigned (117) | Coordinator | Schedule templates → assign a normal student | the student ✉ |
+| Ready for review / processed / reopened (117) | Advisor | a student's advising schedule → mark ready, process, reopen | the student ✉ |
+| Slot change submitted / withdrawn (119) | an advising student with a schedule ready for review | Slot-change requests → request, then withdraw | the assigned advisor (✉ on submit only); you (in-app) |
+| Slot change decided (117) | Advisor or Coordinator | Slot-change requests → approve or reject a pending one | the student ✉ |
+| Advisor assigned (119) | Coordinator | Advisor assignments → assign Ahmed Samir or Bassel Abouyoussef | the advisor ✉ |
+| Exit-exam / removal / extra-hours requested (120) | Advisor | a student's page → new request | every active Coordinator ✉ (Wael Sobhy is deactivated and is skipped) |
+| Decisions on those (117) | Coordinator (Tarek Hosny or Amira Saleh) | decide a pending request | the student ✉ |
+| Paid / deferred / payment failed (117) | an advising student with an approved request awaiting payment | My payments → pay or defer | you ✉ (a failed payment is in-app only); your advisor (in-app) |
+| Refund or cancellation requested / done (117, 120) | Advisor, then Coordinator | Financial records | every Coordinator ✉; then the student ✉ |
+| Graduation plan submitted (120) | Advisor with a draft plan | submit it | every active Coordinator ✉ |
+| Graduation plan decided (117) | Coordinator | accept or return the submitted plan | the student ✉ (a returned plan only says it is being revised); the submitting advisor ✉ |
 
 - **121 reminders:** the server checks at startup and every hour. 7, 3 and 1 Cairo days before a
   term's advising deadline, each Advisor is reminded of their assigned students whose schedule is not
@@ -82,12 +103,10 @@ Events are sent through `server/utils/notifications.js`, so features only call o
   cumulative GPA under **Semester GPAs**. The second probation semester in a row (GPA 3.70 or above;
   Winter, Spring and Summer count) emails an advising student a warning, once. Demo: record
   Summer of last academic year with 3.80 for Hussein Elrayes (61-18102), whose Spring was his first
-  probation semester.
-- **117, 119, 120:** already sent: advisor assignment and study groups; every Coordinator when an
-  Advisor submits an exit-exam, mandatory-course removal or extra-hours request, or asks for a
-  financial reversal; the advising student when an extra-hours or exit-exam request is decided, and
-  when a payment succeeds or fails, a charge is deferred, a refund is issued, or a deferred charge
-  is cancelled. The other events (swaps, slot changes, graduation plans) are ready for their features to call.
+  probation semester. Cases that must **not** warn: Omar Hassan (64-10234) is already on his third
+  probation semester and was warned at the second; Hassan Tarek (58-10987) has no Spring GPA, so his
+  run is broken (recording that Spring does not warn, as it is not his latest semester); recording a
+  probation GPA for Nour Adel (64-11872) is only her first; Youssef Kamal (61-10561) was already warned.
 
 ## Checks
 

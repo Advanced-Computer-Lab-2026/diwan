@@ -10,6 +10,13 @@ export const coordinator = {
   email: 'tarek.hosny@guc.edu.eg',
 };
 
+// Req 120: requests that need action go to every active coordinator, so a second one shows that and
+// a deactivated one shows who is skipped
+export const otherCoordinators = [
+  { fullName: 'Amira Saleh', email: 'amira.saleh@guc.edu.eg', isActive: true },
+  { fullName: 'Wael Sobhy', email: 'wael.sobhy@guc.edu.eg', isActive: false },
+];
+
 // inAdvisingSystem: false on the last one so req 11 (add an advisor) can be tested
 export const advisors = [
   { fullName: 'Rania Fouad', email: 'rania.fouad@guc.edu.eg', inAdvisingSystem: true },
