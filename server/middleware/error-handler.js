@@ -10,7 +10,7 @@ function normalizeError(err) {
   }
 
   if (err instanceof mongoose.Error.CastError) {
-    return new AppError(400, `Invalid value for ${err.path}.`, { code: 'INVALID_ID' });
+    return new AppError(400, 'One of the values isn\'t valid.', { code: 'INVALID_ID' });
   }
 
   if (err?.code === 11000) {

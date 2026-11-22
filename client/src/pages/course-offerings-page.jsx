@@ -200,11 +200,11 @@ function OfferingTable({ offerings, term, setup, notice, report, onSaved }) {
           <button type="button" className="button button-primary button-small" disabled={busy || !selectedOfferings.length} onClick={() => confirm(true, selectedOfferings)}>Publish selected ({selectedOfferings.length})</button>
         </div>
       </div>
-      <DataTable columns={columns} rows={visible} rowKey="_id" caption={`Course offerings for ${formatTerm(term)}`} emptyTitle={!offerings.length ? 'No offerings in this term yet' : 'No matching offerings'} emptyDescription={!offerings.length ? 'Create a draft offering, then add teaching groups from its detail page.' : 'Try a different search or clear the filters.'} />
-      <ConfirmationDialog open={Boolean(confirmation)} title={confirmation?.publish ? 'Publish offerings?' : 'Unpublish offerings?'} confirmLabel={confirmation?.publish ? 'Confirm publication' : 'Confirm unpublish'} onConfirm={changePublication} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={confirmation?.publish ? 'neutral' : 'danger'}>
+      <DataTable columns={columns} rows={visible} rowKey="_id" caption={`Course offerings for ${formatTerm(term)}`} emptyTitle={!offerings.length ? 'No offerings in this term yet' : 'No offerings match these filters'} emptyDescription={!offerings.length ? 'Create a draft offering, then add teaching groups from its detail page.' : 'Try a different search or clear the filters.'} />
+      <ConfirmationDialog open={Boolean(confirmation)} title={confirmation?.publish ? 'Publish offerings?' : 'Unpublish offerings?'} confirmLabel={confirmation?.publish ? 'Publish offerings' : 'Unpublish offerings'} onConfirm={changePublication} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={confirmation?.publish ? 'neutral' : 'danger'}>
         <p>Only these {confirmation?.targets.length} offerings in {formatTerm(term)} will be {confirmation?.publish ? 'published' : 'unpublished'}:</p>
         <ul>{confirmation?.targets.map((offering) => <li key={idOf(offering)}>{courseFor(offering, setup).code || idOf(offering.courseId)} / {courseFor(offering, setup).name || 'Course'} ({offering.isPublished ? 'Published' : 'Draft'})</li>)}</ul>
-        {confirmation?.publish ? <p>Students will see these offerings. The server validates all selected items before changing any.</p> : <p>Unpublishing is refused if an offering is used by students, schedules or templates.</p>}
+        {confirmation?.publish ? <p>Students will see these offerings. If any of them isn't ready, none are published.</p> : <p>Unpublishing is refused if an offering is used by students, schedules or templates.</p>}
       </ConfirmationDialog>
     </section>
   );

@@ -310,7 +310,7 @@ describe('requirement 70 read-only eligible courses', () => {
     expect(screen.queryByText('No eligible courses')).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Academic term' })).toHaveValue(SUMMER);
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('table', { name: 'Other eligible courses' });
     expect(fetch.mock.calls.filter(([path]) => path === '/api/terms')).toHaveLength(1);
     expect(fetch.mock.calls.filter(([path]) => path.startsWith('/api/eligible-courses/'))).toHaveLength(2);
@@ -326,7 +326,7 @@ describe('requirement 70 read-only eligible courses', () => {
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/eligible-courses/'))).toBe(false);
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('table', { name: 'Other eligible courses' });
     expect(screen.getByRole('combobox')).toHaveValue(WINTER);
   });

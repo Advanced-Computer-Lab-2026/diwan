@@ -75,7 +75,7 @@ describe('Course offerings', () => {
     }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select CSEN 301' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish selected (1)' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm publication' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish offerings' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Some offerings cannot be published yet');
     expect(alert).toHaveTextContent('CSEN 301: add at least one slot first');

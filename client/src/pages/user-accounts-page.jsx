@@ -119,7 +119,7 @@ export default function UserAccountsPage() {
             aria-label={`Activate ${user.fullName}`}
           >
             <UserCheck size={15} aria-hidden="true" />
-            {savingId === user.id ? 'Activating...' : 'Activate'}
+            {savingId === user.id ? 'Activating...' : 'Activate account'}
           </button>
         ),
     },
@@ -162,7 +162,7 @@ export default function UserAccountsPage() {
             columns={columns}
             rows={state.users}
             caption="User accounts"
-            emptyTitle="No accounts found"
+            emptyTitle="No accounts match these filters"
             emptyDescription="Try a different search or clear the filters."
           />
         </ResourceState>

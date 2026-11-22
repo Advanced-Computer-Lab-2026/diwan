@@ -174,7 +174,7 @@ function ScheduleView({ studentId }) {
         eyebrow="Scheduling"
         title={studentId ? `Schedule of ${loaded ? view.student.fullName : studentId}` : 'My weekly schedule'}
         description={studentId
-          ? `Student ${studentId}. Current term, read-only.`
+          ? `Student ${studentId}'s schedule for the current term. View only.`
           : 'Your lectures, tutorials and labs for the current term, with your registered courses and days off.'}
         backTo={studentId ? '/schedule' : '/'}
         backLabel={studentId ? 'Back to student lookup' : 'Back to overview'}

@@ -80,7 +80,7 @@ export const fieldProps = (id, error) => ({ id, 'aria-invalid': Boolean(error), 
 export function CoursePreview({ course }) {
   if (!course) return null;
   return (
-    <section className="offering-course-preview" aria-label="Course metadata">
+    <section className="offering-course-preview" aria-label="Course details">
       <h3>{course.code || idOf(course)}{course.name ? ` / ${course.name}` : ''}</h3>
       <dl className="offering-hour-grid">
         {[['creditHours', 'Credit hours'], ['lectureHours', 'Lecture hours'], ['tutorialHours', 'Tutorial hours'], ['labHours', 'Lab hours']].map(([key, label]) => (
@@ -114,9 +114,9 @@ export function publicationReadiness(offering, course = offering.courseId) {
 export function PublicationReadiness({ offering, course }) {
   const readiness = publicationReadiness(offering, course);
   return (
-    <section className={`offering-readiness${readiness.blockers.length ? ' offering-readiness-blocked' : ''}`} aria-label="Publication readiness">
-      <h3>Publication readiness: {readiness.checked ? readiness.ready ? 'Ready' : 'Blocked' : 'Not checked'}</h3>
-      {!readiness.checked && <p className="muted">The server checks readiness when you publish. Known missing information is listed below.</p>}
+    <section className={`offering-readiness${readiness.blockers.length ? ' offering-readiness-blocked' : ''}`} aria-label="Ready to publish?">
+      <h3>Ready to publish? {readiness.checked ? readiness.ready ? 'Ready' : 'Blocked' : 'Not checked'}</h3>
+      {!readiness.checked && <p className="muted">Everything is checked again when you publish. Anything missing is listed below.</p>}
       {readiness.blockers.length > 0 && <ul>{readiness.blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
     </section>
   );

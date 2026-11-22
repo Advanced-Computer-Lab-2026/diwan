@@ -48,7 +48,7 @@ export default function TermsPage() {
 
   return (
     <div className="page-stack">
-      <PageHeading eyebrow="Administration" title="Academic terms" description="Dates use the database fields term start, term end, teaching start and teaching end. Deadlines stay open through the deadline day in Cairo." actions={<Link className="button button-primary" to="/terms/new"><CalendarPlus size={16} aria-hidden="true" />New term</Link>} />
+      <PageHeading eyebrow="Administration" title="Academic terms" description="Set each term's dates, teaching period and deadlines. A deadline stays open until the end of the deadline day, Cairo time." actions={<Link className="button button-primary" to="/terms/new"><CalendarPlus size={16} aria-hidden="true" />New term</Link>} />
       {message && <div className="notice" role="status">{message}</div>}
       <section className="panel">
         <ResourceState status={state.status} error={state.error} onRetry={loadTerms}>

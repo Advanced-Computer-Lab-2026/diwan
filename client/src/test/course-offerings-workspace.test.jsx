@@ -84,7 +84,7 @@ describe('Offering drafts and metadata', () => {
     change('Course', 'course2');
     expect(screen.getByLabelText('Major 1')).toHaveValue('DMET');
     expect(screen.getByLabelText('Semester 1')).toHaveValue('5');
-    expect(screen.getByRole('region', { name: 'Course metadata' })).toHaveTextContent('Lab hours4');
+    expect(screen.getByRole('region', { name: 'Course details' })).toHaveTextContent('Lab hours4');
     fireEvent.click(screen.getByRole('checkbox', { name: instructor.fullName }));
     fireEvent.click(screen.getByRole('button', { name: 'Create draft offering' }));
     await screen.findByRole('heading', { level: 1, name: 'DMET 505 / Media Studio' });
@@ -113,11 +113,11 @@ describe('Offering drafts and metadata', () => {
     const { fetch } = workspace('/course-offerings/offering1/edit', {
       'PATCH /offering1': () => json(409, { message: 'Eligibility cannot change while in use.', code: 'OFFERING_IN_USE', details: [{ path: 'eligibleGroups.0.semester', message: 'This semester has assigned students.' }], errors: ['A schedule uses this offering.'] }),
     });
-    await screen.findByRole('form', { name: 'Edit offering metadata' });
+    await screen.findByRole('form', { name: 'Edit offering details' });
     expect(screen.getByLabelText('Course')).toHaveAttribute('readonly');
     expect(screen.getByLabelText('Academic term')).toHaveAttribute('readonly');
     change('Semester 1', '5');
-    fireEvent.click(screen.getByRole('button', { name: 'Save metadata' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Save details' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('A schedule uses this offering.');
     expect(screen.getByLabelText('Semester 1')).toHaveValue('5');
     expect(screen.getByLabelText('Semester 1')).toHaveAttribute('aria-invalid', 'true');
@@ -142,7 +142,7 @@ describe('Offering drafts and metadata', () => {
     let attempts = 0;
     workspace('/course-offerings/new', { 'GET /options': () => ++attempts === 1 ? json(503, { message: 'Options are temporarily unavailable.' }) : json(200, { terms: [term], courses: [labCourse], instructors: [instructor] }) });
     expect(await screen.findByRole('alert')).toHaveTextContent('Options are temporarily unavailable.');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('form', { name: 'Create draft offering' })).toBeInTheDocument();
   });
 
@@ -154,7 +154,7 @@ describe('Offering drafts and metadata', () => {
     change('Academic term', 'term2');
     expect(await screen.findByRole('alert')).toHaveTextContent('Could not check existing offerings.');
     expect(screen.getByRole('checkbox', { name: instructor.fullName })).toBeChecked();
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await waitFor(() => expect(screen.getByLabelText('Course')).not.toBeDisabled());
     expect(screen.getByRole('checkbox', { name: instructor.fullName })).toBeChecked();
     expect(within(screen.getByLabelText('Course')).getByRole('option', { name: /DMET 505.*Not offered in Spring/ })).toBeDisabled();
@@ -324,10 +324,10 @@ describe('In-flight offering saves', () => {
     const path = kind === 'metadata' ? '/course-offerings/offering1/edit' : '/course-offerings/offering1/groups/tutorial3/edit';
     const endpoint = kind === 'metadata' ? 'PATCH /offering1' : 'PATCH /offering1/slots/tutorial3';
     const { fetch, router } = workspace(['/course-offerings?term=term1', path], { [endpoint]: () => new Promise((resolve) => { finish = () => resolve({ ok: true, status: 200, json: async () => offering }); }) });
-    await screen.findByRole('form', { name: kind === 'metadata' ? 'Edit offering metadata' : 'Edit tutorial group' });
+    await screen.findByRole('form', { name: kind === 'metadata' ? 'Edit offering details' : 'Edit tutorial group' });
     if (kind === 'group') change('Maximum capacity', '30');
     // Metadata is intentionally unchanged: busy alone must prevent leaving an active write.
-    fireEvent.click(screen.getByRole('button', { name: kind === 'metadata' ? 'Save metadata' : 'Save group' }));
+    fireEvent.click(screen.getByRole('button', { name: kind === 'metadata' ? 'Save details' : 'Save group' }));
     expect(mutations(fetch)).toHaveLength(1);
     if (navigation === 'back') await act(async () => router.navigate(-1));
     else fireEvent.click(screen.getByRole('link', { name: 'Course offerings sidebar' }));
@@ -355,14 +355,14 @@ describe('In-flight offering saves', () => {
     const path = kind === 'metadata' ? '/course-offerings/offering1/edit' : '/course-offerings/offering1/groups/tutorial3/edit';
     const endpoint = kind === 'metadata' ? 'PATCH /offering1' : 'PATCH /offering1/slots/tutorial3';
     const old = workspace(path, { [endpoint]: () => new Promise((resolve) => { finish = () => resolve({ ok: outcome === 'success', status: outcome === 'success' ? 200 : 409, json: async () => outcome === 'success' ? offering : { message: 'Old save failed.', details: [{ path: 'maxCapacity', message: 'Old validation error.' }] } }); }) });
-    await screen.findByRole('form', { name: kind === 'metadata' ? 'Edit offering metadata' : 'Edit tutorial group' });
+    await screen.findByRole('form', { name: kind === 'metadata' ? 'Edit offering details' : 'Edit tutorial group' });
     change(kind === 'metadata' ? 'Semester 1' : 'Maximum capacity', kind === 'metadata' ? '5' : '30');
-    fireEvent.click(screen.getByRole('button', { name: kind === 'metadata' ? 'Save metadata' : 'Save group' }));
+    fireEvent.click(screen.getByRole('button', { name: kind === 'metadata' ? 'Save details' : 'Save group' }));
     expect(mutations(old.fetch)).toHaveLength(1);
     const navigate = vi.spyOn(old.router, 'navigate');
     old.unmount();
     const replacement = workspace(path);
-    await screen.findByRole('form', { name: kind === 'metadata' ? 'Edit offering metadata' : 'Edit tutorial group' });
+    await screen.findByRole('form', { name: kind === 'metadata' ? 'Edit offering details' : 'Edit tutorial group' });
     const field = screen.getByLabelText(kind === 'metadata' ? 'Semester 1' : 'Maximum capacity');
     fireEvent.change(field, { target: { value: kind === 'metadata' ? '7' : '45' } });
     field.focus();
@@ -425,7 +425,7 @@ describe('List, sections and exact publication scope', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(mutations(fetch)).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Publish selected (1)' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm publication' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish offerings' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('CSEN 301: scheduling conflict.');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Select CSEN 301' })).toBeChecked();
@@ -451,13 +451,14 @@ describe('List, sections and exact publication scope', () => {
   it('shows server readiness blockers and uses an explicit single ID for unpublishing', async () => {
     const published = { ...offering, isPublished: true, publicationReadiness: { ready: false, blockers: ['Add a required lab session.'] } };
     const { fetch } = workspace('/course-offerings/offering1', { 'GET /offering1': () => json(200, published), 'PATCH /publish': () => json(409, { message: 'Unpublishing would break schedules.', errors: ['2 student schedules use these groups.'] }) });
-    await screen.findByRole('button', { name: 'Unpublish offering' });
-    expect(screen.getByRole('region', { name: 'Publication readiness' })).toHaveTextContent('Add a required lab session.');
-    fireEvent.click(screen.getByRole('button', { name: 'Unpublish offering' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm unpublish' }));
+    await screen.findAllByRole('button', { name: 'Unpublish offering' });
+    expect(screen.getByRole('region', { name: 'Ready to publish?' })).toHaveTextContent('Add a required lab session.');
+    // jsdom does not hide a closed <dialog>, so pick the page's button, not the dialog's confirm button
+    fireEvent.click(screen.getAllByRole('button', { name: 'Unpublish offering' }).find((button) => !button.closest('dialog')));
+    fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Unpublish offering' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('2 student schedules use these groups.');
     expect(JSON.parse(mutations(fetch)[0][1].body)).toEqual({ termId: 'term1', publish: false, offeringIds: ['offering1'] });
-    expect(screen.getByRole('button', { name: 'Unpublish offering' })).toBeInTheDocument();
+    expect(screen.getAllByRole('button', { name: 'Unpublish offering' }).find((button) => !button.closest('dialog'))).toBeInTheDocument();
   });
 
   it('never invents readiness when the server omits it', () => {

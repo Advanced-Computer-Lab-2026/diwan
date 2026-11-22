@@ -5,7 +5,7 @@ import { Brand } from '../components/brand.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { forgotPassword, resetPassword } from '../services/auth-service.js';
 
-const SENT_MESSAGE = 'If this email belongs to an eligible account, a reset code has been sent. Check your inbox.';
+const SENT_MESSAGE = 'If this email belongs to an active Diwan account, we\'ve sent it a reset code. Check your inbox.';
 
 export default function ForgotPasswordPage() {
   const navigate = useNavigate();
@@ -102,7 +102,7 @@ export default function ForgotPasswordPage() {
     </section>
     <section className="login-form-section" aria-labelledby="reset-heading"><div className="login-form-wrap">
       <p className="eyebrow">Account recovery</p><h2 id="reset-heading">{step === 'email' ? 'Forgot your password?' : 'Set a new password'}</h2>
-      <p className="page-description">{step === 'email' ? 'Enter your GUC email to request a six-digit reset code.' : 'Enter the code and your new password together. Codes expire after 10 minutes; five incorrect attempts invalidate the code.'}</p>
+      <p className="page-description">{step === 'email' ? 'Enter your GUC email to request a six-digit reset code.' : 'Enter the code from your email and choose a new password. The code expires after 10 minutes and stops working after 5 wrong tries.'}</p>
       {message && <p className="notice" role="status">{message}</p>}
       <form className="login-form" noValidate onSubmit={step === 'email' ? sendCode : submitReset}>
         <div><label htmlFor="reset-email">GUC email</label><input ref={emailRef} id="reset-email" type="email" autoComplete="username" required value={email} disabled={pending} onChange={(event) => editEmail(event.target.value)} {...fieldProps('email')} />{fieldError('email')}</div>

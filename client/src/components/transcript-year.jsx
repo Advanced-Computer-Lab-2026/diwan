@@ -23,7 +23,7 @@ function TranscriptTerm({ term }) {
       <div className="table-scroll" role="region" aria-label={`${term.name} results`} tabIndex={0}>
         <table className="transcript-table">
           <caption className="sr-only">{term.name} courses and grades</caption>
-          <thead><tr><th scope="col">Course</th><th scope="col">Grade</th><th scope="col">Numeric</th><th scope="col">Hours</th></tr></thead>
+          <thead><tr><th scope="col">Course</th><th scope="col">Grade</th><th scope="col">Numeric grade</th><th scope="col">Hours</th></tr></thead>
           <tbody>
             {term.courses.length === 0 && <tr><td colSpan={4}>No courses recorded.</td></tr>}
             {term.courses.map((course) => (

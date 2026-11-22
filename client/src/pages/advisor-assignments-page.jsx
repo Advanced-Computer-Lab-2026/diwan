@@ -117,7 +117,7 @@ function AssignmentDialog({ student, onAssigned, onClose }) {
         </div>
         <button className="button button-primary" type="submit" disabled={!advisorEmail || saving}>
           <UserCheck size={16} aria-hidden="true" />
-          {saving ? 'Saving...' : student.advisor ? 'Reassign' : 'Assign'}
+          {saving ? 'Saving...' : student.advisor ? 'Reassign advisor' : 'Assign advisor'}
         </button>
       </form>
       {error && <p className="form-error" role="alert">{error}</p>}
@@ -233,7 +233,7 @@ export default function AdvisorAssignmentsPage() {
           }}
           aria-label={`${student.advisor ? 'Reassign' : 'Assign'} advisor for ${student.fullName}`}
         >
-          {student.advisor ? 'Reassign' : 'Assign'}
+          {student.advisor ? 'Reassign advisor' : 'Assign advisor'}
         </button>
       ),
     },
@@ -275,7 +275,7 @@ export default function AdvisorAssignmentsPage() {
             columns={columns}
             rows={state.students}
             caption="Advising students and their advisors"
-            emptyTitle="No advising students found"
+            emptyTitle="No advising students match these filters"
             emptyDescription="Try a different search or clear the filters."
           />
         </ResourceState>

@@ -59,7 +59,7 @@ export const saveMine = async (req, res) => {
 
 export const getStudent = async (req, res) => {
   if (!/^\d+-\d+$/.test(req.params.studentId)) {
-    return res.status(400).json({ message: 'Use a public student ID' });
+    return res.status(400).json({ message: 'Enter a student ID like 64-12345.' });
   }
   if (req.query.termId !== undefined && !/^[a-f\d]{24}$/i.test(String(req.query.termId))) {
     return res.status(400).json({ message: 'Use a valid academic term ID' });

@@ -114,9 +114,9 @@ export default function SchedulingPreferencesPage() {
     event.preventDefault();
     const group = Number(groupValue);
     if (!Number.isSafeInteger(group) || group < 1) {
-      setFormError('Preferred groups must be positive integers.');
+      setFormError('Enter a group number of 1 or more.');
     } else if (preferences.preferredGroups.includes(group)) {
-      setFormError('Preferred groups must not contain duplicates.');
+      setFormError('This group is already in your list.');
     } else if (preferences.preferredGroups.length >= 20) {
       setFormError('Preferred groups can contain at most 20 groups.');
     } else {
@@ -184,7 +184,7 @@ export default function SchedulingPreferencesPage() {
           </fieldset>
         </section>
         <section className="panel">
-          <div className="panel-header"><div><h2>Priority order</h2><p className="muted">Categories with values are ranked from most to least important.</p></div></div>
+          <div className="panel-header"><div><h2>Priority order</h2><p className="muted">Put the preferences that matter most at the top.</p></div></div>
           {preferences.priorityOrder.length === 0 ? <p className="muted">Add preferences to create a priority order.</p> : <ol className="priority-list">
             {preferences.priorityOrder.map((category, index) => <li key={category}><span>{index + 1}. {CATEGORY_LABELS[category]}</span>
               <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} up`} disabled={!data.canEdit || index === 0} onClick={() => movePriority(category, -1)}><ArrowUp size={16} /></button>

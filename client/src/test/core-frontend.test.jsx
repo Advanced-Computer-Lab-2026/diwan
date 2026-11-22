@@ -141,7 +141,7 @@ describe('Password recovery', () => {
     fireEvent.change(screen.getByLabelText('GUC email'), { target: { value: 'student@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send reset code' }));
     await screen.findByLabelText('Reset code');
-    expect(screen.getByRole('status')).toHaveTextContent('If this email belongs to an eligible account');
+    expect(screen.getByRole('status')).toHaveTextContent('If this email belongs to an active Diwan account');
     expect(screen.getByLabelText('Reset code')).toHaveAttribute('autocomplete', 'one-time-code');
     fillReset();
     fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));

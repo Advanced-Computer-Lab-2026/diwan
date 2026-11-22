@@ -44,7 +44,7 @@ export const listAssignments = async (req, res) => {
   try {
     const status = req.query.status ?? 'all';
     if (!STATUSES.includes(status)) {
-      return res.status(400).json({ message: `status must be one of: ${STATUSES.join(', ')}` });
+      return res.status(400).json({ message: 'Choose a valid status.' });
     }
 
     const filter = { studentType: 'Advising' };

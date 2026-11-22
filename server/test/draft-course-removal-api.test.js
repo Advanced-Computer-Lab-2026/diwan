@@ -1080,7 +1080,7 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
       });
       try {
         const message = expect(await f.remove(), 409).message;
-        assert.match(message, timing === 'CAS' ? /schedule changed/i : /Concurrent changes prevented rollback.*review the draft/i);
+        assert.match(message, timing === 'CAS' ? /schedule changed/i : /changed this draft at the same time/i);
         assert.equal(restores, timing === 'CAS' ? 0 : 1);
         assert.ok(external);
         assert.deepEqual(await f.snapshot(), external);

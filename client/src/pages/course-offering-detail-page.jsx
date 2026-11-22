@@ -13,6 +13,7 @@ import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { SLOT_TYPES, deleteCourseOffering, deleteSlot, getCourseOffering, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
 import { findOfferingClashes, offeringScheduleBoxes, sortGroups } from '../utils/offering-schedule.js';
+import { formatCount } from '../utils/format.js';
 import '../styles/course-offerings.css';
 
 export default function CourseOfferingDetailPage() {
@@ -97,10 +98,10 @@ function OfferingDetail() {
             {OFFERING_TABS.map((section) => <Link key={section} to={offeringDetailPath(offeringId, listPath, section)} aria-current={tab === section ? 'page' : undefined}>{section[0].toUpperCase() + section.slice(1)}{section === 'schedule' && <span className="offering-tab-count">{offering.slots.length}</span>}</Link>)}
           </nav>
           {tab === 'overview' ? <section className="panel" aria-labelledby="offering-details-heading">
-            <div className="panel-header offering-panel-header"><h2 id="offering-details-heading">Offering overview</h2><Link className="button button-secondary button-small" to={`/course-offerings/${encodeURIComponent(offeringId)}/edit?${new URLSearchParams({ returnTo: listPath })}`}><Pencil size={15} aria-hidden="true" />Edit metadata</Link></div>
+            <div className="panel-header offering-panel-header"><h2 id="offering-details-heading">Offering overview</h2><Link className="button button-secondary button-small" to={`/course-offerings/${encodeURIComponent(offeringId)}/edit?${new URLSearchParams({ returnTo: listPath })}`}><Pencil size={15} aria-hidden="true" />Edit details</Link></div>
             <dl className="detail-grid offering-details"><div><dt className="detail-label">Instructors</dt><dd>{instructors}</dd></div><div><dt className="detail-label">Eligible groups</dt><dd>{formatGroups(offering.eligibleGroups)}</dd></div></dl>
             <ResourceState status={options.status} error={options.error} onRetry={options.retry}><CoursePreview course={course} /></ResourceState>
-            <p className="muted">Course and term are fixed. Add lecture, tutorial and lab groups on the Schedule. Editing does not automatically unpublish an offering; the server refuses changes that would break schedules.</p>
+            <p className="muted">The course and term can't be changed. Add lecture, tutorial and lab groups on the Schedule tab. Editing keeps the offering published, and changes that would break students' schedules are refused.</p>
           </section> : <>
             <section className="panel offering-schedule" aria-labelledby="offering-schedule-heading">
               <div className="panel-header offering-panel-header"><div><h2 id="offering-schedule-heading">Weekly schedule</h2><p className="muted">Every lecture, tutorial and lab group in the standard GUC slots. A tutorial or lab shows its paired lecture, for example (L1).</p></div></div>
@@ -114,9 +115,9 @@ function OfferingDetail() {
               <DataTable columns={columns} rows={groupRows} rowKey="_id" caption={`Teaching groups for ${course.code || idOf(offering.courseId)}`} emptyTitle="No teaching groups yet" emptyDescription="Add a lecture, tutorial or lab group and its weekly sessions. Course-specific required components appear under publication readiness." />
             </section>
           </>}
-          <ConfirmationDialog open={Boolean(confirmation)} title={titles[action] || 'Confirm change'} confirmLabel={isPublication ? action === 'publish' ? 'Confirm publication' : 'Confirm unpublish' : action === 'delete-group' ? 'Delete group' : 'Delete offering'} onConfirm={performAction} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={action === 'publish' ? 'neutral' : 'danger'}>
+          <ConfirmationDialog open={Boolean(confirmation)} title={titles[action] || 'Confirm change'} confirmLabel={isPublication ? action === 'publish' ? 'Publish offering' : 'Unpublish offering' : action === 'delete-group' ? 'Delete group' : 'Delete offering'} onConfirm={performAction} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={action === 'publish' ? 'neutral' : 'danger'}>
             <p>{course.code || idOf(offering.courseId)} / {course.name || 'Course'}, {formatTerm(term || offering.termId)}</p>
-            {isPublication ? <><p>Only this offering will be {action === 'publish' ? 'published for students' : 'returned to draft'}. No other offering in the term changes.</p>{action === 'publish' ? <PublicationReadiness offering={offering} course={course} /> : <p>The server refuses unpublishing when students, schedules or templates use these groups.</p>}</> : action === 'delete-group' ? <><p>Delete {confirmation.slot.type} group {confirmation.slot.groupNumber} and its {confirmation.slot.sessions.length} weekly session(s)?</p><p>Assigned students: {confirmation.slot.assignedCount}. Deletion is blocked if students, schedules, templates or dependent groups use it.</p></> : <><p>Delete this offering and its {offering.slots.length} teaching group(s)? This cannot be undone.</p><p>No assigned groups are removed. The server refuses the entire deletion if students, schedules or templates use the offering.</p></>}
+            {isPublication ? <><p>Only this offering will be {action === 'publish' ? 'published for students' : 'returned to draft'}. No other offering in the term changes.</p>{action === 'publish' ? <PublicationReadiness offering={offering} course={course} /> : <p>You can't unpublish while students, schedules or templates use these groups.</p>}</> : action === 'delete-group' ? <><p>Delete {confirmation.slot.type} group {confirmation.slot.groupNumber} and its {formatCount(confirmation.slot.sessions.length, 'weekly session')}?</p><p>Assigned students: {confirmation.slot.assignedCount}. Deletion is blocked if students, schedules, templates or dependent groups use it.</p></> : <><p>Delete this offering and its {formatCount(offering.slots.length, 'teaching group')}? This cannot be undone.</p><p>If any students, schedules or templates use this offering, nothing is deleted.</p></>}
           </ConfirmationDialog>
         </>}
       </ResourceState>

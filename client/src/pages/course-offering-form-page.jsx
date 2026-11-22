@@ -98,7 +98,7 @@ function OfferingMetadataForm({ setup, offering }) {
       const savedContext = new URL(listPath, 'https://diwan.local');
       savedContext.searchParams.set('term', form.termId);
       flushSync(() => { setBaseline(JSON.stringify(form)); setBusy(false); });
-      navigate(offeringDetailPath(idOf(saved), `/course-offerings?${savedContext.searchParams}`), { replace: true, state: { notice: editing ? 'Offering metadata saved.' : `${course.code} was created as a draft. Add lecture, tutorial and lab groups on its Schedule.` } });
+      navigate(offeringDetailPath(idOf(saved), `/course-offerings?${savedContext.searchParams}`), { replace: true, state: { notice: editing ? 'Offering details saved.' : `${course.code} was created as a draft. Add lecture, tutorial and lab groups on its Schedule.` } });
     } catch (error) {
       if (attempt !== saveAttempt.current) return;
       flushSync(() => { setErrors(fieldErrorsFrom(error)); setRequestError(error); setBusy(false); });
@@ -110,7 +110,7 @@ function OfferingMetadataForm({ setup, offering }) {
     <section className="page-stack offering-workspace">
       <UnsavedChangesGuard dirty={JSON.stringify(form) !== baseline} busy={busy} />
       <PageHeading eyebrow="Course offerings" title={editing ? `Edit ${course.code || form.courseId}` : 'New course offering'} description={editing ? 'Update instructors and eligibility. Course, term and publication status remain unchanged.' : 'Create a private draft with basic metadata. Add teaching groups after saving.'} backTo={backPath} backLabel={editing ? 'Back to offering' : 'Back to course offerings'} />
-      <form className="panel offering-form" ref={formRef} onSubmit={submit} noValidate aria-label={editing ? 'Edit offering metadata' : 'Create draft offering'}>
+      <form className="panel offering-form" ref={formRef} onSubmit={submit} noValidate aria-label={editing ? 'Edit offering details' : 'Create draft offering'}>
         <RequestError error={requestError} />
         <fieldset className="offering-fieldset" disabled={busy}>
           <legend>Course and term</legend>
@@ -140,7 +140,7 @@ function OfferingMetadataForm({ setup, offering }) {
         <CoursePreview course={course} />
         <InstructorPicker instructors={setup.instructors} value={form.instructorIds} disabled={busy} errors={errors} onChange={(value) => update('instructorIds', value)} />
         <EligibleGroupsEditor value={form.eligibleGroups} course={course} disabled={busy} errors={errors} onChange={(value) => update('eligibleGroups', value)} />
-        <div className="offering-actions offering-actions-end"><Link className="button button-secondary" to={backPath} aria-disabled={busy} onClick={(event) => { if (busy) event.preventDefault(); }}>Cancel</Link><button type="submit" className="button button-primary" disabled={busy || (!editing && existing.status !== 'success')}>{busy ? 'Saving...' : editing ? 'Save metadata' : 'Create draft offering'}</button></div>
+        <div className="offering-actions offering-actions-end"><Link className="button button-secondary" to={backPath} aria-disabled={busy} onClick={(event) => { if (busy) event.preventDefault(); }}>Cancel</Link><button type="submit" className="button button-primary" disabled={busy || (!editing && existing.status !== 'success')}>{busy ? 'Saving...' : editing ? 'Save details' : 'Create draft offering'}</button></div>
       </form>
     </section>
   );

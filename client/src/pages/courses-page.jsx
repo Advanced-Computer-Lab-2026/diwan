@@ -126,7 +126,7 @@ export default function CoursesPage() {
       <PageHeading
         eyebrow="Administration"
         title="Course catalogue"
-        description="Courses already in the database, using the catalogue's CS and DMET majors. A course is offered in Winter or Spring, and may also be offered in Summer."
+        description="All courses for the CS and DMET majors. Each course is offered in Winter or Spring, and can also be offered in Summer."
         actions={(
           <>
             <Link className="button button-secondary" to="/catalogue/import"><Import size={16} aria-hidden="true" />Import CSV</Link>
@@ -146,14 +146,14 @@ export default function CoursesPage() {
           onClear={() => changeFilters(EMPTY_FILTERS)}
         />
         <ResourceState status={state.status} error={state.error} onRetry={loadCourses}>
-          <DataTable columns={columns} rows={state.courses} caption="Course catalogue" emptyTitle="No matching courses" emptyDescription="Try another search or clear the filters." />
+          <DataTable columns={columns} rows={state.courses} caption="Course catalogue" emptyTitle="No courses match these filters" emptyDescription="Try a different search or clear the filters." />
           {state.total > 0 && (
             <nav className="course-pagination" aria-label="Catalogue pages">
               <p className="muted">Showing {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, state.total)} of {state.total}</p>
               <div className="course-pagination-buttons">
-                <button className="button button-secondary" type="button" onClick={() => setPage((current) => current - 1)} disabled={page <= 1}><ChevronLeft size={15} aria-hidden="true" />Previous</button>
+                <button className="button button-secondary" type="button" onClick={() => setPage((current) => current - 1)} disabled={page <= 1}><ChevronLeft size={15} aria-hidden="true" />Previous page</button>
                 <span className="muted">Page {page} of {pageCount}</span>
-                <button className="button button-secondary" type="button" onClick={() => setPage((current) => current + 1)} disabled={page >= pageCount}>Next<ChevronRight size={15} aria-hidden="true" /></button>
+                <button className="button button-secondary" type="button" onClick={() => setPage((current) => current + 1)} disabled={page >= pageCount}>Next page<ChevronRight size={15} aria-hidden="true" /></button>
               </div>
             </nav>
           )}

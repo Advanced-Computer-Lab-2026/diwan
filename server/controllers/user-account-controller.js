@@ -53,7 +53,7 @@ export const updateAccountStatus = async (req, res) => {
       return res.status(400).json({ message: 'Invalid user ID' });
     }
     if (typeof isActive !== 'boolean') {
-      return res.status(400).json({ message: 'isActive must be true or false' });
+      return res.status(400).json({ message: 'Choose Active or Deactivated.' });
     }
     if (req.user._id.equals(userId)) {
       return res.status(409).json({ message: 'You cannot change the status of your own account' });

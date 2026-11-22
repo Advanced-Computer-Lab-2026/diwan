@@ -684,7 +684,7 @@ test('draft course API on isolated MongoDB', async (t) => {
     assert.equal(await Slot.countDocuments({ offeringId: offering._id }), 0);
     const before = await snapshot();
     const body = expect(await request('DELETE', `/api/course-offerings/${offering._id}`, undefined, admin), 409);
-    assert.match(body.errors.join(' '), /schedule.*select this course/i);
+    assert.match(body.errors.join(' '), /schedule.*selects? this course/i);
     assert.deepEqual(await snapshot(), before);
   });
 
@@ -695,7 +695,7 @@ test('draft course API on isolated MongoDB', async (t) => {
       const body = expect(await request('PATCH', '/api/course-offerings/publish', {
         termId: String(winter._id), publish: false, ...targets,
       }, admin), 409);
-      assert.match(body.errors.join(' '), /schedule.*select this course/i);
+      assert.match(body.errors.join(' '), /schedule.*selects? this course/i);
     }
     assert.deepEqual(await snapshot(), before);
   });
@@ -879,7 +879,7 @@ test('draft course API on isolated MongoDB', async (t) => {
         if (timing === 'rollback write') assert.equal(rollbacks, 1);
         assert.ok(afterIntervention);
         assert.deepEqual(await snapshot(), afterIntervention, `Rollback must preserve the external ${timing} write`);
-        assert.match(body.message, /Concurrent changes prevented rollback.*review the draft/i);
+        assert.match(body.message, /changed this draft at the same time/i);
         const saved = await stored();
         assert.equal(saved.__v, change.__v ?? 1);
         assert.deepEqual(saved.courseIds, change.courseIds ?? [candidate._id]);

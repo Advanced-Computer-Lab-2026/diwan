@@ -77,7 +77,7 @@ function Field({ name, label, error, children }) {
 function BreakdownTotal({ values }) {
   const total = HOUR_FIELDS.reduce((sum, { name }) => sum + (Number(values[name]) || 0), 0);
   const credit = Number(values.creditHours) || 0;
-  if (total === 0) return <p className="muted">Leave all three at 0 when the sheet has no breakdown.</p>;
+  if (total === 0) return <p className="muted">Leave all three at 0 if the course has no weekly breakdown.</p>;
   const matches = credit === total;
   return <p className={matches ? 'course-total course-total-ok' : 'course-total course-total-off'} aria-live="polite">Breakdown total: {total}. {matches ? 'It matches the credit hours.' : `It must equal the credit hours (${credit || 'not set'}).`}</p>;
 }
@@ -224,7 +224,7 @@ export default function CourseFormPage() {
 
   return (
     <div className="page-stack">
-      <PageHeading backTo={cancelTo} backLabel={isEditing ? courseCode || 'Course' : 'Course catalogue'} eyebrow="Course catalogue" title={isEditing ? `Edit ${courseCode || 'course'}` : 'New course'} description="The catalogue stores the computer-science major as CS. A course is offered in Winter or Spring, not both, and Summer can be added to either." />
+      <PageHeading backTo={cancelTo} backLabel={isEditing ? courseCode || 'Course' : 'Course catalogue'} eyebrow="Course catalogue" title={isEditing ? `Edit ${courseCode || 'course'}` : 'New course'} description="A course is offered in Winter or Spring, not both, and can also be offered in Summer." />
       <ResourceState status={load.status} error={load.error} onRetry={loadCourse}>
         <form className="panel course-form" onSubmit={handleSubmit} noValidate>
           {formError && (formError !== FIX_FIELDS || Object.keys(fieldErrors).length > 0) && <div className="form-error" role="alert">{formError}</div>}

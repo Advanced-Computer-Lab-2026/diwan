@@ -144,7 +144,7 @@ describe('requirement 72 draft-course removal', () => {
     mount();
     const table = await screen.findByRole('table', { name: 'Selected courses' });
     const row = within(table).getByRole('row', { name: new RegExp(id) });
-    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([id, 'Unavailable course', 'Unavailable', 'Non-mandatory', '0', 'Remove']);
+    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([id, 'Unavailable course', 'Unavailable', 'Non-mandatory', '0', 'Remove course']);
     await confirmRemoval(id);
     expect(await screen.findByRole('status')).toHaveTextContent(`${id} removed from the draft.`);
     expect(screen.queryByRole('table', { name: 'Selected courses' })).not.toBeInTheDocument();

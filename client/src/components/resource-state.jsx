@@ -14,7 +14,7 @@ export function ResourceState({ status, error, onRetry, empty = false, emptyTitl
       <h2>{error?.status === 403 ? 'Access not permitted' : error?.status === 404 ? 'Record not found' : 'We could not load this page'}</h2>
       <p>{error?.message || 'Please try again.'}</p>
       <div className="button-row">
-        {onRetry && <button type="button" className="button button-primary" onClick={onRetry}>Retry</button>}
+        {onRetry && <button type="button" className="button button-primary" onClick={onRetry}>Try again</button>}
         <Link className="button button-secondary" to="/">Back to overview</Link>
       </div>
     </div>

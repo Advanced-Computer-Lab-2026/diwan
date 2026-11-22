@@ -52,7 +52,7 @@ export const addStudentDraftCourse = (req, res) => withTermMutation(req.body.ter
     });
     return res.status(409).json({ message: rollback?.matchedCount === 1
       ? 'Course eligibility changed while saving. The addition was rolled back; reload courses.'
-      : 'Concurrent changes prevented rollback. Reload and review the draft before continuing.' });
+      : 'Someone else changed this draft at the same time. Reload the page and check it before continuing.' });
   }
   return res.json(updated.view);
 });

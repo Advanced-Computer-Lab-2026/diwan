@@ -8,6 +8,7 @@ import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { SLOT_TYPES, addSlot, getCourseOffering, getOfferingSetup, updateSlot } from '../services/course-offering-service.js';
+import { formatCount } from '../utils/format.js';
 import '../styles/course-offerings.css';
 
 export default function CourseOfferingSlotFormPage() {
@@ -101,7 +102,7 @@ function SlotForm({ offering, slot, type, setup }) {
     <form className="panel offering-form" ref={formRef} onSubmit={submit} noValidate aria-label={`${slot ? 'Edit' : 'Create'} ${type.toLowerCase()} group`}>
       <RequestError error={requestError} />
       {missingRequiredLecture && <div className="notice notice-warning"><p>This course has {course.lectureHours} lecture hours, so every tutorial and lab group needs an existing parent lecture group. Add a lecture group first.</p><Link className="inline-link" to={offeringDetailPath(idOf(offering), listPath, 'schedule')}>Go to the schedule to add a lecture group</Link></div>}
-      {typeof componentHours === 'number' && componentHours > 0 && <p className="notice">This course has {componentHours} {type.toLowerCase()} hours. Each {type.toLowerCase()} group needs {componentHours / 2} weekly session(s), based on 2 course hours per session. The server validates this before publication.</p>}
+      {typeof componentHours === 'number' && componentHours > 0 && <p className="notice">This course has {componentHours} {type.toLowerCase()} hours. Each {type.toLowerCase()} group needs {formatCount(componentHours / 2, 'weekly session')}, based on 2 course hours per session. The server validates this before publication.</p>}
       <SlotFields value={form} disabled={busy} lectures={lectures} requiresParentLecture={requiresParentLecture} assignedCount={assignedCount} errors={errors} onChange={(value) => { setForm(value); setErrors({}); }} />
       <CoursePreview course={course} />
       <div className="offering-actions offering-actions-end"><Link className="button button-secondary" to={backPath} aria-disabled={busy} onClick={(event) => { if (busy) event.preventDefault(); }}>Cancel</Link><button type="submit" className="button button-primary" disabled={busy || missingRequiredLecture}>{busy ? 'Saving...' : slot ? 'Save group' : 'Create group'}</button></div>
