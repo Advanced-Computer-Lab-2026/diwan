@@ -1,7 +1,7 @@
 import Advisor from '../models/advisor.js';
 import User from '../models/user.js';
 import Student from '../models/student.js';
-import { notify } from '../utils/notify.js';
+import { notifyAdvisorAssigned } from '../utils/notifications.js';
 
 const STAFF_EMAIL = /^[^\s@]+@guc\.edu\.eg$/;
 const STUDENT_ID = /^\d+-\d+$/;
@@ -114,7 +114,7 @@ export const assignAdvisor = async (req, res) => {
       { $push: { advisorHistory: { advisorId: advisor._id, assignedBy: req.user._id, assignedAt: now } } }
     );
 
-    await notify(advisor._id, `You were assigned ${student.fullName} (${student.studentId}) as an advising student.`);
+    await notifyAdvisorAssigned({ advisor, student });
 
     res.status(200).json({
       message: previousAdvisor

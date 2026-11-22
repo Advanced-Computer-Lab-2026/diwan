@@ -255,7 +255,7 @@ test('advising schedule lifecycle API', async (t) => {
     assert.equal(await statusOf(student), 'Processed');
     const mine = await call('GET', `/api/schedules/me?termId=${term._id}`, student);
     assert.equal(mine.body.canDownload, true);
-    assert.ok(await Notification.exists({ userId: student._id, message: /has been processed/ }));
+    assert.ok(await Notification.exists({ userId: student._id, message: /was processed and is now final/ }));
     const slotChange = await call('POST', '/api/slot-change-requests/me', student, { courseId: String(math401._id), componentType: 'Tutorial', currentSlotId: String(tutorial402._id) });
     assert.notEqual(slotChange.status, 201);
     const lifecycle = (await call('GET', path(student), advisor)).body.lifecycle;
@@ -348,6 +348,6 @@ test('advising schedule lifecycle API', async (t) => {
     }
     const schedule = await StudentSchedule.findOne({ studentId: student._id }).lean();
     assert.equal(schedule.status, 'Ready for Student Review');
-    assert.equal(await Notification.countDocuments({ userId: student._id, message: /has been processed/ }), 0);
+    assert.equal(await Notification.countDocuments({ userId: student._id, message: /was processed and is now final/ }), 0);
   });
 });

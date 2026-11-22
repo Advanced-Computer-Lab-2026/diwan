@@ -1,10 +1,12 @@
 import { useState } from 'react';
-import { CheckCheck } from 'lucide-react';
+import { ArrowRight, CheckCheck } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { notificationService } from '../services/notification-service.js';
+import '../styles/notifications.css';
 
 const formatDate = (date) => new Date(date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
 
@@ -25,6 +27,13 @@ export default function NotificationsPage() {
     } catch (err) {
       setActionError(err.message);
     }
+  }
+
+  // Opening a notification counts as reading it. Navigation does not wait for the request,
+  // and if it fails the notification just stays unread.
+  function handleOpen(notification) {
+    if (notification.isRead) return;
+    notificationService.markAsRead(notification.id).catch(() => {});
   }
 
   async function handleMarkAllRead() {
@@ -74,11 +83,18 @@ export default function NotificationsPage() {
                   <p className="detail-label">{formatDate(n.createdAt)} {!n.isRead && <Badge tone="info">New</Badge>}</p>
                   <p className="detail-value">{n.message}</p>
                 </div>
-                {!n.isRead && (
-                  <button type="button" className="button button-secondary" onClick={() => handleMarkRead(n.id)}>
-                    Mark as read
-                  </button>
-                )}
+                <div className="notification-actions">
+                  {!n.isRead && (
+                    <button type="button" className="button button-secondary" onClick={() => handleMarkRead(n.id)}>
+                      Mark as read
+                    </button>
+                  )}
+                  {n.link && (
+                    <Link className="button button-quiet" to={n.link} aria-label={`Open: ${n.message}`} onClick={() => handleOpen(n)}>
+                      Open<ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

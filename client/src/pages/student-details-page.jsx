@@ -11,6 +11,7 @@ import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { updateAccountStatus } from '../services/user-account-service.js';
 import SavedDraftsPanel from '../components/saved-drafts-panel.jsx';
 import ScheduleActivityPanel from '../components/schedule-activity-panel.jsx';
+import SemesterGpaPanel from '../components/semester-gpa-panel.jsx';
 
 const ADVISING_REASON_LABELS = {
   probation: 'Probation', failedCourses: 'Failed courses', unattendedCourses: 'Unattended courses',
@@ -28,7 +29,13 @@ export default function StudentDetailsPage() {
   const [statusChange, setStatusChange] = useState(null);
   const [dialogError, setDialogError] = useState(null);
   const [draftRefresh, setDraftRefresh] = useState(0);
-  const student = data?.student && { ...data.student, ...(statusChange?.resource === data ? { accountStatus: statusChange.accountStatus } : {}) };
+  // Req 118: a saved semester GPA can change the standing without reloading the page
+  const [standingChange, setStandingChange] = useState(null);
+  const student = data?.student && {
+    ...data.student,
+    ...(statusChange?.resource === data ? { accountStatus: statusChange.accountStatus } : {}),
+    ...(standingChange?.resource === data ? { academicStanding: standingChange.academicStanding } : {}),
+  };
   const isActive = student?.accountStatus === 'Active';
   async function changeStatus() {
     if (saving || user.role !== 'administrator' || !student?.id) return;
@@ -73,6 +80,7 @@ export default function StudentDetailsPage() {
         {canAdvise && <BachelorProjectPanel key={student.studentId} studentId={student.studentId} onSaved={() => setDraftRefresh((current) => current + 1)} />}
         {canAdvise && <SavedDraftsPanel key={`saved-drafts:${student.studentId}:${draftRefresh}`} studentId={student.studentId} returnTo={returnTo} />}
         {canSeeActivity && <ScheduleActivityPanel studentId={student.studentId} />}
+        {user.role === 'administrator' && <SemesterGpaPanel studentId={student.studentId} onSaved={(result) => setStandingChange({ resource: data, academicStanding: result.student.academicStanding })} />}
       </>}
     </ResourceState>
   </section>;

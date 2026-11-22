@@ -7,23 +7,23 @@ import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import SwapRequest from '../models/swap-request.js';
+import { MESSAGES } from '../utils/notification-messages.js';
+import { schedulePage } from '../utils/notifications.js';
 import { releaseSeats, takeSeats } from '../utils/seats.js';
-import { buildGroupSchedule, groupName as formatGroupLabel } from '../utils/template-rules.js';
-import { SWAP_WINDOW_DAYS, swapPlacements, swapRequests, swapStudents, tutorialFourSlots } from './data/swap-requests.js';
+import { buildGroupSchedule } from '../utils/template-rules.js';
+import { EXPIRED_AFTER_DAYS_AGO, SWAP_WINDOW_DAYS, swapPlacements, swapRequests, swapStudents, tutorialFourSlots } from './data/swap-requests.js';
 
 const DAY = 86400000;
 const MAJOR = 'CS';
 const SEMESTER = 5;
-const SWAP_MESSAGE = /^Your swap request /;
+// Every swap notification (req 117), so a reset removes them before writing them again
+const SWAP_MESSAGE = /^Your (whole-schedule )?swap|^A whole-schedule swap into your group/;
 
 const findStudent = async (studentId) => {
   const student = await Student.findOne({ studentId, studentType: 'Normal' });
   if (!student) throw new Error(`Swap requests: no normal student with ID ${studentId}`);
   return student;
 };
-
-// "CS semester 5, Group 1 · Tutorial 4"
-const groupName = (template) => `${MAJOR} semester ${SEMESTER}, ${formatGroupLabel(template)}`;
 
 // Every seeded account shares one password, so new students reuse an existing hash. Safe to repeat.
 const ensureSwapStudents = async () => {
@@ -66,10 +66,18 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
     for (const studentId of students) await placeStudent(await findStudent(studentId), termId, template);
   }
 
+  // Req 117: the notifications the API sends, dated like their request
+  const notifications = [];
+  const notify = (userId, { message }, link, at) => notifications.push({ userId, message, link, isRead: false, createdAt: at, updatedAt: at });
+  const studentsIn = async (group) => (await StudentSchedule.find({ termId, templateId: templateByGroup.get(group)._id, status: 'Processed' })
+    .select('studentId').lean()).map(({ studentId }) => studentId);
+
   for (const { studentId, currentGroup, desiredGroups, status, completedBy, completedGroup, daysAgo = 0 } of swapRequests) {
     const student = await findStudent(studentId);
     const createdAt = new Date(Date.now() - daysAgo * DAY);
-    const closedAt = status === 'Open' ? null : new Date(createdAt.getTime() + DAY);
+    // An expired request closes the day after the first window's deadline; the others a day after they opened
+    const closedAt = status === 'Open' ? null
+      : new Date(status === 'Expired' ? Date.now() - (EXPIRED_AFTER_DAYS_AGO - 1) * DAY : createdAt.getTime() + DAY);
     const completer = completedBy ? await findStudent(completedBy) : null;
     const [request] = await SwapRequest.insertMany([{
       studentId: student._id,
@@ -90,12 +98,23 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
     await StudentWorkflowEvent.create({ ...event, studentId: student._id, state: status });
     if (completer) {
       await StudentWorkflowEvent.create({ ...event, studentId: completer._id, state: 'Completed' });
-      await Notification.create({ userId: student._id, message: `Your swap request was completed. You are now in ${groupName(templateByGroup.get(completedGroup))}.` });
+      // Each student hears their own new group: the requester's wanted group, and the completer the requester's old one
+      notify(student._id, MESSAGES.swapCompleted({ newGroup: templateByGroup.get(completedGroup) }), schedulePage(termId), closedAt);
+      notify(completer._id, MESSAGES.swapCompleted({ newGroup: templateByGroup.get(currentGroup) }), schedulePage(termId), closedAt);
     }
-    if (status === 'Expired') {
-      await Notification.create({ userId: student._id, message: 'Your swap request expired because the swap deadline passed.' });
+    if (status === 'Expired') notify(student._id, MESSAGES.swapExpired(), '/swaps', closedAt);
+    if (status === 'Open') {
+      // The requester's confirmation, and the students in the wanted groups who can complete it (req 36)
+      notify(student._id, MESSAGES.swapRequestOpened(), '/swaps', createdAt);
+      for (const group of desiredGroups) {
+        for (const audience of await studentsIn(group)) {
+          if (String(audience) !== String(student._id)) notify(audience, MESSAGES.swapIntoYourGroupOpened(), '/swaps', createdAt);
+        }
+      }
     }
   }
+  // timestamps: false keeps each notification's date the same as its request's
+  await Notification.insertMany(notifications, { timestamps: false });
 
   const counts = swapRequests.reduce((all, { status }) => ({ ...all, [status]: (all[status] ?? 0) + 1 }), {});
   return `${swapRequests.length} swap requests ${JSON.stringify(counts)}`;

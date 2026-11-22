@@ -87,6 +87,11 @@ export const slotChangeRequests = [
     note: 'Tuesday morning is the only time I can attend.',
   },
   {
+    // Withdrawn before the pending request above, so Rania and Nour also see a withdrawal (req 119)
+    studentId: '64-11872', group: 'CSEN 502 Tutorial 2', daysAgo: 6, status: 'Withdrawn',
+    note: 'I found a way to attend the Monday tutorial after all.',
+  },
+  {
     studentId: '64-11872', group: 'CSEN 502 Lecture 1', daysAgo: 9, status: 'Rejected',
     note: 'Can the lecture move to another day?',
     responseNote: 'This course has one lecture group, so the lecture stays where it is.',

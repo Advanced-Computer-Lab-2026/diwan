@@ -10,7 +10,7 @@ import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { connectGoogleCalendar } from '../services/calendar-service.js';
 import { downloadSchedule } from '../services/schedule-pdf.js';
-import { getMySchedule, getStudentSchedule } from '../services/schedule-service.js';
+import { getMySchedule, getMyTermSchedule, getStudentSchedule } from '../services/schedule-service.js';
 import '../styles/schedule.css';
 
 const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
@@ -100,15 +100,19 @@ function StudentLookup() {
   );
 }
 
+const OBJECT_ID = /^[a-f\d]{24}$/i;
+
 function ScheduleView({ studentId }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // A notification can link to another term's schedule, e.g. next term's advising schedule
+  const termId = !studentId && OBJECT_ID.test(searchParams.get('termId') ?? '') ? searchParams.get('termId') : null;
   const { data: view, status, error, retry } = useResource(
-    studentId ? getStudentSchedule : getMySchedule,
-    studentId ? [studentId] : [],
+    studentId ? getStudentSchedule : termId ? getMyTermSchedule : getMySchedule,
+    studentId ? [studentId] : termId ? [termId] : [],
   );
   const [selectedCode, setSelectedCode] = useState(null);
   const [pdfState, setPdfState] = useState('idle');
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState('');
   // Read once, so the message stays on screen after the result code is removed from the address
@@ -173,7 +177,7 @@ function ScheduleView({ studentId }) {
         title={studentId ? `Schedule of ${loaded ? view.student.fullName : studentId}` : 'My weekly schedule'}
         description={studentId
           ? `Student ${studentId}. Current term, read-only.`
-          : 'Your lectures, tutorials and labs for the current term, with your registered courses and days off.'}
+          : `Your lectures, tutorials and labs for ${termId && loaded ? `${view.term.season} ${view.term.academicYear}` : 'the current term'}, with your registered courses and days off.`}
         backTo={studentId ? '/schedule' : '/'}
         backLabel={studentId ? 'Back to student lookup' : 'Back to overview'}
         actions={loaded && view.canDownload && (

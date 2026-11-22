@@ -13,6 +13,7 @@ import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
 import Instructor from '../models/instructor.js';
 import MandatoryCourseRemoval from '../models/mandatory-course-removal.js';
+import Notification from '../models/notification.js';
 import Slot from '../models/slot.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
@@ -210,6 +211,13 @@ test('mandatory-course removal API', async (t) => {
     const request = (await list(`q=${raced.studentId}`)).body.items[0];
     const results = await Promise.all([decide(request.id, 'Approved'), decide(request.id, 'Rejected')]);
     assert.deepEqual(results.map(({ status }) => status).sort(), [200, 409]);
+  });
+
+  // Req 120
+  await t.test('every Coordinator is told about each new request, with a link to it', async () => {
+    const notice = await Notification.findOne({ userId: coordinator._id, link: `/mandatory-course-removals/${firstRemovalId}` }).lean();
+    assert.equal(notice.message, 'Rania Fouad requested removing CSEN 401 from the mandatory courses of Student 1 (64-10001).');
+    assert.equal(await Notification.countDocuments({ userId: coordinator._id }), await MandatoryCourseRemoval.countDocuments());
   });
 
   await t.test('requests and decisions are refused after the advising deadline day', async () => {

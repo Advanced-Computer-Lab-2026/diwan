@@ -124,7 +124,7 @@ test('payment API', async (t) => {
     assert.equal(updated.history.at(-1).status, 'Paid');
     assert.ok((await draftOf(student)).includes(String(extra._id)));
     assert.ok(await StudentWorkflowEvent.exists({ referenceId: String(request._id), scope: 'paymentChoice', state: 'Resolved' }));
-    assert.ok(await Notification.exists({ userId: advisor._id, message: /paid EGP 1,600.00/ }));
+    assert.ok(await Notification.exists({ userId: student._id, message: /Your payment of EGP 1,600.00 by wallet was successful/ }));
     assert.equal((await pay(student, request)).status, 409);
   });
 
@@ -193,6 +193,15 @@ test('payment API', async (t) => {
     assert.equal((await requestOf(request)).settlementStatus, 'Deferred to Next Installment');
     assert.ok((await draftOf(student)).includes(String(extra._id)));
     assert.ok(await StudentWorkflowEvent.exists({ referenceId: String(request._id), scope: 'paymentChoice', state: 'Deferred to Next Installment' }));
+    assert.ok(await Notification.exists({
+      userId: student._id,
+      message: /will be added to the .* installment\. Your approved extra hours/,
+      link: `/my-payments/${body.record.id}`,
+    }));
+    assert.ok(await Notification.exists({
+      userId: advisor._id,
+      message: /added EGP 1,600\.00 for extra hours to the .* installment/,
+    }));
     assert.equal((await pay(student, request)).status, 409);
 
     const raced = await approve(student);
@@ -219,6 +228,11 @@ test('payment API', async (t) => {
     assert.equal(declined.body.record.status, 'Failed');
     assert.equal((await requestOf(request)).settlementStatus, 'Failed');
     assert.equal(await balanceOf(student), 5000);
+    assert.ok(await Notification.exists({
+      userId: student._id,
+      message: 'Your payment of EGP 1,600.00 did not go through. You were not charged, and you can try again.',
+      link: `/my-payments/${paymentId}`,
+    }));
 
     const retry = await pay(student, request, { settlementOption: 'Pay Now', method: 'Gateway' });
     const retryId = retry.body.record.id;
@@ -234,6 +248,46 @@ test('payment API', async (t) => {
     assert.equal(paid.history.filter(({ status }) => status === 'Paid').length, 1);
     assert.equal(await balanceOf(student), 5000);
     assert.ok((await draftOf(student)).includes(String(extra._id)));
+  });
+
+  await t.test('a gateway payment for a request already settled another way goes back to the wallet and tells the student', async () => {
+    const student = await makeStudent();
+    const request = await approve(student);
+    const started = await pay(student, request, { settlementOption: 'Pay Now', method: 'Gateway' });
+    await call('PATCH', `/api/payments/simulated-gateway/${started.body.checkoutUrl.split('/').at(-1)}`, student, { action: 'pay' });
+    await ExtraHoursRequest.updateOne({ _id: request._id }, { $set: { settlementOption: 'Next Installment', settlementStatus: 'Deferred to Next Installment' } });
+
+    const confirmed = await call('PATCH', `/api/payments/me/${started.body.record.id}/confirm`, student);
+    assert.equal(confirmed.body.record.status, 'Refunded');
+    assert.equal(await balanceOf(student), 6600);
+    assert.ok(await Notification.exists({
+      userId: student._id,
+      message: 'EGP 1,600.00 was refunded to your wallet because your extra-hours request was already settled another way.',
+      link: `/my-payments/${started.body.record.id}`,
+    }));
+  });
+
+  await t.test('a gateway payment that cannot activate courses is refunded to the wallet and tells the student why', async () => {
+    const student = await makeStudent();
+    const request = await approve(student);
+    const started = await pay(student, request, { settlementOption: 'Pay Now', method: 'Gateway' });
+    await call('PATCH', `/api/payments/simulated-gateway/${started.body.checkoutUrl.split('/').at(-1)}`, student, { action: 'pay' });
+    await StudentSchedule.updateOne(
+      { studentId: student._id, termId: term._id },
+      { $set: { status: 'Processed' } },
+    );
+
+    const confirmed = await call('PATCH', `/api/payments/me/${started.body.record.id}/confirm`, student);
+    assert.equal(confirmed.status, 409);
+    assert.match(confirmed.body.message, /unprocessed advising schedule|already processed|required before extra hours/i);
+    assert.equal((await Payment.findById(started.body.record.id).lean()).status, 'Refunded');
+    assert.equal((await requestOf(request)).settlementStatus, 'Awaiting Payment Choice');
+    assert.equal(await balanceOf(student), 6600);
+    assert.ok(await Notification.exists({
+      userId: student._id,
+      message: 'EGP 1,600.00 was refunded to your wallet because your advising schedule could not take the courses. Choose how to settle your extra-hours request again.',
+      link: `/my-payments/${started.body.record.id}`,
+    }));
   });
 
   await t.test('a cancelled or abandoned gateway checkout leaves the request open for another choice', async () => {

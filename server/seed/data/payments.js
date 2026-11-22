@@ -21,4 +21,11 @@ export const settledExtraHoursRequests = [
   // Clean gateway Paid (no reversal) so a normal paid receipt can be opened
   { studentId: '64-14421', courseCode: 'CSEN 401', settlement: 'gateway-paid', daysAgo: 1 },
   { studentId: '64-11872', courseCode: 'DMET 501', settlement: 'gateway-cancelled', daysAgo: 0 },
+  // Nour Adel's money history: a declined gateway payment she can retry (req 93), and a deferred charge her
+  // advisor asked to cancel and the Coordinator removed (req 102). Neither leaves extra hours active.
+  { studentId: '64-11872', courseCode: 'DMET 502', settlement: 'gateway-failed', daysAgo: 3 },
+  {
+    studentId: '64-11872', courseCode: 'CSEN 503', settlement: 'deferred', daysAgo: 16,
+    reversal: { note: 'The student dropped the course before the term started.', decision: 'Cancelled', responseNote: 'Removed from the next installment.' },
+  },
 ];

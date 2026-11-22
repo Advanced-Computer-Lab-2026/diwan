@@ -94,7 +94,9 @@ Use these paths and file names. "New" means not yet created; if it exists when y
 | 98–102, 127 | Financial records, refunds, export | `/api/financial-records` | new route, controller | new `financial-records-page.jsx` |
 | 103–115 | Graduation plans, exit exams | `/api/graduation-plans`, `/api/exit-exam-requests` | new `models/graduation-plan.js`, `models/exit-exam-request.js` | new pages |
 | 116 | Calendar sync (OAuth) | `/api/calendar` | new route, controller, `utils/calendar-events.js` | button on `weekly-schedule-page.jsx` |
-| 117–121 | Notifications, reminders | none | call `notify()` / `sendEmail()` from each feature | `notifications-page.jsx` |
+| 117, 119–120 | Notifications | none | call the `notify<Event>` functions in `utils/notifications.js` (exist) | `notifications-page.jsx` |
+| 118 | Probation warning | `/api/semester-gpas` (exists) | `semester-gpa-*`, `utils/probation.js` | `semester-gpa-panel.jsx` on student details |
+| 121 | Advising-deadline reminders | none | `services/advising-reminders.js` (exists, runs hourly) | `notifications-page.jsx` |
 | 122 | Pending-work dashboard | `/api/workflow-dashboard` | reads `services/student-workflow.js` | new `workflow-dashboard-page.jsx` |
 | 123–126 | Schedule activity history | `/api/schedule-activity` | new `models/schedule-activity.js` | new `schedule-activity-page.jsx` |
 
@@ -114,8 +116,13 @@ with a unit test beside it:
 | Extra-hours limit and price (new) | `server/utils/extra-hours-pricing.js` | `getExtraHoursLimit`, `priceExtraHours` |
 | Bachelor eligibility (new) | `server/utils/bachelor-eligibility.js` | `isBachelorEligible(records, courses)` |
 | Course eligibility for a term (new) | `server/utils/course-eligibility.js` | `getEligibleCourses` |
-| In-app notification | `server/utils/notify.js` | `notify(userId, message)` |
-| Email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
+| Notifications for reqs 117–121 (in-app; important ones also emailed) | `server/utils/notifications.js` | `notifySwapRequestOpened`, `notifySlotChangeDecided`, `notifyExtraHoursRequested`, ... |
+| Notification wording | `server/utils/notification-messages.js` | `MESSAGES` |
+| Probation and semester order | `server/utils/probation.js` | `isProbationGpa`, `probationStreak`, `isProbationWarningDue` |
+| Low-level in-app notification (and its email, if important) | `server/utils/notify.js` | `notify(userId, message, { email: subject, link })` |
+| Notification email and which ones are emailed | `server/utils/notification-emails.js` | `emailNotification(userId, subject, message, link)` |
+| Low-level email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
+| GUC teaching slots (client) | `client/src/config/guc-slots.js` | `GUC_SLOTS`, `gucSlotFor`, `formatTimeRange` |
 | Client formats | `client/src/utils/format.js` | `formatDate`, `formatDateTime`, `formatEgp`, `formatCreditHours` |
 | Client status badge | `client/src/components/status-badge.jsx` | `StatusBadge` |
 
@@ -132,11 +139,27 @@ with a unit test beside it:
   is never labelled a paid receipt. **Gateway** is a sandbox: never store card numbers, CVVs, or
   passwords. **Refunds** credit the wallet once, revoke the hours and unapplied additions, and keep
   the reversal history.
+- **Accounts** (req 1): staff emails end in `@guc.edu.eg`, students' in `@student.guc.edu.eg`; no
+  sign-up; only active accounts log in.
 - **Mandatory courses:** failed and unattended, unless an approved removal applies; they use
   allowance first. Everyone gets a first makeup; a second only with one or two failed courses.
+  Removal reasons (req 64, `MANDATORY_COURSE_REMOVAL_REASONS`): first- or second-makeup
+  eligibility, more than 157 completed hours, or a restricted CS, Math or Physics pair in one term.
 - **Bachelor project:** all semester 1–6 courses and all English including RPW; one or two failed
   semester 1–6 courses still allowed if English is complete. Up to 4 companions: max 2 core and 2
   humanities (German, Seminar, Introduction to Management, Project Management), via extra hours.
+  The project is taken in Winter or Spring, once per academic year (req 60).
+- **Processing** (req 81) is blocked while a slot-change request is Pending or a required approval
+  or payment choice is unresolved; after it the student can download the schedule but cannot ask
+  for a slot change. Reopening needs a reason and hides the schedule again (req 82).
+- **Graduation-plan rules** (reqs 103, 107–108, `utils/graduation-plan.js`): every remaining course
+  in the next Winter, Spring or Summer term, respecting offering seasons, prerequisite order and each
+  term's standard or approved credit limit. Submission needs every course placed, except one failed
+  course covered by an approved exit exam; an exit exam is only for exactly one remaining failed
+  course that cannot be repeated before graduation.
+- **Probation warning** (req 118, `utils/probation.js`): emailed once, at the second probation
+  semester in a row. A recorded Summer counts as a semester; an unrecorded Summer is skipped
+  (decision), and a missing Winter or Spring breaks the run.
 - **Seasons:** Winter **or** Spring, never both, optionally Summer. Only **published** offerings
   can be scheduled, planned, or used for slot changes.
 - **Capacity:** remaining = `maxCapacity - assignedCount` (virtual, never stored); capacity never
@@ -147,12 +170,18 @@ with a unit test beside it:
   stays anonymous, revalidate everything before completion, first valid completion wins, never
   partial.
 - **Visibility:** advising students see a schedule only from `Ready for Student Review`; only
-  `Processed` can be downloaded; Administrators are read-only; a graduation-plan draft is visible
-  only to its Advisor.
+  `Processed` can be downloaded; Administrators view schedules read-only (req 31), though they
+  manage accounts, terms, the catalogue, offerings and financial records (reqs 10, 16–27, 102, 128).
+- **Graduation plans:** a draft is visible only to the student's current Advisor: its creator,
+  until a reassignment hands it to the new Advisor (reqs 14, 106; decision). An Advisor lists the
+  plans they submitted plus those of their assigned students (req 110); a Coordinator never sees
+  drafts (reqs 110–111); the student sees only an accepted plan (req 114). Decisions are
+  `'Accepted' | 'Rejected'`, and a rejection returns the plan to Draft (req 113).
 - **Deadlines** (`advisingDeadline`, `swapDeadline`) are Cairo calendar days and the deadline day
   is still open. Check only with `isDeadlineOpen(date)`; never `new Date() > deadline`. Enforce on
   the server.
-- **Advisors** see all advising students. A removed Advisor can log in but not act:
+- **Advisors** see and open every advising student (reqs 50–54), but list and decide slot-change
+  requests only for their assigned students (req 43). A removed Advisor can log in but not act:
   `requireAdvisingMember` after `authorize` on every advisor action.
 - Reassignment and removal never delete history.
 
@@ -162,7 +191,8 @@ with a unit test beside it:
   actions), `validate(params)`, `validate(query or body)`, handler. Static paths (`/me`) before
   `/:id`. A `// Req N` comment per route group. End with `router.use(errorHandler)`.
 - **Standard paths:** student `GET /me`, `POST /me`, `PATCH /me/:id/withdraw`; staff `GET /`,
-  `GET /:id`, `PATCH /:id/decision` with `{ decision: 'Approved' | 'Rejected', responseNote }`. When
+  `GET /:id`, `PATCH /:id/decision` with `{ decision: 'Approved' | 'Rejected', responseNote }`
+  (graduation plans: `'Accepted' | 'Rejected'`, reqs 113–114). When
   an Advisor creates the request: `POST /` with the student's `studentId` in the body,
   `PATCH /:id/withdraw`.
 - **Roles (server):** `'admin'`, `'coordinator'`, `'advisor'`, `'student'`; student kind is
@@ -190,10 +220,33 @@ with a unit test beside it:
   `'Advisor'`) only when an Advisor creates them.
 - **Handler names:** `list<Things>`, `getMy<Things>`, `get<Thing>`, `create<Thing>`,
   `update<Thing>`, `delete<Thing>`, `decide<Thing>`, `withdraw<Thing>`. Clients use the same verbs.
-- **Notify** after the write succeeds, one sentence: to students `Your ...`; to staff
-  `Sara Ali (64-12345) ...`. **Email** only where a requirement says so; templates in
-  `utils/<feature>-emails.js` like `utils/advisor-emails.js` (subject names Diwan, text starts
-  `Hello <name>,`); a failed email is `console.error`-logged and never fails the request.
+- **Notify** after the write succeeds by calling the matching function in `utils/notifications.js`
+  (for example `await notifySlotChangeDecided({ student, decision, courseCode, responseNote })`).
+  It always sends in-app and loads and checks the recipients itself (active, right student type,
+  assigned advisor, every coordinator). Never call `notify()` or `sendEmail()` directly for a
+  117–121 event. A missing event gets one new `MESSAGES` entry (one sentence: to students
+  `Your ...`, to staff `Sara Ali (64-12345) ...`; a short email `subject` only if it is important)
+  and one `notify<Event>` function, both with tests. Pass `link` for your own page; links must be
+  in-app paths. A notification outside reqs 117–121 (for example a lecture-pairing conflict) calls
+  `notify(userId, message, { email, link })` directly.
+- **Email** only (a) where a requirement says so (req 2 reset code, req 13 advisor membership,
+  req 118 probation warning), with templates in `utils/<feature>-emails.js` like
+  `utils/advisor-emails.js` (subject names Diwan, text starts `Hello <name>,`), or through
+  `notifyProbationWarning`, which waits for the email so a failed one can be retried; or (b) for an
+  **important** notification, through notify's `{ email: '<short subject>' }` (the `MESSAGES`
+  `subject`). Important means: a decision on the recipient's own request, their schedule or advisor
+  changing, money moving, or something that needs the recipient's action. Not important (in-app
+  only): confirmations of the user's own action and for-your-information updates. Keep the
+  per-persona table in `utils/notification-emails.js` current:
+
+  | Recipient | Emailed | In-app only |
+  | --- | --- | --- |
+  | Student | schedule assigned, moved, ready for review, processed or reopened; swap completed or expired; new advisor; slot-change / extra-hours / graduation-plan / exit-exam decisions; payments, refunds, cancelled or deferred charges; probation warning (req 118) | own submissions and withdrawals; a swap opened into their group; a failed payment |
+  | Advisor | assigned a student; a student's request that needs a decision; a decision on a graduation plan they submitted; advising-deadline reminder (req 121) | a student paid or deferred; a student withdrew a slot-change request |
+  | Coordinator | a request that needs action (req 120); advising-deadline reminder (req 121) | |
+  | Administrator | a lecture-pairing time conflict | |
+
+  A failed email is `console.error`-logged and never fails the request.
 - **Style:** ES modules, async/await, 2 spaces, single quotes, semicolons, trailing commas.
   Controllers stay thin; any rule longer than a few lines is a pure function in `utils/` with a test.
   Comments: one short line of *why* or `// Req N`; never narrate. No `console.log` outside

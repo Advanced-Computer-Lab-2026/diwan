@@ -9,6 +9,8 @@ import ExtraHoursRequest from '../models/extra-hours-request.js';
 import Instructor from '../models/instructor.js';
 import MandatoryCourseRemoval from '../models/mandatory-course-removal.js';
 import Notification from '../models/notification.js';
+import { MESSAGES } from '../utils/notification-messages.js';
+import { schedulePage } from '../utils/notifications.js';
 import Payment from '../models/payment.js';
 import Slot from '../models/slot.js';
 import SlotChangeRequest from '../models/slot-change-request.js';
@@ -181,14 +183,14 @@ const seedLifecycleCases = async ({ adminId, coordinatorId }) => {
     const event = { studentId: student._id, termId: term._id };
     for (const { reason } of item.reopened ?? []) {
       await StudentWorkflowEvent.create({ ...event, scope: 'scheduleLifecycle', state: 'Reopened' });
-      await Notification.create({ userId: student._id, message: `Your processed schedule was reopened for changes: ${reason}` });
+      await Notification.create({ userId: student._id, message: MESSAGES.scheduleReopened({ reason }).message, link: schedulePage(term._id) });
     }
     if (item.status !== 'Draft') {
       await StudentWorkflowEvent.create({ ...event, scope: 'validation', state: 'Valid' });
-      await Notification.create({ userId: student._id, message: 'Your schedule is ready for your review. You can view it and request a slot change before it is processed.' });
+      await Notification.create({ userId: student._id, message: MESSAGES.scheduleReadyForReview().message, link: schedulePage(term._id) });
     }
     if (item.status === 'Processed') {
-      await Notification.create({ userId: student._id, message: 'Your schedule has been processed. You can now view and download your final schedule.' });
+      await Notification.create({ userId: student._id, message: MESSAGES.scheduleProcessed().message, link: schedulePage(term._id) });
     }
     if (item.pendingSlotChange) {
       const request = await SlotChangeRequest.create({ ...event, currentSlotId: slotsByLabel.get(item.pendingSlotChange.group)._id, note: item.pendingSlotChange.note });
