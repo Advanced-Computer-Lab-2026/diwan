@@ -37,6 +37,7 @@ import { seedExitExamRequests } from './exit-exam-requests-seed.js';
 import { seedPayments } from './payments-seed.js';
 import { seedSwapRequests } from './swap-requests-seed.js';
 import { seedSlotChangeRequests } from './slot-change-requests-seed.js';
+import { seedScheduleActivity } from './schedule-activity-seed.js';
 import { seedGraduationPlans } from './graduation-plans-seed.js';
 import { seedScheduleLifecycle } from './schedule-lifecycle-seed.js';
 
@@ -202,6 +203,7 @@ const seed = async () => {
   console.log(await seedPayments({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedSwapRequests({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedSlotChangeRequests({ coordinatorId: coordinatorDoc._id }));
+  console.log(await seedScheduleActivity({ termId: springTerm._id }));
   console.log(await seedGraduationPlans({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedScheduleLifecycle({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
 };
