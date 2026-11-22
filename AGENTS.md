@@ -138,11 +138,27 @@ with a unit test beside it:
   is never labelled a paid receipt. **Gateway** is a sandbox: never store card numbers, CVVs, or
   passwords. **Refunds** credit the wallet once, revoke the hours and unapplied additions, and keep
   the reversal history.
+- **Accounts** (req 1): staff emails end in `@guc.edu.eg`, students' in `@student.guc.edu.eg`; no
+  sign-up; only active accounts log in.
 - **Mandatory courses:** failed and unattended, unless an approved removal applies; they use
   allowance first. Everyone gets a first makeup; a second only with one or two failed courses.
+  Removal reasons (req 64, `MANDATORY_COURSE_REMOVAL_REASONS`): first- or second-makeup
+  eligibility, more than 157 completed hours, or a restricted CS, Math or Physics pair in one term.
 - **Bachelor project:** all semester 1–6 courses and all English including RPW; one or two failed
   semester 1–6 courses still allowed if English is complete. Up to 4 companions: max 2 core and 2
   humanities (German, Seminar, Introduction to Management, Project Management), via extra hours.
+  The project is taken in Winter or Spring, once per academic year (req 60).
+- **Processing** (req 81) is blocked while a slot-change request is Pending or a required approval
+  or payment choice is unresolved; after it the student can download the schedule but cannot ask
+  for a slot change. Reopening needs a reason and hides the schedule again (req 82).
+- **Graduation-plan rules** (reqs 103, 107–108, `utils/graduation-plan.js`): every remaining course
+  in the next Winter, Spring or Summer term, respecting offering seasons, prerequisite order and each
+  term's standard or approved credit limit. Submission needs every course placed, except one failed
+  course covered by an approved exit exam; an exit exam is only for exactly one remaining failed
+  course that cannot be repeated before graduation.
+- **Probation warning** (req 118, `utils/probation.js`): emailed once, at the second probation
+  semester in a row. A recorded Summer counts as a semester; an unrecorded Summer is skipped
+  (decision), and a missing Winter or Spring breaks the run.
 - **Seasons:** Winter **or** Spring, never both, optionally Summer. Only **published** offerings
   can be scheduled, planned, or used for slot changes.
 - **Capacity:** remaining = `maxCapacity - assignedCount` (virtual, never stored); capacity never
@@ -153,12 +169,18 @@ with a unit test beside it:
   stays anonymous, revalidate everything before completion, first valid completion wins, never
   partial.
 - **Visibility:** advising students see a schedule only from `Ready for Student Review`; only
-  `Processed` can be downloaded; Administrators are read-only; a graduation-plan draft is visible
-  only to its Advisor.
+  `Processed` can be downloaded; Administrators view schedules read-only (req 31), though they
+  manage accounts, terms, the catalogue, offerings and financial records (reqs 10, 16–27, 102, 128).
+- **Graduation plans:** a draft is visible only to the student's current Advisor: its creator,
+  until a reassignment hands it to the new Advisor (reqs 14, 106; decision). An Advisor lists the
+  plans they submitted plus those of their assigned students (req 110); a Coordinator never sees
+  drafts (reqs 110–111); the student sees only an accepted plan (req 114). Decisions are
+  `'Accepted' | 'Rejected'`, and a rejection returns the plan to Draft (req 113).
 - **Deadlines** (`advisingDeadline`, `swapDeadline`) are Cairo calendar days and the deadline day
   is still open. Check only with `isDeadlineOpen(date)`; never `new Date() > deadline`. Enforce on
   the server.
-- **Advisors** see all advising students. A removed Advisor can log in but not act:
+- **Advisors** see and open every advising student (reqs 50–54), but list and decide slot-change
+  requests only for their assigned students (req 43). A removed Advisor can log in but not act:
   `requireAdvisingMember` after `authorize` on every advisor action.
 - Reassignment and removal never delete history.
 
@@ -168,7 +190,8 @@ with a unit test beside it:
   actions), `validate(params)`, `validate(query or body)`, handler. Static paths (`/me`) before
   `/:id`. A `// Req N` comment per route group. End with `router.use(errorHandler)`.
 - **Standard paths:** student `GET /me`, `POST /me`, `PATCH /me/:id/withdraw`; staff `GET /`,
-  `GET /:id`, `PATCH /:id/decision` with `{ decision: 'Approved' | 'Rejected', responseNote }`. When
+  `GET /:id`, `PATCH /:id/decision` with `{ decision: 'Approved' | 'Rejected', responseNote }`
+  (graduation plans: `'Accepted' | 'Rejected'`, reqs 113–114). When
   an Advisor creates the request: `POST /` with the student's `studentId` in the body,
   `PATCH /:id/withdraw`.
 - **Roles (server):** `'admin'`, `'coordinator'`, `'advisor'`, `'student'`; student kind is
