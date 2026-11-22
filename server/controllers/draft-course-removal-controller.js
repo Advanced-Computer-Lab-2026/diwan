@@ -104,7 +104,7 @@ export const removeStudentDraftCourse = (req, res) => withTermMutation(req.body.
         }, { $set: { courseIds: schedule.courseIds, updatedAt: new Date() }, $inc: { __v: 1 } });
         throw new AppError(409, restored.matchedCount === 1
           ? 'Removal rules changed while saving. The selection was restored; reload courses.'
-          : 'Concurrent changes prevented rollback. Reload and review the draft before continuing.');
+          : 'Someone else changed this draft at the same time. Reload the page and check it before continuing.');
       }
       return res.json(updated.view);
     }

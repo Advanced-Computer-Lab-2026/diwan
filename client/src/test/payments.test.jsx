@@ -70,7 +70,7 @@ describe('extra-hours payments', () => {
     expect(await screen.findByRole('heading', { name: 'Settle extra hours' })).toBeInTheDocument();
     expect((await screen.findAllByText('EGP 1,600.00')).length).toBeGreaterThan(0);
     fireEvent.click(screen.getByLabelText(/Pay now from my wallet/));
-    fireEvent.click(screen.getByRole('button', { name: 'Continue' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Continue to payment' }));
     fireEvent.click(await screen.findByRole('button', { name: 'Pay from wallet' }));
     expect(await screen.findByRole('heading', { name: 'Payment receipt' })).toBeInTheDocument();
     expect(screen.getByText(/You paid EGP 1,600.00 from your wallet/)).toBeInTheDocument();

@@ -49,7 +49,7 @@ export default function NotificationsPage() {
   return (
     <section className="page-stack" aria-label="Notifications">
       <PageHeading
-        eyebrow="Your account"
+        eyebrow="Workspace"
         title="Notifications"
         description="Updates about your schedule, requests and account."
         backTo="/"

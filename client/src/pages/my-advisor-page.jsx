@@ -26,7 +26,7 @@ export default function MyAdvisorPage() {
 
   return (
     <div className="page-stack">
-      <PageHeading eyebrow="Advising" title="My advisor" description="The advisor responsible for your advising schedule." />
+      <PageHeading eyebrow="Academic" title="My advisor" description="The advisor responsible for your advising schedule." />
 
       <ResourceState
         status={state.status}

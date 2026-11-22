@@ -87,7 +87,7 @@ describe('real session UI', () => {
     mount();
     await screen.findByText('Offline');
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('link', { name: 'Test Advising' });
     fireEvent.click(screen.getByRole('button', { name: 'Log out' }));
     await screen.findByRole('heading', { name: 'Sign in to Diwan' });
@@ -311,7 +311,7 @@ describe('student directory and general details', () => {
   it('shows empty results with usable controls and pagination', async () => {
     mockApi(account, { '/api/students?q=missing&page=1': async () => response({ students: [], total: 0, page: 1, pageSize: 25, filterOptions, term: null }) });
     mount('/students?q=missing');
-    await screen.findByRole('heading', { name: 'No matching students' });
+    await screen.findByRole('heading', { name: 'No students match these filters' });
     expect(screen.getAllByRole('combobox')).toHaveLength(10);
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeEnabled();
@@ -343,7 +343,7 @@ describe('student directory and general details', () => {
     mount('/students/UNKNOWN');
     await screen.findByText('Request rejected');
     expect(screen.getByRole('heading', { name: status === 403 ? 'Access not permitted' : status === 404 ? 'Record not found' : 'We could not load this page' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeEnabled();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeEnabled();
   });
 
   it('cancels stale query requests and never renders their records', async () => {

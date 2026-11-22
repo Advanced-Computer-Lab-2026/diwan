@@ -242,7 +242,7 @@ describe('notifications page', () => {
     expect(await screen.findByRole('heading', { name: 'We could not load this page' })).toBeInTheDocument();
     expect(screen.getByText('Could not load your notifications')).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByText(unreadSlotChange.message)).toBeInTheDocument();
     expect(fetch.mock.calls.filter(([path]) => path === '/api/notifications')).toHaveLength(2);
   });

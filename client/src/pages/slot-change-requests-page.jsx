@@ -75,7 +75,7 @@ export default function SlotChangeRequestsPage() {
       <PageHeading
         eyebrow="Requests"
         title="Slot-change requests"
-        description="Choose one assigned slot and add an optional preference note. An Advisor or Coordinator chooses the replacement slot."
+        description="Choose the lecture, tutorial or lab group you want changed, and add a note if you have a preference. Your advisor or the coordinator chooses the new group."
         backTo="/schedule"
         backLabel="Back to my schedule"
       />
@@ -180,7 +180,7 @@ function WeekPanel({ resource, ready, currentSlotId, onSelect, chosen, note, onN
       <div className="panel-header">
         <div>
           <h2>Weekly schedule</h2>
-          <p className="muted">{ready ? 'Select the assigned slot you want changed.' : 'A slot change can be requested only while your schedule is ready for review.'}</p>
+          <p className="muted">{ready ? 'Select the lecture, tutorial or lab group you want changed.' : 'A slot change can be requested only while your schedule is ready for review.'}</p>
         </div>
       </div>
       {boxes.length > 0 && <WeeklyGrid boxes={boxes} caption="Your weekly schedule" />}

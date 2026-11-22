@@ -14,7 +14,7 @@ export default function ProfilePage() {
   return (
     <section className="page-stack" aria-label="My profile">
       <PageHeading
-        eyebrow="Your account"
+        eyebrow="Workspace"
         title="My profile"
         description="Your account and academic information, available only to you."
         backTo="/"

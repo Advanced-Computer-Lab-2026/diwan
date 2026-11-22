@@ -44,7 +44,7 @@ const DUE_COLUMNS = [
   { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.settlementStatus} /> },
   {
     key: 'settle',
-    label: <span className="sr-only">Settle</span>,
+    label: <span className="sr-only">Choose payment</span>,
     render: (row) => (
       <Link className="button button-quiet" to={`/my-extra-hours-requests/${row.id}/payment`} aria-label={`Choose how to pay for ${courseCodes(row.courses)}`}>
         <CreditCard size={15} aria-hidden="true" />Choose how to pay

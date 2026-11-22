@@ -54,7 +54,7 @@ function StaffSettlement({ request }) {
     { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
     { key: 'cancellation', label: 'Cancellation', render: (row) => {
       if (!row.reversal) return 'Not requested';
-      return row.reversal.decidedAt ? `Done by ${row.reversal.decidedBy}` : `Requested by ${row.reversal.requestedBy}`;
+      return row.reversal.decidedAt ? `Completed by ${row.reversal.decidedBy}` : `Requested by ${row.reversal.requestedBy}`;
     } },
     { key: 'date', label: 'Date', render: (row) => <time dateTime={row.date}>{formatDateTime(row.date)}</time> },
   ];

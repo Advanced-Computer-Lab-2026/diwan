@@ -5,6 +5,7 @@ import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
+import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
@@ -14,6 +15,7 @@ import { getMySchedule, getMyTermSchedule, getStudentSchedule } from '../service
 import '../styles/schedule.css';
 
 const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
+const PREFERENCE_ROLES = ['advisor', 'coordinator'];
 const STATUS_TONES = { Processed: 'success', 'Ready for Student Review': 'info', Draft: 'warning' };
 const TYPE_TONES = { Lecture: 'info', Tutorial: 'success', Lab: 'warning' };
 
@@ -176,7 +178,7 @@ function ScheduleView({ studentId }) {
         eyebrow="Scheduling"
         title={studentId ? `Schedule of ${loaded ? view.student.fullName : studentId}` : 'My weekly schedule'}
         description={studentId
-          ? `Student ${studentId}. Current term, read-only.`
+          ? `Student ${studentId}'s schedule for the current term. View only.`
           : `Your lectures, tutorials and labs for ${termId && loaded ? `${view.term.season} ${view.term.academicYear}` : 'the current term'}, with your registered courses and days off.`}
         backTo={studentId ? '/schedule' : '/'}
         backLabel={studentId ? 'Back to student lookup' : 'Back to overview'}
@@ -217,8 +219,11 @@ function statusNotice(status, isStaffView) {
 
 function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details }) {
   const headingId = useId();
+  const { user } = useAuth();
   const selected = view.courses.find((course) => course.code === selectedCode) ?? null;
   const notice = statusNotice(view.status, isStaffView);
+  // Sprint 1 feedback: Advisors and Coordinators see the student's preferences beside the schedule
+  const showPreferences = isStaffView && view.student.studentType === 'Advising' && PREFERENCE_ROLES.includes(user?.role);
 
   const boxes = view.calendar.map((entry) => ({
     key: `${entry.code}-${entry.type}-${entry.groupNumber}-${entry.day}-${entry.startTime}`,
@@ -323,6 +328,7 @@ function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details })
           )}
         </section>
       </div>
+      {showPreferences && <SchedulingPreferencesPanel studentId={view.student.studentId} termId={view.term.id} />}
     </>
   );
 }

@@ -1,0 +1,4 @@
+/* Student directory (pages/student-directory-page.jsx) */
+/* Wide enough for the longest option ("Coordinator must assign a group") so no filter cuts its text off */
+.student-directory-results .filter-select { flex: 1 1 230px; }
+@media (max-width: 600px) { .student-directory-results .filter-select { flex-basis: 100%; } }

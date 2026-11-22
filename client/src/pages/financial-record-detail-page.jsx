@@ -89,8 +89,8 @@ export default function FinancialRecordDetailPage() {
                   <Item label="Requested by">{record.reversal.requestedBy ?? 'Not available'}</Item>
                   <Item label="Requested on"><time dateTime={record.reversal.requestedAt}>{formatDateTime(record.reversal.requestedAt)}</time></Item>
                   <Item label="Advisor's reason">{record.reversal.note}</Item>
-                  <Item label="Done by">{record.reversal.decidedBy ?? 'Not yet'}</Item>
-                  <Item label="Done on">{record.reversal.decidedAt ? <time dateTime={record.reversal.decidedAt}>{formatDateTime(record.reversal.decidedAt)}</time> : 'Not yet'}</Item>
+                  <Item label="Completed by">{record.reversal.decidedBy ?? 'Not yet'}</Item>
+                  <Item label="Completed on">{record.reversal.decidedAt ? <time dateTime={record.reversal.decidedAt}>{formatDateTime(record.reversal.decidedAt)}</time> : 'Not yet'}</Item>
                   <Item label="Response note">{record.reversal.responseNote || 'Not available'}</Item>
                 </dl>
               ) : (

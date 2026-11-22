@@ -130,7 +130,7 @@ export default function ExtraHoursPaymentPage() {
                 </fieldset>
                 <div className="payment-actions">
                   <Link className="button button-secondary" to={`/my-extra-hours-requests/${requestId}`}>Cancel</Link>
-                  <button type="submit" className="button button-primary" disabled={!choice}><CreditCard size={16} aria-hidden="true" />Continue</button>
+                  <button type="submit" className="button button-primary" disabled={!choice}><CreditCard size={16} aria-hidden="true" />Continue to payment</button>
                 </div>
               </form>
             ) : (

@@ -12,7 +12,7 @@ export default function StudentMandatoryCoursesPage() {
   const returnTo = safeResultsUrl(params.get('returnTo'));
   const { data, status, error, retry } = useResource(getStudentMandatoryCourses, [studentId]);
   return <section className="page-stack" aria-label="Student mandatory courses">
-    <PageHeading eyebrow="Student record" title="Mandatory courses"
+    <PageHeading eyebrow="Workspace" title="Mandatory courses"
       description="Failed and unattended courses that may require mandatory registration."
       backTo={returnTo} backLabel="Back to student results" />
     <ResourceState status={status} error={error} onRetry={retry}>

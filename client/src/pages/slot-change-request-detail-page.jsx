@@ -14,6 +14,10 @@ import '../styles/slot-change-requests.css';
 
 const sessionText = (session) => `${session.day}, ${session.startTime}–${session.endTime}, room ${session.room}`;
 
+// Wording review section C: "slot" now means a GUC time slot, so name the group's type instead,
+// e.g. "Current tutorial group" (falls back to "group" if the type is unknown)
+const groupLabel = (type, prefix = '') => `${prefix ? `${prefix} ` : ''}${type ? `${type.toLowerCase()} ` : ''}group`.replace(/^./, (letter) => letter.toUpperCase());
+
 function SlotLines({ slot }) {
   if (!slot) return 'Not available';
   return (
@@ -40,7 +44,8 @@ function comparisonBoxes(request, chosen, schedule) {
       key: `${entry.code}-${entry.type}-${entry.groupNumber}-${entry.day}-${entry.startTime}`,
       day: entry.day,
       startTime: entry.startTime,
-      group: isCurrent ? 'Original slot' : `${entry.type} ${entry.groupNumber}`,
+      // The box already shows "Tutorial 2 · room" below, so a short label keeps it on one line
+      group: isCurrent ? 'Current group' : `${entry.type} ${entry.groupNumber}`,
       course: entry.code,
       room: isCurrent ? `${entry.type} ${entry.groupNumber} · ${entry.room}` : entry.room,
       state: isCurrent ? 'current' : 'week',
@@ -53,7 +58,7 @@ function comparisonBoxes(request, chosen, schedule) {
         key: `replacement-${chosen.id}-${session.day}-${session.startTime}`,
         day: session.day,
         startTime: session.startTime,
-        group: 'Replacement slot',
+        group: 'New group',
         course: chosen.course?.code ?? current?.course?.code,
         room: `${chosen.type} ${chosen.groupNumber} · ${session.room}`,
         state: blocked ? 'clash' : 'replacement',
@@ -76,6 +81,8 @@ export default function SlotChangeRequestDetailPage() {
   const alternatives = data?.alternatives ?? [];
   const chosen = alternatives.find((slot) => slot.id === replacementSlotId) ?? null;
   const selectable = (slot) => Boolean(slot?.id && data?.canApprove && slot.remainingCapacity > 0 && slot.clashes.length === 0);
+  const type = request?.currentSlot?.type;
+  const kind = groupLabel(type).toLowerCase();
 
   function openDecision(nextDecision) {
     setResponseNote('');
@@ -84,7 +91,7 @@ export default function SlotChangeRequestDetailPage() {
 
   async function confirmDecision() {
     if (decision === 'Approved' && !selectable(chosen ?? {})) {
-      throw new Error('Choose a replacement slot with a seat and no timetable clash.');
+      throw new Error(`Choose a new ${kind} with a free seat and no timetable clash.`);
     }
     await decideSlotChangeRequest(user, requestId, {
       decision,
@@ -92,7 +99,7 @@ export default function SlotChangeRequestDetailPage() {
       responseNote,
     });
     setMessage(decision === 'Approved'
-      ? 'The request was approved and the student schedule was updated.'
+      ? 'The request was approved and the student\'s schedule was updated.'
       : 'The request was rejected and the student has been notified.');
     setDecision(null);
     setReplacementSlotId('');
@@ -104,7 +111,7 @@ export default function SlotChangeRequestDetailPage() {
       <PageHeading
         eyebrow="Requests"
         title={request ? `Request from ${request.student.fullName}` : 'Slot-change request'}
-        description="Compare the original slot with the available alternatives, remaining seats and timetable clashes."
+        description="Compare the lecture, tutorial or lab group the student wants changed with the other groups: their seats left and any timetable clashes."
         backTo="/slot-change-requests"
         backLabel="Back to slot-change requests"
         actions={request?.status === 'Pending' && data.canReject ? (
@@ -116,7 +123,7 @@ export default function SlotChangeRequestDetailPage() {
         <div className="notice notice-warning" role="note">The advising deadline has passed, so this request can no longer be decided.</div>
       )}
       {request?.status === 'Pending' && data?.canReject && !data?.canApprove && (
-        <div className="notice notice-warning" role="note">The schedule is no longer ready for review or the original slot is no longer assigned. You can reject this request, but cannot approve it.</div>
+        <div className="notice notice-warning" role="note">The schedule is no longer ready for review, or the student no longer has this {kind}. You can reject this request but not approve it.</div>
       )}
 
       <ResourceState status={status} error={error} onRetry={retry}>
@@ -137,22 +144,22 @@ export default function SlotChangeRequestDetailPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2>Original slot and alternatives</h2>
-                <p className="muted">The original slot is the one the student asked to change. The replacement slot appears on the weekly schedule after you select an alternative.</p>
+                <h2>{groupLabel(type, 'Current')} and alternatives</h2>
+                <p className="muted">The current {kind} is the one the student asked to change. Select another {kind} to see it on the weekly schedule.</p>
               </div>
             </div>
             <ul className="slot-change-legend">
-              <li><span className="slot-change-swatch slot-change-swatch-week" aria-hidden="true" /> Assigned slots</li>
-              <li><span className="slot-change-swatch slot-change-swatch-requested" aria-hidden="true" /> Original slot</li>
-              <li><span className="slot-change-swatch slot-change-swatch-replacement" aria-hidden="true" /> Replacement slot</li>
+              <li><span className="slot-change-swatch slot-change-swatch-week" aria-hidden="true" /> Assigned groups</li>
+              <li><span className="slot-change-swatch slot-change-swatch-requested" aria-hidden="true" /> {groupLabel(type, 'Current')}</li>
+              <li><span className="slot-change-swatch slot-change-swatch-replacement" aria-hidden="true" /> {groupLabel(type, 'New')}</li>
             </ul>
             <WeeklyGrid boxes={comparisonBoxes(request, chosen, data.schedule)} caption={`Weekly schedule for ${request.student.fullName}'s slot-change request`} />
             <p>Preference note: {request.note || 'Not available'}</p>
             {alternatives.length === 0 ? (
               <>
                 <h3>Available alternatives</h3>
-                <p><strong>No alternative slots</strong></p>
-                <p className="muted">There are no other published slots for this component.</p>
+                <p><strong>No other {kind}s yet</strong></p>
+                <p className="muted">There are no other published {kind}s for this course.</p>
               </>
             ) : (
               <fieldset className="slot-change-options">
@@ -206,11 +213,11 @@ export default function SlotChangeRequestDetailPage() {
         {decision === 'Approved' ? (
           <dl className="slot-change-confirm">
             <div>
-              <dt>Original slot</dt>
+              <dt>{groupLabel(type, 'Current')}</dt>
               <dd><SlotLines slot={request?.currentSlot} /></dd>
             </div>
             <div>
-              <dt>Replacement slot</dt>
+              <dt>{groupLabel(type, 'New')}</dt>
               <dd><SlotLines slot={chosen} /></dd>
             </div>
           </dl>

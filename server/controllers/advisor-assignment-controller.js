@@ -2,6 +2,7 @@ import Advisor from '../models/advisor.js';
 import User from '../models/user.js';
 import Student from '../models/student.js';
 import { notifyAdvisorAssigned } from '../utils/notifications.js';
+import { notify } from '../utils/notify.js';
 
 const STAFF_EMAIL = /^[^\s@]+@guc\.edu\.eg$/;
 const STUDENT_ID = /^\d+-\d+$/;
@@ -44,7 +45,7 @@ export const listAssignments = async (req, res) => {
   try {
     const status = req.query.status ?? 'all';
     if (!STATUSES.includes(status)) {
-      return res.status(400).json({ message: `status must be one of: ${STATUSES.join(', ')}` });
+      return res.status(400).json({ message: 'Choose a valid status.' });
     }
 
     const filter = { studentType: 'Advising' };
@@ -115,6 +116,8 @@ export const assignAdvisor = async (req, res) => {
     );
 
     await notifyAdvisorAssigned({ advisor, student });
+    // Sprint 1 feedback: the student is told (in-app and by email) who their advisor now is
+    await notify(student._id, `Your advisor is now ${advisor.fullName} (${advisor.email}).`, { email: 'Your advisor has changed' });
 
     res.status(200).json({
       message: previousAdvisor
