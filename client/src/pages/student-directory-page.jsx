@@ -9,6 +9,7 @@ import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { canViewStudentDetails } from '../services/access.js';
 import { advisorLabel, cairoTimestamp, getStudents, STUDENT_FILTERS, studentQuery, withResultsUrl } from '../services/student-service.js';
+import '../styles/student-directory.css';
 
 export default function StudentDirectoryPage() {
   const { user } = useAuth();
@@ -64,7 +65,7 @@ export default function StudentDirectoryPage() {
       <PageHeading eyebrow="Workspace" title={title} description="Search student ID, name or email and combine filters to find a student." backTo="/" backLabel="Back to overview" />
       <p className="muted">{user.role === 'advisor' ? 'All advising students are included, not only those assigned to you.' : 'Normal and advising students, including inactive accounts, are included.'} Workflow information is read-only. Timestamps use Africa/Cairo.</p>
       <p className="notice notice-warning" role="note" aria-label="Workflow coverage">Workflow reflects available schedule records only. Swap, request, approval, payment and reopening status data is not yet connected.</p>
-      <section className="panel" aria-label="Student search and results">
+      <section className="panel student-directory-results" aria-label="Student search and results">
         <FilterBar search={query.get('q') ?? ''} onSearch={(value) => change('q', value)} searchLabel="Search students" placeholder="Name, student ID or GUC email" filters={filters} onFilterChange={change} onClear={[...query.keys()].some((key) => key !== 'page') ? () => setParams({ page: '1' }) : undefined} />
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && <>

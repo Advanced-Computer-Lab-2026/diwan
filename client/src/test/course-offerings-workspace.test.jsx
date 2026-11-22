@@ -425,7 +425,7 @@ describe('List, sections and exact publication scope', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Cancel' }));
     expect(mutations(fetch)).toHaveLength(0);
     fireEvent.click(screen.getByRole('button', { name: 'Publish selected (1)' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Publish offerings' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish offering' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('CSEN 301: scheduling conflict.');
     expect(screen.getByRole('dialog')).toBeInTheDocument();
     expect(screen.getByRole('checkbox', { name: 'Select CSEN 301' })).toBeChecked();
