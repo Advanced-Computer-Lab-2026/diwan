@@ -63,7 +63,7 @@ const checkInput = (schema, value) => {
 const checkIds = (values) => {
   for (const [path, value] of Object.entries(values)) {
     if (idSchema.validate(value, { convert: false }).error || value === undefined) {
-      fail(400, 'This link isn\'t valid.', [{ path, message: `A valid ${path} is required` }]);
+      fail(400, 'This link isn\'t valid.', [{ path, message: 'Open it again from the course offerings list.' }]);
     }
   }
 };
