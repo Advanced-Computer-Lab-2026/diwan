@@ -123,12 +123,13 @@ end of the lists in `server/app.js`.
 
 ```js
 import AcademicTerm from '../models/academic-term.js';
+import Slot from '../models/slot.js';
 import SlotChangeRequest from '../models/slot-change-request.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import AppError from '../utils/app-error.js';
-import { notify } from '../utils/notify.js';
+import { notifySlotChangeDecided, notifySlotChangeSubmitted, notifySlotChangeWithdrawn } from '../utils/notifications.js';
 import { pickCurrentTerm } from '../utils/schedule-view.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
@@ -158,6 +159,16 @@ const loadCurrentTerm = async () => {
   if (!term) throw new AppError(404, 'There is no current academic term');
   return term;
 };
+
+// The course code of a group, for notification messages
+const courseCodeOf = async (slotId) => {
+  const slot = await Slot.findById(slotId)
+    .populate({ path: 'offeringId', select: 'courseId', populate: { path: 'courseId', select: 'code' } })
+    .lean();
+  return slot?.offeringId?.courseId?.code ?? 'a course';
+};
+
+const requestPage = (request) => `/slot-change-requests/${request._id}`;
 
 // Req 43: an Advisor acts only on requests from students assigned to them; Coordinators on all
 const assertInScope = (user, request) => {
@@ -195,6 +206,8 @@ export const withdrawSlotChangeRequest = async (req, res) => {
   await StudentWorkflowEvent.create({
     studentId: req.user._id, termId: request.termId, scope: 'changeRequest', referenceId: String(request._id), state: 'Resolved',
   });
+  // Req 119
+  await notifySlotChangeWithdrawn({ student: req.user, courseCode: await courseCodeOf(request.currentSlotId), link: requestPage(request) });
   return res.json({ request: slotChangeRequestDto(request) });
 };
 
@@ -220,10 +233,8 @@ export const createSlotChangeRequest = async (req, res) => {
   await StudentWorkflowEvent.create({
     studentId: student._id, termId: term._id, scope: 'changeRequest', referenceId: String(request._id), state: 'Pending',
   });
-  if (student.advisorId) {
-    // Needs the advisor's decision, so it is important enough to email (AGENTS.md section 6)
-    await notify(student.advisorId, `${student.fullName} (${student.studentId}) requested a slot change.`, { email: 'A slot-change request needs your decision' });
-  }
+  // Req 119: the assigned advisor, if any
+  await notifySlotChangeSubmitted({ student, courseCode: await courseCodeOf(request.currentSlotId), link: requestPage(request) });
 
   await request.populate('studentId', STUDENT_FIELDS);
   return res.status(201).json({ request: slotChangeRequestDto(request) });
@@ -276,8 +287,10 @@ export const decideSlotChangeRequest = async (req, res) => {
     studentId: request.studentId._id, termId: request.termId, scope: 'changeRequest',
     referenceId: String(request._id), state: 'Resolved',
   });
-  // A decision on the student's own request: emailed too. Confirmations of the user's own action stay in-app only.
-  await notify(request.studentId._id, `Your slot-change request was ${decision.toLowerCase()}.`, { email: 'Your slot-change request was decided' });
+  // Req 117
+  await notifySlotChangeDecided({
+    student: request.studentId._id, decision, courseCode: await courseCodeOf(request.currentSlotId), responseNote,
+  });
 
   return res.json({ request: slotChangeRequestDto(request) });
 };
