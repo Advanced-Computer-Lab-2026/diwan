@@ -16,8 +16,8 @@
 //                                                Youssef Tarek 64-18121 (T22)      My requests: "You accepted"
 //   H  History: withdrawn and expired            Hassan Fathy / Malak Ayman        Withdrawn and Expired rows, no Withdraw button
 //   I  No group                                  Ali Mahmoud   67-10112            "No group yet"
-//   J  Your own history (and still free to       Mohamed Asser 64-18105            My requests: Expired, then Completed, "You moved into
-//      accept others' requests, scenario A)                                       Group 2 · Tutorial 22" (Ziad Hesham accepted it)
+//   J  Your own history (and still free to       Mohamed Asser 64-18105 (primary)  My requests: Expired, Completed ("You moved into
+//      accept others' requests, scenario A)                                       Group 2 · Tutorial 22"), and Withdrawn
 
 // Tutorial 4 (and Lab 4) in every CS semester 5 course, in Lecture 1; Tuesday and Thursday avoid Lecture 1's days.
 // (Tutorial 3 is taken: the slot-change seed creates it.)
@@ -66,9 +66,11 @@ export const swapRequests = [
   // First window: still open when its deadline passed
   { scenario: 'H', studentId: '64-10972', currentGroup: 1, desiredGroups: [4], status: 'Expired', daysAgo: 17 },
   // Mohamed Asser's history: a request that expired with the first window, then, in the extended window, one that
-  // moved him from Tutorial 1 into Tutorial 22 (Ziad moved the other way and later asked to come back, scenario A)
+  // moved him from Tutorial 1 into Tutorial 22 (Ziad moved the other way and later asked to come back, scenario A),
+  // then a withdrawn attempt to leave Tutorial 22 again
   { scenario: 'J', studentId: '64-18105', currentGroup: 1, desiredGroups: [4], status: 'Expired', daysAgo: 18 },
   { scenario: 'J', studentId: '64-18105', currentGroup: 1, desiredGroups: [22], status: 'Completed', completedBy: '64-10458', completedGroup: 22, daysAgo: 12 },
+  { scenario: 'J', studentId: '64-18105', currentGroup: 22, desiredGroups: [4], status: 'Withdrawn', daysAgo: 5 },
 ];
 
 // Keeps the Winter swap window open for the demo (seed.js sets it to the term start)

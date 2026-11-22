@@ -124,10 +124,5 @@ export const advisingSchedules = [
     status: 'Processed',
     groups: ['DMET 501 Lecture 1', 'DMET 501 Tutorial 1', 'CSEN 605 Lecture 1', 'CSEN 605 Tutorial 2', 'CSEN 502 Lecture 1', 'CSEN 502 Tutorial 1'],
   },
-  {
-    // Hassan Tarek: an incomplete draft, hidden from him but visible to staff
-    studentId: '58-10987',
-    status: 'Draft',
-    groups: ['CSEN 503 Lecture 1'],
-  },
 ];
+

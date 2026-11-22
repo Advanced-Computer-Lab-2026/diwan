@@ -1,6 +1,6 @@
 // Req 90-102, 127: approved extra-hours requests settled in every way the payment feature allows.
 // The seed creates each request as approved, then settles it. Amounts come from the course's hours.
-// settlement: wallet-paid | gateway-paid | gateway-failed | gateway-cancelled | deferred
+// settlement: wallet-paid | gateway-paid | gateway-failed | gateway-cancelled | gateway-pending | deferred
 // reversal: the Advisor's cancellation request; with decision, the Coordinator has already acted on it
 // daysAgo: how many Cairo days before today the financial record is dated, so the date filter can be tried
 export const settledExtraHoursRequests = [
@@ -21,11 +21,23 @@ export const settledExtraHoursRequests = [
   // Clean gateway Paid (no reversal) so a normal paid receipt can be opened
   { studentId: '64-14421', courseCode: 'CSEN 401', settlement: 'gateway-paid', daysAgo: 1 },
   { studentId: '64-11872', courseCode: 'DMET 501', settlement: 'gateway-cancelled', daysAgo: 0 },
-  // Nour Adel's money history: a declined gateway payment she can retry (req 93), and a deferred charge her
-  // advisor asked to cancel and the Coordinator removed (req 102). Neither leaves extra hours active.
-  { studentId: '64-11872', courseCode: 'DMET 502', settlement: 'gateway-failed', daysAgo: 3 },
+  // Nour Adel (primary advising): every settlement state, ordered so her wallet (EGP 1,000 after
+  // wallet.js) never goes negative. Active hours stay under her 33-hour extra-hours limit.
+  {
+    studentId: '64-11872', courseCode: 'CSEN 602', settlement: 'gateway-paid', daysAgo: 18,
+    reversal: { note: 'The student dropped Operating Systems.', decision: 'Refunded', responseNote: 'Refunded to the wallet.' },
+  },
+  // Repeated course (failed CSEN 401): EGP 1,000 per hour on Nour's own receipts
+  { studentId: '64-11872', courseCode: 'CSEN 401', settlement: 'gateway-paid', daysAgo: 15 },
+  // Wallet debit after the refund above (EGP 3,200 back, then EGP 3,200 out); Coordinator still has to refund
+  { studentId: '64-11872', courseCode: 'CSEN 403', settlement: 'wallet-paid', daysAgo: 12, reversal: { note: 'The student no longer needs Concepts of Programming Languages.' } },
+  { studentId: '64-11872', courseCode: 'DMET 601', settlement: 'gateway-paid', daysAgo: 8 },
+  { studentId: '64-11872', courseCode: 'DMET 603', settlement: 'deferred', daysAgo: 6 },
   {
     studentId: '64-11872', courseCode: 'CSEN 503', settlement: 'deferred', daysAgo: 16,
     reversal: { note: 'The student dropped the course before the term started.', decision: 'Cancelled', responseNote: 'Removed from the next installment.' },
   },
+  { studentId: '64-11872', courseCode: 'DMET 502', settlement: 'gateway-failed', daysAgo: 3 },
+  // In-flight gateway checkout with no session: Cancel (req 93) closes it so the student can retry
+  { studentId: '64-11872', courseCode: 'MATH 401', settlement: 'gateway-pending', daysAgo: 0 },
 ];
