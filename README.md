@@ -73,14 +73,18 @@ Every notification is shown in-app (Notifications page, with an **Open** link to
 Only important ones are also emailed to the user's GUC address (the table in
 `server/utils/notification-emails.js`); without SMTP the email is printed in the server terminal.
 Events are sent through `server/utils/notifications.js`, so features only call one function.
-After `npm run seed`, the demo accounts already have notifications built from seeded records, so
-**Open** shows the payment, request, plan or schedule each one is about: Nour Adel (64-11872), Mohamed
-Asser (64-18105), Omar Hassan (64-10234), Abdelrahman Wasfy (58-18101), the lifecycle students
-(64-190xx), Rania Fouad, Tarek Hosny and Amira Saleh. A schedule notification opens the term it is about
-(`/schedule?termId=...`). Notification types with no seeded record on these accounts (a swap opened,
-completed or expired by the requester, a failed payment, a cancelled deferred charge, an accepted
-graduation plan, exit-exam decisions, slot-change withdrawals) appear once you trigger them below; the
-advising-deadline reminders arrive on the server's first start.
+After `npm run seed`, every notification type is already on the demo accounts, built from seeded
+records, so **Open** shows the payment, request, plan or schedule each one is about. Nour Adel
+(64-11872) holds the advising-student ones (review, slot-change decision and withdrawal, extra-hours
+decisions, a failed payment, a deferred charge later cancelled), Mohamed Asser (64-18105) the swap ones
+(open swaps he can accept, his expired and completed requests), Rania Fouad the advisor ones, and Tarek
+Hosny and Amira Saleh the coordinator ones. Companions hold what the rules keep off those accounts: Omar
+Elsawaf (64-18106) an open swap request (Mohamed must stay free to accept, scenario A), Omar Hassan
+(64-10234) the probation warning, Abdelrahman Wasfy (58-18101) a payment and a refund, Sara Nabil
+(58-18202, Rania's) an approved exit exam and an accepted graduation plan, and the lifecycle students
+(64-190xx) processed and reopened schedules. A schedule notification opens the term it is about
+(`/schedule?termId=...`). The advising-deadline reminders arrive on the server's first start.
+Administrators receive no notification type on this branch.
 
 Try each one (seeded password for every account; all emails end in `guc.edu.eg`):
 

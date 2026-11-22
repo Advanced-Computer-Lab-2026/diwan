@@ -1,5 +1,6 @@
 import AcademicTerm from '../models/academic-term.js';
 import GraduationPlan from '../models/graduation-plan.js';
+import ExitExamRequest from '../models/exit-exam-request.js';
 import Student from '../models/student.js';
 import { buildAcademicHistory } from '../utils/academic-history.js';
 import { nextTerms } from '../utils/exit-exam.js';
@@ -13,7 +14,8 @@ export const seedGraduationPlans = async ({ coordinatorId }) => {
     const student = await Student.findOne({ studentId, studentType: 'Advising' }).lean();
     if (!student?.advisorId) throw new Error(`Graduation plans: no assigned advising student ${studentId}`);
     const { remaining } = await buildAcademicHistory(student);
-    const entries = remaining.flatMap((course) => {
+    const exitExam = await ExitExamRequest.findOne({ studentId: student._id, status: 'Approved' }).select('courseId').lean();
+    const entries = remaining.filter((course) => String(course.id) !== String(exitExam?.courseId)).flatMap((course) => {
       const term = terms.find(({ season }) => course.offeringSeasons.includes(season));
       return term ? [{ courseId: course.id, termId: term._id }] : [];
     });

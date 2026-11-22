@@ -16,6 +16,7 @@ export const academicRecords = [
   { studentId: '58-10321', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
   // Nada: the same, with an approved request
   { studentId: '58-10765', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
+  { studentId: '58-18202', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
   // Tamer: two failed courses, so no exit exam
   { studentId: '58-10654', courseCode: 'MATH 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
   { studentId: '58-10654', courseCode: 'CSEN 301', academicYear: '2023/2024', season: 'Winter', result: 'failed', grade: '5.0' },

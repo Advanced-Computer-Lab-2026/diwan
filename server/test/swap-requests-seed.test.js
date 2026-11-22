@@ -96,7 +96,7 @@ test('swap request seed and reset work end to end', async (t) => {
   ]);
 
   await seedSchedules({ adminId: admin._id, coordinatorId: coordinator._id });
-  assert.match(await seedSwapRequests({ coordinatorId: coordinator._id }), /7 swap requests/);
+  assert.match(await seedSwapRequests({ coordinatorId: coordinator._id }), /9 swap requests/);
 
   const groupNow = async (studentId) => (await get('/api/swaps/eligible-groups', studentId)).body.currentGroup.tutorialGroup;
   const openFor = async (studentId) => (await get('/api/swaps/open', studentId)).body.items
@@ -131,7 +131,12 @@ test('swap request seed and reset work end to end', async (t) => {
     assert.ok(term.swapDeadline > new Date());
     assert.deepEqual((await SwapRequest.distinct('status')).sort(), [...SWAP_REQUEST_STATUSES].sort());
     const salma = await Student.findOne({ studentId: '64-18123' }).lean();
-    assert.ok(await Notification.exists({ userId: salma._id, message: /Your swap request was completed/ }));
+    assert.ok(await Notification.exists({ userId: salma._id, message: /^Your whole-schedule swap is complete/ }));
+    // Req 117: Mohamed Asser's own history and the open requests he can accept
+    const asser = await Student.findOne({ studentId: '64-18105' }).lean();
+    for (const message of [/^Your whole-schedule swap request expired/, /^Your whole-schedule swap is complete/, /^A whole-schedule swap into your group/]) {
+      assert.ok(await Notification.exists({ userId: asser._id, message }), String(message));
+    }
   });
 
   await t.test('every scenario in the data file works as described', assertScenarios);
@@ -147,12 +152,14 @@ test('swap request seed and reset work end to end', async (t) => {
   await t.test('npm run seed:swaps puts everything back, and can run again', async () => {
     const omarsRequest = (await get('/api/swaps/me', '64-18106')).body.items[0];
     await call('PATCH', `/api/swaps/me/${omarsRequest.id}/withdraw`, '64-18106');
-    assert.match(await resetSwapRequests(), /Reset swap data: 7 swap requests/);
+    assert.match(await resetSwapRequests(), /Reset swap data: 9 swap requests/);
     await assertScenarios();
-    assert.match(await resetSwapRequests(), /7 swap requests/);
+    const notifications = await Notification.countDocuments();
+    assert.match(await resetSwapRequests(), /9 swap requests/);
+    assert.equal(await Notification.countDocuments(), notifications, 'a reset replaces the swap notifications, never doubles them');
     await assertScenarios();
     assert.equal(await SwapRequest.countDocuments(), swapRequests.length);
-    assert.equal(await StudentWorkflowEvent.countDocuments({ scope: 'swap' }), swapRequests.length + 1);
+    assert.equal(await StudentWorkflowEvent.countDocuments({ scope: 'swap' }), swapRequests.length + swapRequests.filter((r) => r.completedBy).length);
     assert.equal(await Student.countDocuments({ studentId: { $in: swapStudents.map((s) => s.studentId) } }), swapStudents.length);
   });
 });
