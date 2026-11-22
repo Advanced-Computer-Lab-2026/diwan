@@ -311,6 +311,7 @@ describe('Shared confirmations', () => {
     let record = { ...student };
     const { fetch } = app('/students/PUBLIC-ID?returnTo=%2Fstudents%3Fmajor%3DMET%26page%3D2', (url, options) => {
       if (options.method === 'PATCH') { patches += 1; if (patches > 1) record = { ...record, accountStatus: 'Inactive' }; return json(patches === 1 ? 409 : 200, { message: patches === 1 ? 'Account protected' : 'Updated' }); }
+      if (url.startsWith('/api/semester-gpas/')) return json(200, { student: record, items: [] });
       return json(200, { student: record, term: null });
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Deactivate account' }));

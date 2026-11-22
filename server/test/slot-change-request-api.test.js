@@ -307,6 +307,9 @@ test('slot-change request requirements 40–42', async (t) => {
     ]);
     assert.deepEqual([first.status, second.status].sort(), [200, 409]);
     assert.equal((await SlotChangeRequest.findById(pending._id).lean()).status, 'Withdrawn');
+    // Req 119: the assigned advisor is told once; the student gets one confirmation
+    assert.equal(await Notification.countDocuments({ userId: advisor._id, message: /withdrew their slot-change request for CSEN 501/ }), 1);
+    assert.equal(await Notification.countDocuments({ userId: student._id, message: /^Your slot-change request for CSEN 501 was withdrawn/ }), 1);
     assert.equal(await StudentWorkflowEvent.countDocuments({
       studentId: student._id, referenceId: String(pending._id), scope: 'changeRequest', state: 'Resolved',
     }), 1);

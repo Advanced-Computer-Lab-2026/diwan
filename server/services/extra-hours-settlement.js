@@ -1,6 +1,5 @@
 import mongoose from 'mongoose';
 import AcademicTerm from '../models/academic-term.js';
-import Coordinator from '../models/coordinator.js';
 import DeferredCharge from '../models/deferred-charge.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
 import Payment from '../models/payment.js';
@@ -13,7 +12,14 @@ import AppError from '../utils/app-error.js';
 import { isExtraHoursPayable, PAYABLE_SETTLEMENT_STATUSES } from '../utils/extra-hours-activation.js';
 import { isProbation, priceExtraHours } from '../utils/extra-hours-pricing.js';
 import { makeReference, nextInstallment } from '../utils/financial-records.js';
-import { notify } from '../utils/notify.js';
+import {
+  notifyDeferredChargeCancelled,
+  notifyDeferredChargeConfirmed,
+  notifyFinancialReversalRequested,
+  notifyPaymentFailed,
+  notifyPaymentSucceeded,
+  notifyRefundIssued,
+} from '../utils/notifications.js';
 import { createCheckoutSession, expireCheckoutSession, getCheckoutSession } from '../utils/payment-gateway.js';
 import { releaseSeats } from '../utils/seats.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
@@ -121,10 +127,10 @@ const writePaymentEvent = (request, state) => StudentWorkflowEvent.create({
   studentId: request.studentId, termId: request.termId, scope: 'paymentChoice', referenceId: String(request._id), state,
 });
 
-const studentLabel = (student) => `${student.fullName} (${student.studentId})`;
+const installmentLabel = (installment) => `the ${installment.season} ${installment.academicYear} installment`;
 
 // Req 91-92: paying or deferring adds the approved courses to any unprocessed advising schedule for that term
-const activateExtraHours = async (request, eventState, message) => {
+const activateExtraHours = async (request, eventState) => {
   const updated = await StudentSchedule.findOneAndUpdate(
     { studentId: request.studentId, termId: request.termId, status: { $ne: 'Processed' } },
     { $addToSet: { courseIds: { $each: request.courses.map(({ courseId }) => courseId) } }, $inc: { __v: 1 } },
@@ -133,8 +139,6 @@ const activateExtraHours = async (request, eventState, message) => {
     throw new AppError(409, 'An unprocessed advising schedule for this term is required before extra hours can be activated');
   }
   await writePaymentEvent(request, eventState);
-  const student = await Student.findById(request.studentId).select('studentId fullName advisorId').lean();
-  if (student?.advisorId) await notify(student.advisorId, `${studentLabel(student)} ${message}`);
 };
 
 // Req 90-93: the request must be the student's own, approved and still unsettled, before the advising deadline
@@ -206,7 +210,7 @@ export const payFromWallet = async (student, { request, amount }) => {
   });
   await Payment.updateOne({ _id: payment._id }, { $set: { status: 'Paid', paidAt: new Date() } });
   try {
-    await activateExtraHours(claimed, 'Resolved', `paid ${egp(amount)} for extra hours from their wallet. The hours are now active.`);
+    await activateExtraHours(claimed, 'Resolved');
   } catch (error) {
     await Payment.deleteOne({ _id: payment._id });
     await WalletTransaction.deleteOne({ studentId: student._id, reference: walletReference });
@@ -217,6 +221,8 @@ export const payFromWallet = async (student, { request, amount }) => {
     );
     throw error;
   }
+  // Req 117: the student hears that the payment succeeded and the hours are active
+  await notifyPaymentSucceeded({ student, amount, method: 'wallet', link: `/my-payments/${payment._id}` });
   return payment._id;
 };
 
@@ -227,11 +233,12 @@ export const deferRequest = async (student, { request, term, amount }) => {
   }
   const claimed = await claimRequest(request._id, 'Next Installment', 'Deferred to Next Installment', student._id, 'Added to the next installment.');
   if (!claimed) throw new AppError(409, 'This request was settled in the meantime');
+  const installment = nextInstallment(term);
   const _id = new mongoose.Types.ObjectId();
   try {
     await DeferredCharge.create({
       _id, studentId: student._id, termId: request.termId, requestId: request._id, amount,
-      installment: nextInstallment(term), reference: makeReference('DEF', _id), confirmedAt: new Date(),
+      installment, reference: makeReference('DEF', _id), confirmedAt: new Date(),
     });
   } catch (error) {
     await ExtraHoursRequest.updateOne(
@@ -241,7 +248,7 @@ export const deferRequest = async (student, { request, term, amount }) => {
     throw error;
   }
   try {
-    await activateExtraHours(claimed, 'Deferred to Next Installment', `added ${egp(amount)} for extra hours to their next installment. The hours are now active.`);
+    await activateExtraHours(claimed, 'Deferred to Next Installment');
   } catch (error) {
     await DeferredCharge.deleteOne({ _id });
     await ExtraHoursRequest.updateOne(
@@ -250,6 +257,10 @@ export const deferRequest = async (student, { request, term, amount }) => {
     );
     throw error;
   }
+  // Req 117: the student hears that the charge was deferred and the hours are active
+  await notifyDeferredChargeConfirmed({
+    student, amount, installment: installmentLabel(installment), link: `/my-payments/${_id}`,
+  });
   return _id;
 };
 
@@ -289,10 +300,11 @@ const finishPaidGatewayPayment = async (payment, gatewayReference) => {
   if (!claimed) {
     await Payment.updateOne({ _id: payment._id }, { $set: { status: 'Refunded' } });
     await creditWallet(payment.studentId, payment.amount, `Refund ${payment.reference}: the request was already settled`);
+    await notifyRefundIssued({ student: payment.studentId, amount: payment.amount, reason: 'settled', link: `/my-payments/${payment._id}` });
     return;
   }
   try {
-    await activateExtraHours(claimed, 'Resolved', `paid ${egp(payment.amount)} for extra hours through the payment gateway. The hours are now active.`);
+    await activateExtraHours(claimed, 'Resolved');
   } catch (error) {
     // Gateway already took the money; put it in the wallet and reopen the request if the schedule cannot take the courses
     await Payment.updateOne({ _id: payment._id }, { $set: { status: 'Refunded' } });
@@ -304,8 +316,12 @@ const finishPaidGatewayPayment = async (payment, gatewayReference) => {
       },
     );
     await creditWallet(payment.studentId, payment.amount, `Refund ${payment.reference}: the advising schedule could not take the courses`);
+    await notifyRefundIssued({ student: payment.studentId, amount: payment.amount, reason: 'notActivated', link: `/my-payments/${payment._id}` });
     throw error;
   }
+  await notifyPaymentSucceeded({
+    student: payment.studentId, amount: payment.amount, method: 'the payment gateway', link: `/my-payments/${payment._id}`,
+  });
 };
 
 // Req 93: a declined payment marks the request Failed so the student can retry; a cancelled one leaves it as it was
@@ -316,6 +332,8 @@ const finishUnpaidGatewayPayment = async (payment, status) => {
     { _id: payment.requestId, status: 'Approved', settlementStatus: { $in: PAYABLE_SETTLEMENT_STATUSES } },
     { $set: { settlementOption: 'Pay Now', settlementStatus: 'Failed' }, $push: pushHistory('Failed', payment.studentId, `The gateway payment ${payment.reference} failed.`) },
   );
+  // Req 117: a failed payment tells the student they were not charged and can retry
+  await notifyPaymentFailed({ student: payment.studentId, amount: payment.amount, link: `/my-payments/${payment._id}` });
 };
 
 // Reads the gateway's answer for a pending gateway payment. With cancelIfOpen, an unfinished checkout is closed first.
@@ -372,10 +390,13 @@ export const requestReversal = async (advisor, requestId, note) => {
     { $set: { reversal: { requestedBy: advisor._id, requestedAt: new Date(), note } } },
   ).lean();
   if (!updated) throw new AppError(409, 'A cancellation was already requested for this charge');
-  const coordinators = await Coordinator.find({ isActive: true }).distinct('_id');
-  for (const coordinatorId of coordinators) {
-    await notify(coordinatorId, `${studentLabel(record.studentId)} has a cancellation request for extra-hours charge ${record.reference}.`, { email: 'A charge cancellation needs your action' });
-  }
+  // Req 120: every Coordinator is asked to refund the payment or cancel the deferred charge
+  await notifyFinancialReversalRequested({
+    student: record.studentId,
+    kind: record.kind === 'Payment' ? 'refund' : 'cancellation',
+    amount: record.amount,
+    link: `/financial-records/${record._id}`,
+  });
   return record._id;
 };
 
@@ -426,9 +447,8 @@ export const reverseCharge = async (actor, id, responseNote) => {
   ).lean();
   await revokeExtraHours(record);
   await writePaymentEvent(request, 'Resolved');
-  await notify(record.studentId._id, isPayment
-    ? `Your extra-hours payment ${record.reference} was refunded to your wallet (${egp(record.amount)}). The extra hours were removed.`
-    : `Your deferred extra-hours charge ${record.reference} was cancelled and removed from your next installment. The extra hours were removed.`,
-  { email: isPayment ? 'Your extra-hours payment was refunded' : 'Your extra-hours charge was cancelled' });
+  // Req 117: the student hears that the money was returned, or that the deferred charge was removed
+  if (isPayment) await notifyRefundIssued({ student: record.studentId, amount: record.amount, link: `/my-payments/${record._id}` });
+  else await notifyDeferredChargeCancelled({ student: record.studentId, amount: record.amount, link: `/my-payments/${record._id}` });
   return record._id;
 };

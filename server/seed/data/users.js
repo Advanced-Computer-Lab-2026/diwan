@@ -10,6 +10,13 @@ export const coordinator = {
   email: 'tarek.hosny@guc.edu.eg',
 };
 
+// Req 120: requests that need action go to every active coordinator, so a second one shows that and
+// a deactivated one shows who is skipped
+export const otherCoordinators = [
+  { fullName: 'Amira Saleh', email: 'amira.saleh@guc.edu.eg', isActive: true },
+  { fullName: 'Wael Sobhy', email: 'wael.sobhy@guc.edu.eg', isActive: false },
+];
+
 // inAdvisingSystem: false on the last one so req 11 (add an advisor) can be tested
 export const advisors = [
   { fullName: 'Rania Fouad', email: 'rania.fouad@guc.edu.eg', inAdvisingSystem: true },
@@ -41,6 +48,8 @@ export const advisingStudents = [
   // Req 108 exit-exam demo: with Youssef, Salma and Hussein, every case is under one Advisor (Sherif Galal)
   { fullName: 'Yara Mostafa', email: 'yara.mostafa@student.guc.edu.eg', studentId: '58-10321', major: 'CS', currentSemester: 9, gpa: 2.2, completedHours: 190, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
   { fullName: 'Tamer Adel', email: 'tamer.adel@student.guc.edu.eg', studentId: '58-10654', major: 'CS', currentSemester: 9, gpa: 2.6, completedHours: 186, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
+  // Rania Fouad's graduating student: an approved exit exam and an accepted graduation plan (reqs 109, 113-115)
+  { fullName: 'Sara Nabil', email: 'sara.nabil@student.guc.edu.eg', studentId: '58-18202', major: 'CS', currentSemester: 9, gpa: 2.4, completedHours: 192, advisingReasons: ['failedCourses'], advisorEmail: 'rania.fouad@guc.edu.eg', isActive: true },
   { fullName: 'Nada Hamed', email: 'nada.hamed@student.guc.edu.eg', studentId: '58-10765', major: 'CS', currentSemester: 9, gpa: 2.4, completedHours: 192, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
 ];
 

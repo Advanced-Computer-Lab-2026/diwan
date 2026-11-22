@@ -47,4 +47,8 @@ export const STATUS_TONES = Object.freeze({
   Unpublished: 'neutral',
   Active: 'info',
   Deactivated: 'warning',
+
+  // Academic standing (req 59, 118)
+  Probation: 'warning',
+  Good: 'success',
 });

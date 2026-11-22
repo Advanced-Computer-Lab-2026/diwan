@@ -13,6 +13,7 @@ import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
 import Instructor from '../models/instructor.js';
+import Notification from '../models/notification.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
@@ -203,8 +204,8 @@ test('extra-hours request API', async (t) => {
     assert.equal(approved.status, 200);
     assert.equal(approved.body.request.status, 'Approved');
     assert.equal(approved.body.request.settlementStatus, 'Awaiting Payment Choice');
-    assert.deepEqual(approved.body.request.history.map(({ status }) => status), ['Pending', 'Approved', 'Awaiting Payment Choice']);
-    assert.equal(approved.body.request.history[1].note, 'Checked.');
+    assert.deepEqual(approved.body.request.history.map(({ status }) => status), ['Awaiting Payment Choice', 'Approved', 'Pending']);
+    assert.equal(approved.body.request.history.find((entry) => entry.status === 'Approved').note, 'Checked.');
     const schedule = await StudentSchedule.findOne({ studentId: student._id }).lean();
     assert.deepEqual(schedule.courseIds.map(String), [String(baseCourse._id)]);
     assert.ok(await StudentWorkflowEvent.exists({ referenceId: firstId, scope: 'approval', state: 'Resolved' }));
@@ -274,6 +275,29 @@ test('extra-hours request API', async (t) => {
     const normal = await makeStudent({ studentType: 'Normal' }, null);
     assert.equal((await call('GET', '/api/extra-hours-requests/me', normal)).status, 403);
     assert.equal((await call('GET', '/api/extra-hours-requests/me', advisor)).status, 403);
+  });
+
+  // Req 120
+  await t.test('every Coordinator is told about each new request, with a link to it', async () => {
+    const notice = await Notification.findOne({ userId: coordinator._id, link: `/extra-hours-requests/${firstId}` }).lean();
+    assert.equal(notice.message, `Assigned requested 3 credit hours of extra hours for ${student.fullName} (${student.studentId}).`);
+    const before = await Notification.countDocuments({ userId: coordinator._id });
+    const owner = await makeStudent();
+    await Promise.all([send(advisor, owner, [fresh]), send(advisor, owner, [fresh])]);
+    assert.equal(await Notification.countDocuments({ userId: coordinator._id }), before + 1);
+  });
+
+  // Req 117
+  await t.test('the student is told about the decision, with the hours, cost and a link to the request', async () => {
+    const approved = await Notification.find({ userId: student._id }).lean();
+    assert.equal(approved.length, 1);
+    assert.equal(approved[0].link, `/my-extra-hours-requests/${firstId}`);
+    assert.equal(approved[0].message, 'Your extra-hours request for 3 credit hours was approved. Choose to pay EGP 2,800.00 now or add it to your next installment. Note: Checked.');
+    const owner = await makeStudent();
+    const { body } = await send(advisor, owner, [fresh]);
+    await decide(body.request.id, 'Rejected', coordinator, 'Not needed this term.');
+    const rejected = await Notification.findOne({ userId: owner._id }).lean();
+    assert.equal(rejected.message, 'Your extra-hours request for 1 credit hour was rejected. Note: Not needed this term.');
   });
 
   await t.test('requests and decisions are refused after the advising deadline day', async () => {

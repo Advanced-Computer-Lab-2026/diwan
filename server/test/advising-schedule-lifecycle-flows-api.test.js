@@ -267,7 +267,7 @@ test('advising schedule lifecycle flows', async (t) => {
     assert.equal((await mySchedule(student)).status, 404);
     assert.equal(await workflowOf(student), 'Reopened');
     const messages = (await Notification.find({ userId: student._id }).sort({ createdAt: 1 }).lean()).map((note) => note.message);
-    assert.equal(messages.filter((message) => /ready for your review|has been processed|reopened for changes/.test(message)).length, 3);
+    assert.equal(messages.filter((message) => /ready for your review|was processed and is now final|reopened for changes/.test(message)).length, 3);
   });
 
   await t.test('Req 81: several blockers are listed together', async () => {

@@ -10,6 +10,7 @@ import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import AppError from '../utils/app-error.js';
 import { getAllowance, getStandardAllowance } from '../utils/credit-hours.js';
 import { getExtraHoursLimit, isProbation, pricePerHour, priceExtraHours } from '../utils/extra-hours-pricing.js';
+import { notifyExtraHoursDecided, notifyExtraHoursRequested } from '../utils/notifications.js';
 import { advisingTerm } from '../utils/scheduling-preferences.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
@@ -55,7 +56,8 @@ const extraHoursRequestDto = (request) => {
     decidedAt: request.decidedAt,
     settlementOption: request.settlementOption,
     settlementStatus: request.settlementStatus,
-    history: request.history.map(({ status, actor, note, at }) => ({ status, actor: actor?.fullName ?? null, note, at })),
+    // Newest first, same as other history feeds on the site
+    history: [...request.history].reverse().map(({ status, actor, note, at }) => ({ status, actor: actor?.fullName ?? null, note, at })),
     createdAt: request.createdAt,
     updatedAt: request.updatedAt,
   };
@@ -196,6 +198,8 @@ export const createExtraHoursRequest = async (req, res) => {
     studentId: student._id, termId: term._id, scope: 'approval', referenceId: String(request._id), state: 'Pending',
   });
   const created = await populateRequest(ExtraHoursRequest.findById(request._id)).lean();
+  // Req 120: every Coordinator is told a decision is needed
+  await notifyExtraHoursRequested({ student, advisor: req.user, hours: totalHours, link: `/extra-hours-requests/${request._id}` });
   return res.status(201).json({ request: extraHoursRequestDto(created) });
 };
 
@@ -294,6 +298,11 @@ export const decideExtraHoursRequest = async (req, res) => {
   await StudentWorkflowEvent.create({ ...base, scope: 'approval', state: 'Resolved' });
   if (isApproved) await StudentWorkflowEvent.create({ ...base, scope: 'paymentChoice', state: 'Awaiting Payment Choice' });
 
+  // Req 117: the student is told about the decision and, when approved, what to pay
+  const { totalHours, totalCost } = priceExtraHours(existing.courses);
+  await notifyExtraHoursDecided({
+    student: request.studentId, decision, hours: totalHours, total: totalCost, responseNote, link: `/my-extra-hours-requests/${request._id}`,
+  });
   const decided = await populateRequest(ExtraHoursRequest.findById(request._id)).lean();
   return res.json({ request: extraHoursRequestDto(decided) });
 };

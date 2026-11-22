@@ -5,10 +5,9 @@ import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import SwapRequest from '../models/swap-request.js';
 import AppError from '../utils/app-error.js';
-import { notify } from '../utils/notify.js';
+import { notifySwapCompleted, notifySwapExpired, notifySwapRequestOpened } from '../utils/notifications.js';
 import { buildScheduleView, pickCurrentTerm } from '../utils/schedule-view.js';
 import { closedRequestReason, courseCodeKey, findSwapCompletionProblem } from '../utils/swap-requests.js';
-import { groupName as formatGroupLabel } from '../utils/template-rules.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
 const GROUP_FIELDS = 'major semester lectureGroup tutorialGroup';
@@ -30,7 +29,6 @@ const courseCodes = (slots) => courseCodeKey(slots.map((slot) => slot.offeringId
 
 const slotsOf = (slotIds, slotsById) => slotIds.map((id) => slotsById.get(String(id))).filter(Boolean);
 
-const groupName = (template) => `${template.major} semester ${template.semester}, ${formatGroupLabel(template)}`;
 
 const groupDto = (template) => (template?._id
   ? { id: String(template._id), major: template.major, semester: template.semester, lectureGroup: template.lectureGroup, tutorialGroup: template.tutorialGroup }
@@ -86,6 +84,20 @@ const loadEligibleGroups = async (term, schedule) => {
     .filter(({ template, slots }) => slots.length === template.slotIds.length && courseCodes(slots) === myCodes);
 };
 
+// Req 36, 117: the students who may complete a new request: a processed schedule this term in one of
+// the desired groups, with exactly the requester's course-code set
+const findSwapAudience = async (request, requesterSchedule) => {
+  const schedules = await StudentSchedule.find({
+    termId: request.termId, status: 'Processed', templateId: { $in: request.desiredTemplateIds }, studentId: { $ne: request.studentId },
+  }).select('studentId slotIds').lean();
+  const slotsById = new Map((await findSlots([...requesterSchedule.slotIds, ...schedules.flatMap((s) => s.slotIds)]))
+    .map((slot) => [String(slot._id), slot]));
+  const requesterCodes = courseCodes(slotsOf(requesterSchedule.slotIds, slotsById));
+  return schedules
+    .filter((s) => s.slotIds.length > 0 && courseCodes(slotsOf(s.slotIds, slotsById)) === requesterCodes)
+    .map((s) => s.studentId);
+};
+
 // Req 38: an open request becomes Expired once its term's swap deadline day has passed
 const expireSwapRequests = async () => {
   const terms = await AcademicTerm.find({}, 'swapDeadline').lean();
@@ -102,7 +114,7 @@ const expireSwapRequests = async () => {
     await StudentWorkflowEvent.create({
       studentId: expired.studentId, termId: expired.termId, scope: 'swap', referenceId: String(expired._id), state: 'Expired',
     });
-    await notify(expired.studentId, 'Your swap request expired because the swap deadline passed.', { email: 'Your swap request expired' });
+    await notifySwapExpired({ student: expired.studentId });
   }
 };
 
@@ -187,6 +199,8 @@ export const createSwapRequest = async (req, res) => {
   await StudentWorkflowEvent.create({
     studentId: student._id, termId: term._id, scope: 'swap', referenceId: String(request._id), state: 'Open',
   });
+  // Req 117: the requester and every student who can now see it (req 36) are told
+  await notifySwapRequestOpened({ requester: student._id, eligibleStudents: await findSwapAudience(request, schedule) });
 
   const created = await populateGroups(SwapRequest.findById(request._id)).lean();
   return res.status(201).json({ swapRequest: swapRequestDto(created, student._id) });
@@ -228,7 +242,7 @@ export const listOpenSwapRequests = async (req, res) => {
   const requests = await SwapRequest.find({
     termId: term._id, status: 'Open', desiredTemplateIds: mySchedule.templateId, studentId: { $ne: student._id },
   })
-    .sort({ createdAt: 1, _id: 1 })
+    .sort({ createdAt: -1, _id: -1 })
     .populate('currentTemplateId', GROUP_FIELDS)
     .populate('desiredTemplateIds', GROUP_FIELDS)
     .lean();
@@ -336,7 +350,11 @@ export const completeSwapRequest = async (req, res) => {
     { studentId: student._id, termId: request.termId, scope: 'swap', referenceId: String(request._id), state: 'Completed' },
   ]);
   const completed = await populateGroups(SwapRequest.findById(request._id)).lean();
-  await notify(request.studentId, `Your swap request was completed. You are now in ${groupName(completed.completedTemplateId)}.`, { email: 'Your swap was completed' });
+  // Req 117: both students are told their own new group only
+  await notifySwapCompleted({
+    requester: request.studentId, requesterNewGroup: completed.completedTemplateId,
+    completer: student._id, completerNewGroup: completed.currentTemplateId, termId: request.termId,
+  });
 
   return res.json({ swapRequest: swapRequestDto(completed, student._id) });
 };

@@ -37,14 +37,10 @@ const openRequest = {
 };
 const offered = { id: 'request-2', status: 'Open', currentGroup: { ...group(2), ...scheduleFor(2) }, desiredGroups: [group(1)], createdAt: '2026-11-11T10:00:00.000Z' };
 
-// Types a group and tutorial number into one of the group pickers and presses its button
-const pickGroup = (formName, lectureGroup, tutorialGroup) => {
-  const form = screen.getByRole('form', { name: formName });
-  fireEvent.change(within(form).getByLabelText('Group'), { target: { value: String(lectureGroup) } });
-  fireEvent.change(within(form).getByLabelText('Tutorial'), { target: { value: String(tutorialGroup) } });
-  fireEvent.click(within(form).getByRole('button'));
-};
-const ADD = 'Add a group you would accept';
+// Row actions in the "Groups you can swap into" table
+const groupName = (tutorialGroup) => `CS semester 5, Group 1 · Tutorial ${tutorialGroup}`;
+const addGroup = (tutorialGroup) => fireEvent.click(screen.getAllByRole('button', { name: `Add ${groupName(tutorialGroup)}` })[0]);
+const previewGroup = (tutorialGroup) => fireEvent.click(screen.getByRole('button', { name: `Preview ${groupName(tutorialGroup)}` }));
 
 const response = (data, status = 200) => ({ ok: status < 400, status, json: async () => data });
 
@@ -68,8 +64,14 @@ const mount = (path) => render(<MemoryRouter initialEntries={[path]}><AuthProvid
 const callsTo = (fetch, path) => fetch.mock.calls.filter(([url]) => url === path).length;
 const confirmIn = (name) => fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name }));
 
-beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
-afterEach(() => vi.unstubAllGlobals());
+beforeEach(() => {
+  vi.stubGlobal('scrollTo', vi.fn());
+  Element.prototype.scrollIntoView = vi.fn();
+});
+afterEach(() => {
+  vi.unstubAllGlobals();
+  delete Element.prototype.scrollIntoView;
+});
 
 // Req 34-39: the summary at the top of the one swaps page
 describe('swap status summary', () => {
@@ -116,22 +118,45 @@ describe('swap status summary', () => {
     // The page keeps showing its data while it refreshes
     expect(screen.getByRole('region', { name: 'Your swap status' })).toBeInTheDocument();
   });
+
+  it('tells the student when Refresh finished updating the lists', async () => {
+    const fetch = mockApi(student);
+    mount('/swaps');
+    await screen.findByRole('region', { name: 'Your swap status' });
+    const before = callsTo(fetch, '/api/swaps/open');
+    fireEvent.click(screen.getByRole('button', { name: 'Refresh' }));
+    expect(screen.getByRole('button', { name: 'Refreshing...' })).toBeDisabled();
+    expect(await screen.findByRole('status')).toHaveTextContent(/Swap lists were refreshed/);
+    expect(screen.getByRole('button', { name: 'Refresh' })).toBeEnabled();
+    expect(callsTo(fetch, '/api/swaps/open')).toBeGreaterThan(before);
+  });
 });
 
 // Req 34-35: the Request a swap tab
 describe('request a swap', () => {
-  it('submits only the groups the student adds by number', async () => {
+  it('lists every eligible group with its days off and how many courses change', async () => {
+    mockApi(student);
+    mount('/swaps');
+    const table = await screen.findByRole('table', { name: 'Groups you can swap into' });
+    const rows = within(table).getAllByRole('row').slice(1);
+    expect(rows.map((row) => row.querySelector('td').textContent)).toEqual(['Group 1 · Tutorial 2', 'Group 1 · Tutorial 3']);
+    expect(rows[0]).toHaveTextContent('Monday, Wednesday, Thursday');
+    expect(rows[0]).toHaveTextContent('1 of 2 courses change groups');
+    // Nothing is previewed until the student asks
+    expect(screen.queryByRole('heading', { name: /^Preview:/ })).not.toBeInTheDocument();
+  });
+
+  it('submits only the groups the student adds from the table', async () => {
     const fetch = mockApi(student, { routes: { 'POST /api/swaps/me': () => response({ swapRequest: openRequest }, 201) } });
     mount('/swaps');
     const submit = await screen.findByRole('button', { name: 'Submit request' });
     expect(submit).toBeDisabled();
-    expect(screen.queryByRole('checkbox')).not.toBeInTheDocument();
-    pickGroup(ADD, 1, 2);
-    pickGroup(ADD, 1, 3);
+    addGroup(2);
+    addGroup(3);
     const chips = screen.getByRole('list', { name: 'Groups you would accept' });
-    expect(within(chips).getAllByRole('listitem').map((item) => item.textContent)).toEqual(['CS semester 5, Group 1 · Tutorial 2', 'CS semester 5, Group 1 · Tutorial 3']);
+    expect(within(chips).getAllByRole('listitem').map((item) => item.textContent)).toEqual([groupName(2), groupName(3)]);
     fireEvent.click(submit);
-    expect(screen.getByRole('dialog')).toHaveTextContent('CS semester 5, Group 1 · Tutorial 2 or CS semester 5, Group 1 · Tutorial 3');
+    expect(screen.getByRole('dialog')).toHaveTextContent(`${groupName(2)} or ${groupName(3)}`);
     confirmIn('Submit request');
     expect(await screen.findByText(/Your swap request is open/)).toBeInTheDocument();
     const call = fetch.mock.calls.find(([path, options]) => path === '/api/swaps/me' && options.method === 'POST');
@@ -141,35 +166,60 @@ describe('request a swap', () => {
   it('previews what changes, course by course, for each eligible group', async () => {
     mockApi(student);
     mount('/swaps');
+    await screen.findByRole('table', { name: 'Groups you can swap into' });
+    previewGroup(2);
     const table = await screen.findByRole('table', { name: 'What changes if you move to CS semester 5, Group 1 · Tutorial 2' });
     expect(within(table).getByText('Leave · Tutorial 1')).toBeInTheDocument();
     expect(within(table).getByText('Join · Tutorial 2')).toBeInTheDocument();
-    expect(screen.getByText(/1 of 2 courses change groups/)).toBeInTheDocument();
-    pickGroup('Preview another group', 1, 3);
+    expect(screen.getByText(/1 of 2 courses change groups\. Your courses and credit hours stay the same/)).toBeInTheDocument();
+    const delta = screen.getByRole('table', { name: /groups that change/ });
+    expect(within(delta).getByText('CSEN 501')).toBeInTheDocument();
+    expect(within(delta).getByText('Lecture 1 · Tutorial 1')).toBeInTheDocument();
+    expect(within(delta).getByText('Lecture 1 · Tutorial 2')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Courses and groups' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByLabelText('Show changes only'));
+    expect(within(table).queryByText(/^Lecture 1$/)).not.toBeInTheDocument();
+    expect(within(table).getByText('Leave · Tutorial 1')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Preview ${groupName(2)}` })).toHaveTextContent('Selected');
+    // The group can be added straight from its preview
+    fireEvent.click(within(screen.getByRole('region', { name: /^Preview:/ })).getByRole('button', { name: `Add ${groupName(2)}` }));
+    expect(within(screen.getByRole('list', { name: 'Groups you would accept' })).getByText(groupName(2))).toBeInTheDocument();
+    previewGroup(3);
     expect(await screen.findByRole('table', { name: 'What changes if you move to CS semester 5, Group 1 · Tutorial 3' })).toBeInTheDocument();
   });
 
-  it('explains a group number that cannot be chosen, and lets a choice be removed', async () => {
+  it('toggles a choice from the table and the chips', async () => {
     mockApi(student);
     mount('/swaps');
     await screen.findByRole('button', { name: 'Submit request' });
-    pickGroup(ADD, 1, 9);
-    expect(screen.getByRole('alert')).toHaveTextContent('Group 1 · Tutorial 9 is not a group you can swap into');
-    pickGroup(ADD, 1, 2);
-    // Adding a group also previews it
-    expect(await screen.findByRole('table', { name: 'What changes if you move to CS semester 5, Group 1 · Tutorial 2' })).toBeInTheDocument();
-    pickGroup(ADD, 1, 2);
-    expect(screen.getByRole('alert')).toHaveTextContent('Group 1 · Tutorial 2 is already in your choices');
-    fireEvent.click(screen.getByRole('button', { name: 'Remove CS semester 5, Group 1 · Tutorial 2' }));
+    addGroup(2);
+    expect(screen.getByRole('button', { name: `Remove ${groupName(2)} from your choices` })).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: `Remove ${groupName(2)}` }));
     expect(screen.getByText('No groups added yet.')).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: `Add ${groupName(2)}` })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Submit request' })).toBeDisabled();
+  });
+
+  it('finds groups by tutorial number or day off once the list is long', async () => {
+    const many = [2, 3, 4, 5, 6, 7, 8].map((n) => ({ ...group(n), ...scheduleFor(n), daysOff: n === 5 ? ['Saturday', 'Monday'] : ['Monday', 'Wednesday', 'Thursday'] }));
+    mockApi(student, { eligibleData: { ...eligible, groups: many } });
+    mount('/swaps');
+    const table = await screen.findByRole('table', { name: 'Groups you can swap into' });
+    expect(within(table).getAllByRole('row')).toHaveLength(8);
+    fireEvent.change(screen.getByLabelText('Find a group'), { target: { value: '7' } });
+    expect(within(table).getAllByRole('row').slice(1).map((row) => row.querySelector('td').textContent)).toEqual(['Group 1 · Tutorial 7']);
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    fireEvent.change(screen.getByLabelText('Day off'), { target: { value: 'Saturday' } });
+    expect(within(screen.getByRole('table', { name: 'Groups you can swap into' })).getAllByRole('row').slice(1).map((row) => row.querySelector('td').textContent)).toEqual(['Group 1 · Tutorial 5']);
+    fireEvent.change(screen.getByLabelText('Day off'), { target: { value: 'Tuesday' } });
+    expect(screen.getByText('No groups match these filters')).toBeInTheDocument();
   });
 
   it('turns a refused submit into a clear message and refreshes', async () => {
     const fetch = mockApi(student, { routes: { 'POST /api/swaps/me': () => response({ message: 'The swap deadline has passed' }, 409) } });
     mount('/swaps');
     await screen.findByRole('button', { name: 'Submit request' });
-    pickGroup(ADD, 1, 2);
+    addGroup(2);
     fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
     const before = callsTo(fetch, '/api/swaps/eligible-groups');
     confirmIn('Submit request');
@@ -178,19 +228,23 @@ describe('request a swap', () => {
     expect(callsTo(fetch, '/api/swaps/eligible-groups')).toBeGreaterThan(before);
   });
 
-  it('replaces the form while the student has an open request', async () => {
+  it('replaces the form while the student has an open request, but still lists the groups', async () => {
     mockApi(student, { myItems: [openRequest] });
     mount('/swaps');
     expect(await screen.findByText(/You already have an open swap request/)).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Submit request' })).not.toBeInTheDocument();
+    expect(screen.getByRole('table', { name: 'Groups you can swap into' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: `Add ${groupName(2)}` })).not.toBeInTheDocument();
   });
 
-  it('closes the form after the swap deadline', async () => {
+  it('closes the form after the swap deadline, but still lets the student look at groups (req 34)', async () => {
     mockApi(student, { eligibleData: { ...eligible, swapOpen: false } });
     mount('/swaps');
     expect(await screen.findByText(/has passed, so new swap requests are closed/)).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Your swap status' })).toHaveTextContent('(closed)');
     expect(screen.queryByRole('button', { name: 'Submit request' })).not.toBeInTheDocument();
+    previewGroup(2);
+    expect(await screen.findByRole('heading', { name: `Weekly schedule of ${groupName(2)}` })).toBeInTheDocument();
   });
 
   it('has nothing to request when no group has the same courses', async () => {
@@ -210,7 +264,7 @@ describe('requests for your group', () => {
     });
     mount('/swaps?tab=open');
     expect(await screen.findByRole('heading', { name: 'If you accept: you move to CS semester 5, Group 1 · Tutorial 2' })).toBeInTheDocument();
-    expect(screen.getByRole('table', { name: /What changes if you accept/ })).toHaveTextContent('Join · Tutorial 2');
+    expect(screen.getByRole('table', { name: 'What changes if you accept the swap into CS semester 5, Group 1 · Tutorial 2' })).toHaveTextContent('Join · Tutorial 2');
     expect(screen.getByRole('region', { name: 'Requests for your group' })).not.toHaveTextContent(/64-\d|@student/);
     fireEvent.click(screen.getByRole('button', { name: 'Accept swap' }));
     confirmIn('Accept swap');
@@ -219,14 +273,21 @@ describe('requests for your group', () => {
   });
 
   it('switches between requests to review', async () => {
+    const scrollIntoView = vi.fn();
+    Element.prototype.scrollIntoView = scrollIntoView;
     const other = { ...offered, id: 'request-9', currentGroup: { ...group(3), ...scheduleFor(3) } };
     mockApi(student, { openItems: [offered, other] });
     mount('/swaps?tab=open');
     await screen.findByRole('heading', { name: /you move to CS semester 5, Group 1 · Tutorial 2/ });
-    fireEvent.click(screen.getAllByRole('button', { name: /^Review/ })[0]);
-    fireEvent.click(screen.getByRole('button', { name: /^Review$/ }));
+    expect(screen.getByRole('button', { name: 'Selected' })).toHaveAttribute('aria-current', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'Review' }));
     expect(screen.getByRole('heading', { name: /you move to CS semester 5, Group 1 · Tutorial 3/ })).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Schedule offered: CS semester 5, Group 1 · Tutorial 3' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Selected' })).toHaveAttribute('aria-current', 'true');
+    expect(screen.getByRole('button', { name: 'Review' })).toBeInTheDocument();
+    await act(async () => { await new Promise((resolve) => requestAnimationFrame(resolve)); });
+    expect(scrollIntoView).toHaveBeenCalled();
+    delete Element.prototype.scrollIntoView;
   });
 
   it('blocks accepting while the student has an open request of their own', async () => {
