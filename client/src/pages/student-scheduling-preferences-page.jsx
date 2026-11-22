@@ -12,7 +12,7 @@ export default function StudentSchedulingPreferencesPage() {
   const returnTo = safeResultsUrl(params.get('returnTo'));
   const { data, status, error, retry } = useResource(getStudentSchedulingPreferences, [studentId, null]);
   return <section className="page-stack" aria-label="Student scheduling preferences">
-    <PageHeading eyebrow="Student record" title="Scheduling preferences"
+    <PageHeading eyebrow="Workspace" title="Scheduling preferences"
       description="Read-only preferences submitted by this advising student."
       backTo={returnTo} backLabel="Back to student results" />
     <ResourceState status={status} error={error} onRetry={retry}>

@@ -61,7 +61,7 @@ export default function StudentDirectoryPage() {
   const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
   return (
     <section className="page-stack" aria-label="Student directory">
-      <PageHeading eyebrow="Student workspace" title={title} description="Search student ID, name or email and combine filters to find a student." backTo="/" backLabel="Back to overview" />
+      <PageHeading eyebrow="Workspace" title={title} description="Search student ID, name or email and combine filters to find a student." backTo="/" backLabel="Back to overview" />
       <p className="muted">{user.role === 'advisor' ? 'All advising students are included, not only those assigned to you.' : 'Normal and advising students, including inactive accounts, are included.'} Workflow information is read-only. Timestamps use Africa/Cairo.</p>
       <p className="notice notice-warning" role="note" aria-label="Workflow coverage">Workflow reflects available schedule records only. Swap, request, approval, payment and reopening status data is not yet connected.</p>
       <section className="panel" aria-label="Student search and results">

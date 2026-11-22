@@ -155,7 +155,7 @@ export default function SchedulingPreferencesPage() {
   }
 
   return <section className="page-stack" aria-label="Scheduling preferences">
-    <PageHeading eyebrow="Advising student" title="Scheduling preferences"
+    <PageHeading eyebrow="Academic" title="Scheduling preferences"
       description="Tell your advisor what matters most when creating your schedule." />
     <ResourceState status={status} error={error} onRetry={retry}>
       {data && <form className="page-stack" onSubmit={save}>

@@ -68,7 +68,7 @@ export default function AcademicHistoryPage({ transcript = false }) {
   }
 
   return <section className="page-stack" aria-label={transcript ? 'Student transcript' : 'Student academic history'}>
-    <PageHeading eyebrow="Academic record" title={transcript ? 'Transcript' : 'Academic history'}
+    <PageHeading eyebrow={staff ? 'Workspace' : 'Academic'} title={transcript ? 'Transcript' : 'Academic history'}
       description={transcript
         ? 'Every Winter, Spring, Summer and makeup result for one study year, with semester and cumulative GPA.'
         : 'Completed courses, courses being taken now, and courses still to pass.'}

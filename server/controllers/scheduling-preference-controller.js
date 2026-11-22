@@ -62,7 +62,7 @@ export const getStudent = async (req, res) => {
     return res.status(400).json({ message: 'Enter a student ID like 64-12345.' });
   }
   if (req.query.termId !== undefined && !/^[a-f\d]{24}$/i.test(String(req.query.termId))) {
-    return res.status(400).json({ message: 'Use a valid academic term ID' });
+    return res.status(400).json({ message: 'This link isn\'t valid.' });
   }
   if (req.user.role === 'advisor' && !req.user.inAdvisingSystem) {
     return res.status(403).json({ message: 'You do not have permission to view scheduling preferences' });

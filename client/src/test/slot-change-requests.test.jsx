@@ -205,16 +205,16 @@ describe('slot-change decision (Reqs 46–48)', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Approve request' }));
     const dialog = screen.getByRole('dialog', { name: 'Approve this request?' });
     expect(within(dialog).queryByLabelText('Replacement group')).not.toBeInTheDocument();
-    expect(dialog).toHaveTextContent('Original slot');
+    expect(dialog).toHaveTextContent('Current tutorial group');
     expect(dialog).toHaveTextContent('CSEN 501 Tutorial 1');
     expect(dialog).toHaveTextContent('Saturday, 10:00–11:30, room C7.01');
-    expect(dialog).toHaveTextContent('Replacement slot');
+    expect(dialog).toHaveTextContent('New tutorial group');
     expect(dialog).toHaveTextContent('CSEN 501 Tutorial 3');
     expect(dialog).toHaveTextContent('Monday, 11:45–13:15, room C7.03');
     expect(dialog).toHaveTextContent('This decision cannot be changed.');
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve request' }));
 
-    expect(await screen.findByRole('status')).toHaveTextContent('The request was approved and the student schedule was updated.');
+    expect(await screen.findByRole('status')).toHaveTextContent('The request was approved and the student\'s schedule was updated.');
     const decision = fetch.mock.calls.find(([path, options]) => path === '/api/slot-change-requests/request-1/decision');
     expect(JSON.parse(decision[1].body)).toEqual({ decision: 'Approved', replacementSlotId: 'slot-clear', responseNote: '' });
   });

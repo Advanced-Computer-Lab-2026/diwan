@@ -50,7 +50,7 @@ export const updateAccountStatus = async (req, res) => {
     const { userId } = req.params;
     const isActive = req.body?.isActive;
     if (!mongoose.isValidObjectId(userId)) {
-      return res.status(400).json({ message: 'Invalid user ID' });
+      return res.status(400).json({ message: 'This link isn\'t valid.' });
     }
     if (typeof isActive !== 'boolean') {
       return res.status(400).json({ message: 'Choose Active or Deactivated.' });
