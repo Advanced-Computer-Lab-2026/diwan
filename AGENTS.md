@@ -206,7 +206,7 @@ with a unit test beside it:
   | Recipient | Emailed | In-app only |
   | --- | --- | --- |
   | Student | schedule assigned, moved, ready for review, processed or reopened; swap completed or expired; new advisor; slot-change / extra-hours / graduation-plan / exit-exam decisions; payments, refunds, cancelled or deferred charges | own withdrawals and submissions |
-  | Advisor | assigned a student; a student's request that needs a decision; a decision on a plan or request they submitted | a student paid or deferred |
+  | Advisor | assigned a student; a student's request that needs a decision; a decision on a graduation plan they submitted | a student paid or deferred |
   | Coordinator | a request that needs action (req 120) | |
   | Administrator | a lecture-pairing time conflict | |
 
