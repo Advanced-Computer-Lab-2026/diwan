@@ -14,27 +14,22 @@ const GROUP_OPTIONS = [
   { value: 'advisor', label: 'Advisor' },
 ];
 
+// Req 6: the statuses of each student type, shown as two sections of the list
+const asOptions = (statuses) => statuses.map((status) => ({ value: status, label: status }));
 const STATUS_OPTIONS = [
   { value: '', label: 'All workflow statuses' },
-  'Not Assigned',
-  'Schedule Assigned',
-  'Swap Request Open',
-  'Swap Completed',
-  'Swap Withdrawn',
-  'Swap Expired',
-  'Not Started',
-  'Draft',
-  'Ready for Student Review',
-  'Change Request Pending',
-  'Pending Approval',
-  'Awaiting Payment Choice',
-  'Deferred to Next Installment',
-  'Ready to Process',
-  'Processed',
-  'Reopened',
-].map((status) => typeof status === 'string'
-  ? { value: status, label: status }
-  : status);
+  {
+    group: 'Normal students',
+    options: asOptions(['Not Assigned', 'Schedule Assigned', 'Swap Request Open', 'Swap Completed', 'Swap Withdrawn', 'Swap Expired']),
+  },
+  {
+    group: 'Advising students',
+    options: asOptions([
+      'Not Started', 'Draft', 'Ready for Student Review', 'Change Request Pending', 'Pending Approval',
+      'Awaiting Payment Choice', 'Deferred to Next Installment', 'Ready to Process', 'Processed', 'Reopened',
+    ]),
+  },
+];
 
 const REQUEST_TYPE_OPTIONS = [
   { value: '', label: 'All request types' },
@@ -47,6 +42,22 @@ const REQUEST_TYPE_OPTIONS = [
   { value: 'Graduation plan', label: 'Graduation plan' },
 ];
 
+// "4 pending slot-change requests, Open schedule swap": the same request is counted, not repeated
+const AWAITING_PLURALS = {
+  'Open schedule swap': 'open schedule swaps',
+  'Pending slot-change request': 'pending slot-change requests',
+  'Pending extra-hours request': 'pending extra-hours requests',
+  'Extra-hours payment choice': 'extra-hours payment choices',
+  'Pending mandatory-course removal': 'pending mandatory-course removals',
+  'Pending exit-exam request': 'pending exit-exam requests',
+  'Graduation plan awaiting Coordinator decision': 'graduation plans awaiting Coordinator decision',
+};
+const summarizeAwaiting = (awaiting) => {
+  const counts = new Map();
+  for (const { label } of awaiting) counts.set(label, (counts.get(label) ?? 0) + 1);
+  return [...counts].map(([label, count]) => (count === 1 ? label : `${count} ${AWAITING_PLURALS[label] ?? `× ${label}`}`)).join(', ');
+};
+
 const COLUMNS = [
   { key: 'studentId', label: 'Student ID' },
   { key: 'fullName', label: 'Student name' },
@@ -57,9 +68,7 @@ const COLUMNS = [
   {
     key: 'awaiting',
     label: 'Awaiting action',
-    render: (row) => row.awaiting.length
-      ? row.awaiting.map((request) => request.label).join(', ')
-      : 'None',
+    render: (row) => (row.awaiting.length ? summarizeAwaiting(row.awaiting) : 'None'),
   },
 ];
 

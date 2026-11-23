@@ -72,6 +72,24 @@ beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('pending work dashboard Req 122', () => {
+  it('counts repeated requests and splits the statuses into normal and advising sections', async () => {
+    const slotChange = (day) => ({ type: 'Slot change', label: 'Pending slot-change request', status: 'Pending', date: `2026-11-${day}T10:00:00.000Z` });
+    const omar = {
+      studentId: '64-10234', fullName: 'Omar Hassan', studentType: 'Advising', advisor: { fullName: 'Rania Fouad' },
+      workflowStatus: 'Change Request Pending', blockingStep: 'Slot-change decision',
+      awaiting: [slotChange(17), slotChange(19), slotChange(20), slotChange(22), dashboard.items[1].awaiting[0]],
+    };
+    mockApi(coordinator, { 'GET /api/workflow-dashboard?page=1': () => response({ ...dashboard, items: [omar] }) });
+    mount();
+    expect(await screen.findByText('4 pending slot-change requests, Open schedule swap')).toBeInTheDocument();
+    const statusSelect = screen.getByLabelText('Workflow status');
+    const sections = statusSelect.querySelectorAll('optgroup');
+    expect([...sections].map((group) => group.label)).toEqual(['Normal students', 'Advising students']);
+    expect(within(sections[0]).getAllByRole('option').map((option) => option.value)).toContain('Swap Request Open');
+    expect(within(sections[1]).getAllByRole('option').map((option) => option.value)).toContain('Reopened');
+    expect(within(statusSelect).getAllByRole('option')).toHaveLength(17);
+  });
+
   it('opens on the running term and loads another term the Coordinator picks', async () => {
     const terms = [
       { id: 'term-0', season: 'Winter', academicYear: '2026/2027' },
