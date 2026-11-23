@@ -9,7 +9,7 @@ import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { cancelPayment, confirmPayment, getMyPayment } from '../services/payment-service.js';
-import { downloadPaymentReceipt, receiptRows, receiptTitle } from '../services/payment-receipt-pdf.js';
+import { downloadPaymentReceipt, receiptRows, receiptTitle, reversalNote } from '../services/payment-receipt-pdf.js';
 import { formatCreditHours, formatEgp } from '../utils/format.js';
 import { PAYABLE_STATUSES } from './extra-hours-payment-page.jsx';
 import '../styles/payments.css';
@@ -74,6 +74,7 @@ export default function MyPaymentPage() {
   const record = data?.record;
   const isSettled = record && (record.kind === 'Deferred charge' || ['Paid', 'Refunded'].includes(record.status));
   const canRetry = record && ['Failed', 'Cancelled'].includes(record.status) && PAYABLE_STATUSES.includes(record.request.settlementStatus);
+  const reversalText = record ? reversalNote(record) : null;
 
   let actions = null;
   if (isSettled) {
@@ -111,13 +112,7 @@ export default function MyPaymentPage() {
                   <div className="detail-item" key={label}><dt className="detail-label">{label}</dt><dd className="detail-value">{value}</dd></div>
                 ))}
               </dl>
-              {record.reversal && (
-                <p className="muted">
-                  {record.reversal.decidedAt
-                    ? `${record.status === 'Refunded' ? 'Refunded to your wallet' : 'Cancelled'} by ${record.reversal.decidedBy}. ${record.reversal.responseNote}`
-                    : `Your Advisor asked for this charge to be cancelled: ${record.reversal.note}`}
-                </p>
-              )}
+              {reversalText && <p className="muted">{reversalText}</p>}
             </section>
             <section className="panel" aria-labelledby="receipt-courses">
               <div className="panel-header"><h2 id="receipt-courses">Courses</h2></div>

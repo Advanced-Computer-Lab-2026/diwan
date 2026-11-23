@@ -51,6 +51,7 @@ export function getNavigation(user) {
       { to: '/course-offerings', title: 'Course offerings', icon: Files, section: 'Administration' },
       { to: '/user-accounts', title: 'User accounts', icon: UsersRound, section: 'Administration' },
       { to: '/schedule-activity', title: 'Schedule activity', icon: CalendarCheck, section: 'Scheduling' },
+      { to: '/lecture-pairings', title: 'Lecture pairing', icon: CalendarRange, section: 'Scheduling' },
     );
   }
   if (user.role === 'advising-student') {

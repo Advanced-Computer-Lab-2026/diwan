@@ -1,5 +1,3 @@
-import { getGradeDetails } from '../config/grading.js';
-
 export async function createTranscriptPdf(transcript) {
   const student = transcript?.student;
   if (
@@ -64,6 +62,13 @@ export async function createTranscriptPdf(transcript) {
   let nextY = doc.lastAutoTable.finalY + 10;
   for (const term of transcript.terms) {
     // Keeping the term name inside the table header repeats it across page breaks.
+    const foot = [];
+    if (term.gpa !== undefined) {
+      foot.push([{ content: 'Semester GPA', colSpan: 4, styles: { halign: 'right' } }, { content: String(term.gpa), colSpan: 2 }]);
+    }
+    if (term.hoursPassed !== undefined) {
+      foot.push([{ content: 'Hours passed', colSpan: 4, styles: { halign: 'right' } }, { content: String(term.hoursPassed), colSpan: 2 }]);
+    }
     autoTable(doc, {
       startY: nextY,
       margin: { top: 34, bottom: 25, left: margin, right: margin },
@@ -76,14 +81,12 @@ export async function createTranscriptPdf(transcript) {
         ? term.courses.map((course) => [
           course.code, course.name, String(course.creditHours),
           String(course.grade ?? 'Not recorded'),
-          getGradeDetails(course.grade)?.numericGrade.toFixed(1) ?? 'Not recorded',
+          String(course.numericGrade ?? '–'),
           String(course.result ?? 'Not recorded'),
         ])
         : [[{ content: 'No course results recorded for this term.', colSpan: 6 }]],
-      // Sprint 1 feedback: each term ends with its semester GPA, as on the GUC portal
-      ...(term.gpa !== undefined && { foot: [[{ content: 'Semester GPA', colSpan: 4, styles: { halign: 'right' } }, { content: term.gpa, colSpan: 2 }]] }),
+      ...(foot.length > 0 && { foot, showFoot: 'lastPage' }),
       footStyles: { fillColor: warmWhite, textColor: navy, fontStyle: 'bold' },
-      showFoot: 'lastPage',
       styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.5, textColor: navy, overflow: 'linebreak', valign: 'top' },
       headStyles: { fillColor: navy, textColor: [255, 255, 255], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: warmWhite },
@@ -106,6 +109,34 @@ export async function createTranscriptPdf(transcript) {
     doc.setFontSize(10);
     doc.setTextColor(...muted);
     doc.text('No term results recorded for this academic year.', margin, nextY);
+    nextY += 10;
+  }
+
+  const summary = transcript.summary;
+  if (summary) {
+    autoTable(doc, {
+      startY: nextY,
+      margin: { top: 34, bottom: 25, left: margin, right: margin },
+      theme: 'plain',
+      body: [
+        ['Year GPA', summary.yearGpa],
+        ['Cumulative GPA', summary.cumulativeGpa],
+        ['Hours passed this year', String(summary.hoursPassed)],
+      ],
+      styles: { font: 'helvetica', fontSize: 10, cellPadding: 2.5, textColor: navy, fillColor: warmWhite, overflow: 'linebreak' },
+      columnStyles: { 0: { cellWidth: 52, fontStyle: 'bold' }, 1: { cellWidth: tableWidth - 52 } },
+      rowPageBreak: 'avoid',
+    });
+    nextY = doc.lastAutoTable.finalY + 8;
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...muted);
+    doc.text(
+      'GUC grading: 0.7 (A+) is the best grade and 5.0 (F) a fail. Cumulative GPA counts the latest attempt of a repeated course.',
+      margin,
+      nextY,
+      { maxWidth: tableWidth },
+    );
   }
 
   const pageCount = doc.internal.getNumberOfPages();

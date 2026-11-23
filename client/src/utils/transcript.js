@@ -48,3 +48,20 @@ export function cumulativeGpa(transcripts, academicYear) {
 }
 
 export const formatGpa = (gpa) => (gpa == null ? 'Not available' : gpa.toFixed(2));
+
+const RESULT_LABELS = { passed: 'Passed', failed: 'Failed', unattended: 'Unattended', current: 'Current' };
+
+export const resultLabel = (result) => RESULT_LABELS[result] ?? result ?? 'Not recorded';
+
+// Same letter shown on the transcript screen and in the PDF download
+export function letterGrade(course) {
+  if (course.result === 'current') return 'In progress';
+  if (course.result === 'unattended') return 'Unattended';
+  return gradeDetails(course.grade)?.grade ?? course.grade ?? 'Not recorded';
+}
+
+// Numeric grade only for graded results; otherwise an en dash like the on-screen transcript
+export function numericGrade(course) {
+  const details = gradeDetails(course.grade);
+  return details && ['passed', 'failed'].includes(course.result) ? details.numericGrade.toFixed(1) : '–';
+}

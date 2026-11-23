@@ -19,9 +19,11 @@ export const extraGroups = [
 // Omar (64-10234, Rania Fouad) already has a Winter schedule.
 export const reviewSchedules = [
   { studentId: '61-10561', groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 3', 'DMET 501 Lecture 1', 'DMET 501 Tutorial 2'] },
-  { studentId: '61-13390', groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 1', 'CSEN 503 Tutorial 3'] },
+  // CSEN 503 Tutorial 3 is the one-seat group; keep its lecture so the schedule is complete
+  { studentId: '61-13390', groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 1', 'CSEN 503 Lecture 1', 'CSEN 503 Tutorial 3'] },
   // Nour Adel is Rania's second student, so her own list is not only Omar.
   // MATH 501 / DMET 501 leave room for an approved move and a withdrawn request without clashes.
+  // CSEN 502 is a CS offering used only so her Pending course is unique in the staff list.
   { studentId: '64-11872', groups: ['CSEN 502 Lecture 1', 'CSEN 502 Tutorial 2', 'MATH 501 Lecture 1', 'MATH 501 Tutorial 2', 'DMET 501 Lecture 1', 'DMET 501 Tutorial 1'] },
   // Hussein Elrayes is Sherif's second student.
   { studentId: '61-18102', groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 2'] },

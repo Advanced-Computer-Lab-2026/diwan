@@ -9,10 +9,10 @@ import { useResource } from '../hooks/use-resource.js';
 import { getAcademicHistory } from '../services/academic-history-service.js';
 import { safeResultsUrl, withResultsUrl } from '../services/student-service.js';
 import { downloadTranscript } from '../services/transcript-pdf.js';
-import { formatGpa, gradeDetails, weightedGpa } from '../utils/transcript.js';
+import {
+  cumulativeGpa, formatGpa, letterGrade, numericGrade, passedHours, resultLabel, weightedGpa,
+} from '../utils/transcript.js';
 import '../styles/transcript.css';
-
-const RESULT_LABELS = { passed: 'Passed', failed: 'Failed', unattended: 'Unattended', current: 'Current' };
 
 function CourseTable({ courses, columns }) {
   if (courses.length === 0) return <p>None.</p>;
@@ -48,19 +48,27 @@ export default function AcademicHistoryPage({ transcript = false }) {
     if (!student || !selectedTranscript) return;
     setDownloadError('');
     try {
+      const yearCourses = selectedTranscript.terms.flatMap((term) => term.courses);
       await downloadTranscript({
         academicYear: selectedTranscript.academicYear,
         student: { ...student, major: student.major || 'Undeclared' },
         terms: selectedTranscript.terms.map((term) => ({
           name: term.name,
           gpa: formatGpa(weightedGpa(term.courses)),
+          hoursPassed: passedHours(term.courses),
           courses: term.courses.map((course) => ({
             ...course,
-            // Records hold the GUC numeric grade; the PDF shows the letter beside it
-            grade: gradeDetails(course.grade)?.grade ?? course.grade,
-            result: RESULT_LABELS[course.result] ?? course.result,
+            // Same letter / numeric / result labels as the on-screen transcript
+            grade: letterGrade(course),
+            numericGrade: numericGrade(course),
+            result: resultLabel(course.result),
           })),
         })),
+        summary: {
+          yearGpa: formatGpa(weightedGpa(yearCourses)),
+          cumulativeGpa: formatGpa(cumulativeGpa(data.transcripts, selectedTranscript.academicYear)),
+          hoursPassed: passedHours(yearCourses),
+        },
       });
     } catch (downloadFailure) {
       setDownloadError(downloadFailure.message);
@@ -118,7 +126,7 @@ export default function AcademicHistoryPage({ transcript = false }) {
               { key: 'name', label: 'Course', render: (course) => course.name },
               { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },
               { key: 'grade', label: 'Grade', render: (course) => course.grade ?? 'Not recorded' },
-              { key: 'result', label: 'Result', render: (course) => RESULT_LABELS[course.result] },
+              { key: 'result', label: 'Result', render: (course) => resultLabel(course.result) },
               { key: 'term', label: 'Term', render: (course) => `${course.season} ${course.academicYear}` },
             ]} />
           </section>

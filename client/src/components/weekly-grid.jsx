@@ -11,7 +11,7 @@ export const PERIODS = GUC_SLOTS.map((slot, index) => ({ number: slot.number, la
 
 // Which period a session starting at this time falls in
 // (a custom time between or before slots goes in the next slot, so nothing lands in the wrong column)
-const periodOf = (time) => PERIODS.find((period) => time < period.end) ?? PERIODS.at(-1);
+export const periodOf = (time) => PERIODS.find((period) => time < period.end) ?? PERIODS.at(-1);
 
 // boxes: [{ key, day, startTime, group, course, room, state, onClick }]
 // state: 'available' | 'selected' | 'clash' | 'disabled' (or leave it out for a plain box)

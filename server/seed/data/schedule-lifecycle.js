@@ -30,6 +30,8 @@
 
 // Offerings for CS semester 3 courses that no other seed offers in the open advising term.
 // Times avoid each other, so a complete schedule has no clash unless a case asks for one.
+// These land in the open advising term (usually Spring). Do not reuse CSEN 605 / CSEN 503 /
+// CSEN 703 here — Sherif's and Rania's exit-exam demos need those courses unpublished in nextTerms.
 const at = (...sessions) => sessions.map(([day, startTime, endTime, room]) => ({ day, startTime, endTime, room }));
 export const lifecycleOfferings = [
   {
