@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {
-  parseStudentQuery, studentMatch, workflowMatch, studentDto,
+  parseStudentQuery, studentMatch, matchesWorkflowFilters, studentDto,
 } from '../utils/student-directory.js';
 
 test('directory query validates scalar allowlisted values and bounded positive pages', () => {
@@ -27,9 +27,21 @@ test('literal search escapes every regex metacharacter and filters retain AND se
   assert.ok(regex.test(`prefix${q}suffix`));
   assert.equal(regex.test('anything else'), false);
   assert.deepEqual(match._id, { $exists: false });
-  assert.deepEqual(workflowMatch({ workflowStatus: 'not-available', blockingStep: 'None' }), {
-    workflowStatus: null, blockingStep: 'None',
-  });
+});
+
+test('Req 6, 52: derived workflow and pending-request filters', () => {
+  const row = (extra) => ({ workflowStatus: null, blockingStep: null, pendingRequestTypes: [], ...extra });
+  const unavailable = { workflowStatus: 'not-available', blockingStep: 'None' };
+  assert.equal(matchesWorkflowFilters(row({ blockingStep: 'None' }), unavailable), true);
+  assert.equal(matchesWorkflowFilters(row({ workflowStatus: 'Draft', blockingStep: 'None' }), unavailable), false);
+  const pending = row({ pendingRequestTypes: ['slotChange', 'paymentChoice'] });
+  assert.equal(matchesWorkflowFilters(pending, { pendingRequestType: 'paymentChoice' }), true);
+  assert.equal(matchesWorkflowFilters(pending, { pendingRequestType: 'swap' }), false);
+  assert.equal(matchesWorkflowFilters(pending, { pendingRequestType: 'none' }), false);
+  assert.equal(matchesWorkflowFilters(row(), { pendingRequestType: 'none' }), true);
+  for (const type of ['slotChange', 'extraHours', 'mandatoryCourseRemoval', 'paymentChoice', 'exitExam', 'swap', 'none']) {
+    assert.equal(parseStudentQuery({ pendingRequestType: type }).pendingRequestType, type);
+  }
 });
 
 test('DTO is an allowlist and absent workflow/timestamps remain null', () => {

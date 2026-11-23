@@ -62,8 +62,7 @@ export default function StudentDirectoryPage() {
   return (
     <section className="page-stack" aria-label="Student directory">
       <PageHeading eyebrow="Student workspace" title={title} description="Search student ID, name or email and combine filters to find a student." backTo="/" backLabel="Back to overview" />
-      <p className="muted">{user.role === 'advisor' ? 'All advising students are included, not only those assigned to you.' : 'Normal and advising students, including inactive accounts, are included.'} Workflow information is read-only. Timestamps use Africa/Cairo.</p>
-      <p className="notice notice-warning" role="note" aria-label="Workflow coverage">Workflow reflects available schedule records only. Swap, request, approval, payment and reopening status data is not yet connected.</p>
+      <p className="muted">{user.role === 'advisor' ? 'All advising students are included, not only those assigned to you.' : 'Normal and advising students, including inactive accounts, are included.'} Workflow status is calculated from completed schedule, swap, request, approval and payment actions and cannot be edited. Timestamps use Africa/Cairo.</p>
       <section className="panel" aria-label="Student search and results">
         <FilterBar search={query.get('q') ?? ''} onSearch={(value) => change('q', value)} searchLabel="Search students" placeholder="Name, student ID or email" filters={filters} onFilterChange={change} onClear={[...query.keys()].some((key) => key !== 'page') ? () => setParams({ page: '1' }) : undefined} />
         <ResourceState status={status} error={error} onRetry={retry}>
@@ -71,7 +70,7 @@ export default function StudentDirectoryPage() {
             <p className="muted" role="status">Showing {data.students.length} of {data.total} students. Sorted by full name, then student ID.</p>
             <p className="muted">Source term: {data.term ? `${data.term.season} ${data.term.academicYear}` : 'Not available'}</p>
             {!data.term && <p className="notice notice-warning" role="note" aria-label="Source term unavailable">No source term is available. Workflow status and blocking step are not available.</p>}
-            <DataTable columns={columns} rows={data.students} caption="Students and workflow from available schedule records" emptyTitle="No matching students" emptyDescription="Try a different search or clear the combined filters." />
+            <DataTable columns={columns} rows={data.students} caption="Students and their current scheduling workflow" emptyTitle="No matching students" emptyDescription="Try a different search or clear the combined filters." />
             <nav className="pagination" aria-label="Student result pages">
               <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
               <span>Page {data.page} of {pageCount}</span>

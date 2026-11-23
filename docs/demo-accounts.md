@@ -68,6 +68,7 @@ Open **Advising students**, then the student named below.
 | Slot-change requests | Pending to decide (Omar, Nour); full history | Slot-change requests |
 | Mandatory removals | First-makeup Rejected, Second-makeup Pending/Approved | Nour |
 | Extra hours | Pending MNGT 601; Rejected / Withdrawn; settlements | Nour (Omar blocked by probation) |
+| Extra-hours limit (req 83) | Accepted plan → maximum 34; plan only Submitted → 24 + 3 = 27; semester 5 → 30 + 3 = 33 | Sara `58-18202`, Dalia `58-18204`, Nour (Request extra hours form) |
 | Exit exams | Pending / Approved / Rejected | Mahmoud, Sara, Kareem |
 | Graduation plans | Draft (Mahmoud + Abdelrahman handoff) / Accepted / Submitted | Mahmoud, Sara, Dalia, Abdelrahman |
 | Payments | Repeated CSEN 401 (EGP 1,000/h); new-course rates; pending refund | Nour |
@@ -131,5 +132,4 @@ npm run seed:lifecycle    # reset schedule lifecycle cases only
 
 ## Known limits
 
-- **Extra-hours limit for students graduating within a year (34) is not shown.** The server always applies the +3 limit (`extra-hours-request-controller.js` leaves graduating-within-a-year to a later feature), so no seed can demo the difference.
 - One advising student cannot hold Draft + Ready + Processed schedules, or probation + approved extra hours, at the same time. Use the companions above.

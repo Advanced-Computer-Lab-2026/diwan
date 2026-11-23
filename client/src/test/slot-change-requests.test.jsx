@@ -215,7 +215,7 @@ describe('slot-change decision (Reqs 46–48)', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Approve request' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('The request was approved and the student schedule was updated.');
-    const decision = fetch.mock.calls.find(([path, options]) => path === '/api/slot-change-requests/request-1/decision');
+    const decision = fetch.mock.calls.find(([path]) => path === '/api/slot-change-requests/request-1/decision');
     expect(JSON.parse(decision[1].body)).toEqual({ decision: 'Approved', replacementSlotId: 'slot-clear', responseNote: '' });
   });
 });

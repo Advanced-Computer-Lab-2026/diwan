@@ -5,6 +5,7 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import Admin from '../models/admin.js';
+import Advisor from '../models/advisor.js';
 import Coordinator from '../models/coordinator.js';
 import Student from '../models/student.js';
 import AcademicTerm from '../models/academic-term.js';
@@ -31,7 +32,10 @@ test('schedule templates by lecture group and tutorial', async (t) => {
   const request = async (method, path, actor, body) => {
     const response = await fetch(`${base}${path}`, {
       method,
-      headers: { Cookie: `token=${jwt.sign({ id: actor._id }, process.env.JWT_SECRET)}`, ...(body ? { 'Content-Type': 'application/json' } : {}) },
+      headers: {
+        ...(actor && { Cookie: `token=${jwt.sign({ id: actor._id }, process.env.JWT_SECRET)}` }),
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+      },
       ...(body ? { body: JSON.stringify(body) } : {}),
     });
     return { status: response.status, body: await response.json() };
@@ -40,6 +44,9 @@ test('schedule templates by lecture group and tutorial', async (t) => {
   const passwordHash = 'not-used';
   const admin = await Admin.create({ fullName: 'Admin', email: 'admin@guc.edu.eg', passwordHash });
   const coordinator = await Coordinator.create({ fullName: 'Coordinator', email: 'coordinator@guc.edu.eg', passwordHash });
+  const advisor = await Advisor.create({
+    fullName: 'Advisor', email: 'advisor@guc.edu.eg', passwordHash, inAdvisingSystem: true,
+  });
   const student = await Student.create({
     fullName: 'Sara Ali', email: 'sara.ali@student.guc.edu.eg', passwordHash, studentId: '64-10001',
     studentType: 'Normal', major: 'CS', currentSemester: 5, isActive: true,
@@ -76,6 +83,26 @@ test('schedule templates by lecture group and tutorial', async (t) => {
     await slot(offeringDoc, 'Tutorial', 22, 2, dayName, '15:45');
   }
   const query = `termId=${term._id}&major=CS&semester=5`;
+
+  // Reqs 28-29: only a Coordinator creates or updates templates
+  await t.test('create, publish and refresh refuse other roles', async () => {
+    const body = { termId: String(term._id), major: 'CS', semester: 5, tutorialGroup: 22 };
+    assert.equal((await request('POST', '/api/schedule-templates', null, body)).status, 401);
+    assert.equal((await request('POST', '/api/schedule-templates', admin, body)).status, 403);
+    assert.equal((await request('POST', '/api/schedule-templates', advisor, body)).status, 403);
+    assert.equal((await request('POST', '/api/schedule-templates', student, body)).status, 403);
+
+    const created = await request('POST', '/api/schedule-templates', coordinator, {
+      termId: String(term._id), major: 'CS', semester: 5, tutorialGroup: 8,
+    });
+    assert.equal(created.status, 201);
+    const id = created.body._id;
+    assert.equal((await request('PATCH', `/api/schedule-templates/${id}`, null, { isPublished: true })).status, 401);
+    assert.equal((await request('PATCH', `/api/schedule-templates/${id}`, admin, { isPublished: true })).status, 403);
+    assert.equal((await request('PATCH', `/api/schedule-templates/${id}`, student, { isPublished: true })).status, 403);
+    assert.equal((await request('POST', `/api/schedule-templates/${id}/refresh`, advisor)).status, 403);
+    await ScheduleTemplate.deleteOne({ _id: id });
+  });
 
   await t.test('lists each tutorial with its lecture group, Group 1 first', async () => {
     const { status, body } = await request('GET', `/api/schedule-templates/groups?${query}`, coordinator);

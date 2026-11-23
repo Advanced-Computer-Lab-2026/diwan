@@ -76,6 +76,7 @@ export default function ExtraHoursRequestDetailPage() {
                 <div className="detail-item"><dt className="detail-label">Submitted</dt><dd className="detail-value"><time dateTime={request.createdAt}>{formatDateTime(request.createdAt)}</time></dd></div>
                 <div className="detail-item"><dt className="detail-label">Advisor note</dt><dd className="detail-value">{request.note || 'Not available'}</dd></div>
                 <div className="detail-item"><dt className="detail-label">On probation</dt><dd className="detail-value">{request.eligibility.isProbation ? 'Yes, extra hours are not allowed' : 'No'}</dd></div>
+                <div className="detail-item"><dt className="detail-label">Graduating within a year</dt><dd className="detail-value">{request.eligibility.graduatingWithinYear ? 'Yes, accepted graduation plan' : 'No'}</dd></div>
                 <div className="detail-item"><dt className="detail-label">Standard allowance</dt><dd className="detail-value">{request.eligibility.standardAllowance == null ? 'Not available' : formatCreditHours(request.eligibility.standardAllowance)}</dd></div>
                 <div className="detail-item"><dt className="detail-label">Maximum total</dt><dd className="detail-value">{request.eligibility.maximumHours == null ? 'Not available' : formatCreditHours(request.eligibility.maximumHours)}</dd></div>
                 <div className="detail-item"><dt className="detail-label">Decided by</dt><dd className="detail-value">{request.decidedBy ?? 'Not available'}</dd></div>

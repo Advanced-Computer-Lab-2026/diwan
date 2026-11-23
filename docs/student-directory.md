@@ -43,21 +43,35 @@ otherwise the next term to start, otherwise the most recently started term. When
 two terms are running, the one that started later is used. A schedule from another
 term is not substituted.
 
-With a current term, Advising Students without a schedule are Not Started. Their
-blocking step is Advisor assignment or Advisor course selection. Existing Draft,
-Ready for Student Review, and Processed schedules are mapped to their corresponding
-statuses. Normal Students are Schedule Assigned only when the current schedule is
-Processed or has a review-ready template with assigned slots; Draft is not assignment.
-Missing source data is displayed as Not available, never as a completed action.
+Status is derived on every read by `getWorkflowStatus` in
+`services/student-workflow.js` from the current-term schedule and the append-only
+`StudentWorkflowEvent` rows (AGENTS.md section 8). It is never stored.
 
-Swap, change-request, approval, payment, deferral, and reopening workflow sources
-do not exist yet. Their statuses are not fabricated or advertised as supported
-filter choices. The API accepts canonical requirement-6 workflow filters, but
-unsupported states currently return no matches. Full requirement-6 workflow
-coverage remains incomplete until those features provide authoritative records.
+- Normal Students: Not Assigned without a schedule; Schedule Assigned once the schedule
+  is Processed or has a review-ready template with assigned slots (Draft is not
+  assignment); then Swap Request Open, Swap Completed, Swap Withdrawn or Swap Expired
+  from the latest swap request. An open request past the swap deadline day reads as
+  Swap Expired.
+- Advising Students: Not Started without a schedule, then Draft, Ready for Student
+  Review, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred
+  to Next Installment, Ready to Process, Processed and Reopened. Precedence is Processed,
+  Reopened, Change Request Pending, Pending Approval, Awaiting Payment Choice, Deferred,
+  then the schedule's own state. Decision: a Ready for Student Review schedule becomes
+  Ready to Process once the advising deadline day has passed (student review and
+  slot-change requests close then). Reopened lasts until the draft is validated again.
 
-Last update is the latest student creation/update or relevant current-term schedule
-update. Student-record timestamps include authentication/password-reset changes.
+Blocking steps: Coordinator must assign a group, Swap acceptance by a matching student,
+Advisor assignment, Advisor course selection, Student review, Slot-change decision,
+Coordinator approval, Student payment choice, Schedule processing, None. Missing source
+data is displayed as Not available, never as a completed action.
+
+Pending request types (req 52) are read from the request collections: pending
+slot-change, extra-hours and mandatory-course-removal requests and extra-hours payment
+choices in the current term, pending exit-exam requests, and open swap requests before
+the swap deadline. Options list only the types of the student types in scope.
+
+Last update is the latest student creation/update, current-term schedule update or
+current-term workflow event. Student-record timestamps include authentication/password-reset changes.
 API timestamps are UTC ISO strings; the UI formats them explicitly in Africa/Cairo,
 including daylight-saving adjustments.
 
@@ -77,11 +91,11 @@ do not expose passwords, reset codes, wallet balances, or assignment history.
 | `advisor` | Advisor ObjectId, `me` (advisors only), or `unassigned` |
 | `major` | `CS`, `DMET`, `undeclared` |
 | `advisingReason` | `probation`, `failedCourses`, `unattendedCourses`, `undeclaredMajor`, `transfer` |
-| `pendingRequestType` | `none` |
+| `pendingRequestType` | `slotChange`, `extraHours`, `mandatoryCourseRemoval`, `paymentChoice`, `exitExam`, `swap`, `none` |
 | `currentSemester` | Positive integer |
 | `academicStanding` | `Good`, `Probation`, `not-available` |
 | `workflowStatus` | Canonical requirement-6 label or `not-available` |
-| `blockingStep` | `Advisor assignment`, `Advisor course selection`, `Student review`, `None`, `not-available` |
+| `blockingStep` | A blocking-step label above, or `not-available` |
 | `accountStatus` | `active`, `inactive` |
 | `page` | Positive integer; defaults to 1 |
 

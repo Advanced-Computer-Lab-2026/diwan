@@ -85,7 +85,7 @@ Use these paths and file names. "New" means not yet created; if it exists when y
 | Reqs | Feature | API | Server | Client |
 | --- | --- | --- | --- | --- |
 | 24 | Duplicate offerings | `/api/course-offerings/duplicate` | `course-offering-*` | `course-offerings-page.jsx` |
-| 34–39 | Whole-schedule swaps | `/api/swaps` | `swap-*` (exist); new `models/swap-request.js` | `swap-groups-page.jsx`; new `swap-requests-page.jsx` |
+| 34–39 | Whole-schedule swaps | `/api/swaps` | `swap-*`, `models/swap-request.js` | `swap-groups-page.jsx` with `components/swap-request-lists.jsx` |
 | 40–48 | Slot-change requests | `/api/slot-change-requests` | new `slot-change-request` model, validators, route, controller | new service and pages |
 | 59–60, 62–63, 70–82 | Advising schedule builder | `/api/advising-schedules` | new `advising-schedule-*`; reuses `StudentSchedule` | new `advising-schedule-page.jsx` |
 | 64–69 | Mandatory-course removals | `/api/mandatory-course-removals` | new `models/mandatory-course-removal.js` | extends `mandatory-courses-panel.jsx` |
@@ -97,7 +97,7 @@ Use these paths and file names. "New" means not yet created; if it exists when y
 | 117, 119–120 | Notifications | none | call the `notify<Event>` functions in `utils/notifications.js` (exist) | `notifications-page.jsx` |
 | 118 | Probation warning | `/api/semester-gpas` (exists) | `semester-gpa-*`, `utils/probation.js` | `semester-gpa-panel.jsx` on student details |
 | 121 | Advising-deadline reminders | none | `services/advising-reminders.js` (exists, runs hourly) | `notifications-page.jsx` |
-| 122 | Pending-work dashboard | `/api/workflow-dashboard` | reads `services/student-workflow.js` | new `workflow-dashboard-page.jsx` |
+| 122 | Pending-work dashboard (not built; `plannedModules` placeholder) | `/api/workflow-dashboard` | reuse `loadDirectoryRows` | new `workflow-dashboard-page.jsx` |
 | 123–126 | Schedule activity history | `/api/schedule-activity` | new `models/schedule-activity.js` | new `schedule-activity-page.jsx` |
 
 One rule, one function, one file. Import it; never re-implement a rule. If missing, create it here
@@ -112,17 +112,18 @@ with a unit test beside it:
 | Seats | `server/utils/seats.js` | `takeSeats(slotIds)`, `releaseSeats(slotIds)` |
 | Clashes | `server/utils/slot-clash.js` | `findSessionClash`, `findRoomClashes`, `findScheduleClashes` |
 | Mandatory candidates | `server/utils/mandatory-courses.js` | `mandatoryCandidates`, `candidateDto` |
-| Credit-hour allowance (new) | `server/utils/credit-hours.js` | `getStandardAllowance(semester)`, `getAllowance(student)` |
-| Extra-hours limit and price (new) | `server/utils/extra-hours-pricing.js` | `getExtraHoursLimit`, `priceExtraHours` |
-| Bachelor eligibility (new) | `server/utils/bachelor-eligibility.js` | `isBachelorEligible(records, courses)` |
-| Course eligibility for a term (new) | `server/utils/course-eligibility.js` | `getEligibleCourses` |
+| Credit-hour allowance | `server/utils/credit-hours.js` | `getStandardAllowance(semester)`, `getAllowance(student)` |
+| Extra-hours limit and price | `server/utils/extra-hours-pricing.js` | `getExtraHoursLimit`, `priceExtraHours` |
+| Bachelor eligibility and companions | `server/utils/bachelor-project.js` | `bachelorEligibility({ major, courses, records })`, `bachelorCompanions(courses)` |
+| Course eligibility for a term | `server/utils/eligible-courses.js` | `getEligibleCourses` |
 | Notifications for reqs 117–121 (in-app; important ones also emailed) | `server/utils/notifications.js` | `notifySwapRequestOpened`, `notifySlotChangeDecided`, `notifyExtraHoursRequested`, ... |
 | Notification wording | `server/utils/notification-messages.js` | `MESSAGES` |
 | Probation and semester order | `server/utils/probation.js` | `isProbationGpa`, `probationStreak`, `isProbationWarningDue` |
 | Low-level in-app notification (and its email, if important) | `server/utils/notify.js` | `notify(userId, message, { email: subject, link })` |
 | Notification email and which ones are emailed | `server/utils/notification-emails.js` | `emailNotification(userId, subject, message, link)` |
 | Low-level email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
-| GUC teaching slots (client) | `client/src/config/guc-slots.js` | `GUC_SLOTS`, `gucSlotFor`, `formatTimeRange` |
+| GUC teaching slots and week days (client) | `client/src/components/weekly-grid.jsx` | `PERIODS`, `DAYS` |
+| Workflow status, blocking step, pending request types (reqs 6, 52, 122) | `server/utils/student-directory.js` (rules in `services/student-workflow.js`) | `loadDirectoryRows(scope, term)`, `PENDING_REQUEST_TYPES` |
 | Client formats | `client/src/utils/format.js` | `formatDate`, `formatDateTime`, `formatEgp`, `formatCreditHours` |
 | Client status badge | `client/src/components/status-badge.jsx` | `StatusBadge` |
 
@@ -272,7 +273,7 @@ with a unit test beside it:
 
 Never stored or set by hand. `StudentSchedule.status` is only `Draft`, `Ready for Student Review`,
 `Processed`. Every other step is an append-only `StudentWorkflowEvent` written after the main write,
-read by `getWorkflowStatus(student, schedule, getWorkflowContext(events, schedule))`:
+read by `getWorkflowStatus(student, schedule, getWorkflowContext(events, schedule, term))`:
 
 | Action | `scope` | `state` | `referenceId` |
 | --- | --- | --- | --- |
@@ -284,9 +285,16 @@ read by `getWorkflowStatus(student, schedule, getWorkflowContext(events, schedul
 | Processed schedule reopened | `scheduleLifecycle` | `Reopened` | `null` |
 
 Graduation plans and exit exams write no events; the dashboard reads their collections. New
-`scope`/`state` values only in a separate small PR. The directory still uses
-`getSprintOneWorkflowStages`; do not change it as a side effect. `StudentWorkflowEvent` is not yet in
-`models/index.js`; the first feature that writes events adds it.
+`scope`/`state` values only in a separate small PR. The statuses per student type are
+`WORKFLOW_STATUSES` and the blocking-step labels are `BLOCKING_STEPS`, both in
+`services/student-workflow.js`. `getWorkflowContext(events, schedule, term)` also takes the term: an
+open swap past the swap deadline day reads as `Swap Expired`, and a `Ready for Student Review`
+schedule reads as `Ready to Process` once the advising deadline day has passed. The student
+directory (reqs 6, 50–53) and the session's `workflowStatus` read it through `loadDirectoryRows` in
+`utils/student-directory.js`, which also derives each student's pending request types (req 52).
+Reuse that loader; never compute status another way. Nothing writes the model's `studentReview`
+scope or the `validation` state `Invalid`; no requirement has a student review action, so do not
+add one to reach `Ready to Process`.
 
 ## 9. Frontend and UI theme
 
@@ -319,7 +327,8 @@ Graduation plans and exit exams write no events; the dashboard reads their colle
   `--text`, `--muted`, `--border`, `--warning`, `--warning-light`, `--danger`; never `--gold` or hex),
   spacing `--space-1`…`--space-7` only, font sizes 10–13 px and radii as in `app.css`. Feature CSS in
   `styles/<feature>.css`, classes prefixed with the feature, one rule per line, responsive at 850 and
-  600 px. `button-danger` lives in `catalogue.css` / `advisors.css`. Headings: `h1` only via
+  600 px. `button-danger` lives in `catalogue.css`, `advisors.css`, `confirmation-dialog.css` and
+  `course-offerings.css`. Headings: `h1` only via
   `PageHeading`, `h2` panel title, `h3` sub-title. Course codes:
   `<span className="course-code">`.
 - **Buttons:** at most one `button-primary` per panel and per heading, placed last;
@@ -378,4 +387,7 @@ URL filters `student-directory-page.jsx`; form `term-form-page.jsx`; confirmatio
   `utils/scheduling-preferences.js`); use `isDeadlineOpen`.
 - The directory shows missing-GPA standing as `Not available`; the model virtual returns `Good`.
 - Older pages format dates and color badges locally; new pages use `format.js` and `StatusBadge`.
-- `.button-danger` is duplicated in `catalogue.css` and `advisors.css`.
+- `.button-danger` is duplicated in `catalogue.css`, `advisors.css`, `confirmation-dialog.css` and
+  `course-offerings.css`.
+- The student directory (`GET /api/students`) returns `{ students, total, page, pageSize,
+  filterOptions, term }`, not `items`; newer lists use `items`.
