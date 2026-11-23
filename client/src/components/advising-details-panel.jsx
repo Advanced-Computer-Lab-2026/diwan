@@ -33,7 +33,11 @@ export default function AdvisingDetailsPanel({ studentId }) {
             </div>
             <div className="detail-item">
               <dt className="detail-label">Schedule status</dt>
-              <dd className="detail-value">{data.scheduleStatus ?? 'Not available'}</dd>
+              <dd className="detail-value">
+                {data.scheduleStatus ?? 'Not available'}
+                {/* The term being advised, which can differ from the term that is running */}
+                {data.scheduleTerm && <span className="muted advising-details-note">{data.scheduleTerm.season} {data.scheduleTerm.academicYear} schedule</span>}
+              </dd>
             </div>
             <div className="detail-item">
               <dt className="detail-label">Bachelor-project eligibility</dt>

@@ -4,7 +4,8 @@ import Student from '../models/student.js';
 import AppError from '../utils/app-error.js';
 import { bachelorEligibility } from '../utils/bachelor-project.js';
 import { getAllowance } from '../utils/credit-hours.js';
-import { workflowStatusFor } from '../utils/student-directory.js';
+import { advisingTerm } from '../utils/scheduling-preferences.js';
+import { loadDirectoryRows } from '../utils/student-directory.js';
 
 // Req 59
 export const getAdvisingDetails = async (req, res) => {
@@ -14,15 +15,16 @@ export const getAdvisingDetails = async (req, res) => {
   }).lean();
   if (!student) throw new AppError(404, 'Advising student not found');
 
-  const [courses, records, workflowStatus] = await Promise.all([
+  const [courses, records, term] = await Promise.all([
     Course.find().select('code name creditHours type studyPlan').lean(),
     AcademicRecord.find({ studentId: student._id })
       .select('courseId academicYear season result grade')
       .lean(),
-    // Req 59: derived from the draft, pending approvals, settlement and processing (never stored),
-    // the same status the student list and the details page show
-    workflowStatusFor(student._id),
+    advisingTerm(),
   ]);
+  // Req 59: the status of the schedule being advised, derived from its draft, pending approvals,
+  // settlement and processing (never stored), with the same rules as the student list
+  const [row] = term ? await loadDirectoryRows({ _id: student._id }, term) : [];
 
   const academicStanding = student.gpa == null
     ? 'Not available'
@@ -40,7 +42,8 @@ export const getAdvisingDetails = async (req, res) => {
     },
     advisingReasons: student.advisingReasons ?? [],
     creditHours: getAllowance(student),
-    scheduleStatus: workflowStatus ?? 'Not Started',
+    scheduleStatus: row?.workflowStatus ?? 'Not Started',
+    scheduleTerm: term ? { season: term.season, academicYear: term.academicYear } : null,
     bachelorEligibility: bachelorEligibility({
       major: student.major,
       courses,

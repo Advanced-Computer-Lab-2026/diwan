@@ -73,6 +73,7 @@ describe('advising details Req 59', () => {
         advisingReasons: ['probation'],
         creditHours: 23,
         scheduleStatus: 'Reopened',
+        scheduleTerm: { season: 'Spring', academicYear: '2026/2027' },
         bachelorEligibility: { eligible: true, reasons: [], failedCourses: [], incompleteCourses: [], englishIncomplete: [] },
       }),
     });
@@ -80,6 +81,7 @@ describe('advising details Req 59', () => {
     expect(await screen.findByText('23 credit hours')).toBeInTheDocument();
     expect(screen.getByText('Probation: 25% fewer hours than the standard allowance, and no increase')).toBeInTheDocument();
     expect(screen.getByText('Reopened')).toBeInTheDocument();
+    expect(screen.getByText('Spring 2026/2027 schedule')).toBeInTheDocument();
   });
 
   it('shows not eligible and missing fallbacks', async () => {

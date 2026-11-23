@@ -153,6 +153,8 @@ test('advising details API', async (t) => {
     // A reopened schedule is stored as Draft, but its status is Reopened until it is marked ready again
     await StudentWorkflowEvent.create({ studentId: student._id, termId: term._id, scope: 'scheduleLifecycle', state: 'Reopened' });
     assert.equal((await details()).body.scheduleStatus, 'Reopened');
+    // The status belongs to the term being advised, which the response names
+    assert.deepEqual((await details()).body.scheduleTerm, { season: term.season, academicYear: term.academicYear });
     // A pending approval wins over the reopened draft once the draft is ready again
     await StudentWorkflowEvent.create({ studentId: student._id, termId: term._id, scope: 'validation', state: 'Valid' });
     await StudentSchedule.updateOne({ studentId: student._id, termId: term._id }, { $set: { status: 'Ready for Student Review' } });
