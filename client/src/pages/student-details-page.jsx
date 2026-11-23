@@ -10,13 +10,11 @@ import BachelorProjectPanel from '../components/bachelor-project-panel.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { updateAccountStatus } from '../services/user-account-service.js';
 import SavedDraftsPanel from '../components/saved-drafts-panel.jsx';
+import AdvisingDetailsPanel from '../components/advising-details-panel.jsx';
 import ScheduleActivityPanel from '../components/schedule-activity-panel.jsx';
 import SemesterGpaPanel from '../components/semester-gpa-panel.jsx';
+import { formatAdvisingReasons } from '../utils/format.js';
 
-const ADVISING_REASON_LABELS = {
-  probation: 'Probation', failedCourses: 'Failed courses', unattendedCourses: 'Unattended courses',
-  undeclaredMajor: 'Undeclared major', transfer: 'Transfer',
-};
 
 export default function StudentDetailsPage() {
   const { user } = useAuth();
@@ -55,7 +53,7 @@ export default function StudentDetailsPage() {
     'Student type': student.studentType, Major: student.major ?? 'Undeclared',
     'Current semester': student.currentSemester ?? 'Not available', 'Assigned advisor': advisorLabel(student),
     ...(isAdvisingStudent ? { 'Advising reasons': (student.advisingReasons ?? []).length
-      ? student.advisingReasons.map((reason) => ADVISING_REASON_LABELS[reason] ?? reason).join(', ')
+      ? formatAdvisingReasons(student.advisingReasons)
       : 'None recorded' } : {}),
     'Academic standing': student.academicStanding ?? 'Not available', 'Account status': student.accountStatus,
     'Workflow status': student.workflowStatus ?? 'Not available', 'Blocking step': student.blockingStep ?? 'Not available',
@@ -79,6 +77,7 @@ export default function StudentDetailsPage() {
         {['advisor', 'coordinator'].includes(user.role) && student.studentType === 'Advising' && <SchedulingPreferencesPanel studentId={student.studentId} />}
         {canAdvise && <BachelorProjectPanel key={student.studentId} studentId={student.studentId} onSaved={() => setDraftRefresh((current) => current + 1)} />}
         {canAdvise && <SavedDraftsPanel key={`saved-drafts:${student.studentId}:${draftRefresh}`} studentId={student.studentId} returnTo={returnTo} />}
+        {['advisor', 'coordinator', 'administrator'].includes(user.role) && isAdvisingStudent && <AdvisingDetailsPanel studentId={student.studentId} />}
         {canSeeActivity && <ScheduleActivityPanel studentId={student.studentId} />}
         {user.role === 'administrator' && <SemesterGpaPanel studentId={student.studentId} onSaved={(result) => setStandingChange({ resource: data, academicStanding: result.student.academicStanding })} />}
       </>}

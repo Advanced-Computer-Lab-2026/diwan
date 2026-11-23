@@ -34,6 +34,7 @@ import scheduleActivityRoutes from './routes/schedule-activity-routes.js';
 import graduationPlanRoutes from './routes/graduation-plan-routes.js';
 import lecturePairingRoutes from './routes/lecture-pairing-routes.js';
 import calendarRoutes from './routes/calendar-routes.js';
+import advisingDetailsRoutes from './routes/advising-details-routes.js';
 
 const app = express();
 
@@ -81,4 +82,5 @@ app.use('/api/schedule-activity', scheduleActivityRoutes);
 app.use('/api/graduation-plans', graduationPlanRoutes);
 app.use('/api/lecture-pairings', lecturePairingRoutes);
 app.use('/api/calendar', calendarRoutes);
+app.use('/api/advising-schedules', advisingDetailsRoutes);
 export default app;

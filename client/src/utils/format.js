@@ -24,3 +24,13 @@ export const formatGroupName = ({ lectureGroup, tutorialGroup }) =>
 
 // "1 student", "3 students": a count with the right plural (wording review item 3)
 export const formatCount = (count, singular, plural = `${singular}s`) => `${count} ${Number(count) === 1 ? singular : plural}`;
+
+// Req 59: the five advising reasons, worded as in the requirement
+export const ADVISING_REASON_LABELS = Object.freeze({
+  probation: 'Probation',
+  failedCourses: 'More than two failed courses in a season',
+  unattendedCourses: 'Unattended courses',
+  undeclaredMajor: 'Undeclared CS or DMET major',
+  transfer: 'Transfer from another major or university',
+});
+export const formatAdvisingReasons = (reasons) => (reasons ?? []).map((reason) => ADVISING_REASON_LABELS[reason] ?? reason).join(', ');
