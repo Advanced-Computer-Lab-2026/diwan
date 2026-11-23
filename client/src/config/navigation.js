@@ -2,9 +2,7 @@ import { Clock, ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays,
 
 const academicStaff = ['advisor', 'coordinator'];
 
-export const plannedModules = [
-  { id: 'workflow', title: 'Pending work', icon: LayoutDashboard, roles: ['coordinator'], description: 'The coordinator workflow dashboard will show system-derived blocking steps and requests awaiting action.' },
-];
+export const plannedModules = [];
 
 // The sidebar prints a heading whenever the section changes, so each section is
 // listed here once, in the order it should appear.
@@ -42,6 +40,7 @@ export function getNavigation(user) {
       { to: '/schedule-templates', title: 'Schedule templates', icon: CalendarRange, section: 'Scheduling' },
       { to: '/mandatory-course-removals', title: 'Mandatory-course removals', icon: ListChecks, section: 'Requests' },
       { to: '/schedule-activity', title: 'Schedule activity', icon: CalendarCheck, section: 'Scheduling' },
+      { to: '/workflow-dashboard', title: 'Pending work', icon: LayoutDashboard, section: 'Workspace' },
       { to: '/lecture-pairings', title: 'Lecture pairing', icon: CalendarRange, section: 'Scheduling' },
     );
   }

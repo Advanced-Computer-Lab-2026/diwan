@@ -16,7 +16,10 @@ export function FilterBar({ search, onSearch, searchLabel = 'Search', placeholde
         <div className="filter-select" key={filter.key}>
           <label htmlFor={`${id}-${filter.key}`}>{filter.label}</label>
           <select id={`${id}-${filter.key}`} value={filter.value} onChange={(event) => onFilterChange(filter.key, event.target.value)}>
-            {filter.options.map((option) => <option key={option.value} value={option.value}>{option.label}</option>)}
+            {/* An option may be a labelled group ({ group, options }) shown as a section of the list */}
+            {filter.options.map((option) => (option.group
+              ? <optgroup key={option.group} label={option.group}>{option.options.map((item) => <option key={item.value} value={item.value}>{item.label}</option>)}</optgroup>
+              : <option key={option.value} value={option.value}>{option.label}</option>))}
           </select>
         </div>
       ))}

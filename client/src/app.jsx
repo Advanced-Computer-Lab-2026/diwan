@@ -1,6 +1,6 @@
 import { Navigate, Outlet, Route, Routes, useParams, useSearchParams } from 'react-router-dom';
 import { useAuth } from './context/auth-context.jsx';
-import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory, canViewWallet } from './services/access.js';
+import { canViewAcademicHistory, canViewStudentDetails, canViewStudentDirectory, canViewWallet, canViewWorkflowDashboard } from './services/access.js';
 import { ResourceState } from './components/resource-state.jsx';
 import AppShell from './components/app-shell.jsx';
 import WeeklySchedulePage from './pages/weekly-schedule-page.jsx';
@@ -62,6 +62,7 @@ import GraduationPlansPage from './pages/graduation-plans-page.jsx';
 import GraduationPlanDetailPage from './pages/graduation-plan-detail-page.jsx';
 import GraduationPlanFormPage from './pages/graduation-plan-form-page.jsx';
 import MyGraduationPlanPage from './pages/my-graduation-plan-page.jsx';
+import WorkflowDashboardPage from './pages/workflow-dashboard-page.jsx';
 import TermDetailPage from './pages/term-detail-page.jsx';
 import LecturePairingsPage from './pages/lecture-pairings-page.jsx';
 import LecturePairingDetailPage from './pages/lecture-pairing-detail-page.jsx';
@@ -86,6 +87,11 @@ function DirectoryGuard() {
 function RoleGuard({ roles }) {
   const { user } = useAuth();
   return roles.includes(user.role) ? <Outlet /> : <StatusPage denied />;
+}
+
+function WorkflowDashboardGuard() {
+  const { user } = useAuth();
+  return canViewWorkflowDashboard(user) ? <WorkflowDashboardPage /> : <StatusPage denied />;
 }
 
 function WalletGuard() {
@@ -155,6 +161,7 @@ export default function App() {
               <Route path="mandatory-course-removals/:removalId" element={<MandatoryCourseRemovalDetailPage />} />
               <Route path="exit-exam-requests" element={<ExitExamRequestsPage />} />
               <Route path="exit-exam-requests/:requestId" element={<ExitExamRequestDetailPage />} />
+              <Route path="workflow-dashboard" element={<WorkflowDashboardGuard />} />
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
