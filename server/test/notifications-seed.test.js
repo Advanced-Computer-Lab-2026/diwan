@@ -84,10 +84,11 @@ test('seeded notifications open their records', { timeout: 180000 }, async (t) =
   const base = `http://127.0.0.1:${server.address().port}/api`;
   const Notification = mongoose.model('Notification');
   const User = mongoose.model('User');
-  // Req 121: what the server sends on its first start after seeding (emails print to the console without SMTP)
+  // Req 121: seed already wrote in-app reminders and claimed AdvisingReminder rows, so the hourly
+  // job (and a first server start) must not email anyone for the same 7-day reminder
   t.mock.method(console, 'log', () => {});
   const { sendAdvisingReminders } = await import('../services/advising-reminders.js');
-  await sendAdvisingReminders();
+  assert.equal(await sendAdvisingReminders(), 0, 'seeded deadline reminders are claimed; no emails on start');
 
   assert.deepEqual(Object.keys(TYPE_PATTERNS).sort(), Object.keys(MESSAGES).sort(), 'every notification type has a pattern');
   const messages = (await Notification.find().select('message').lean()).map(({ message }) => message);

@@ -22,4 +22,13 @@ export const semesterGpas = [
   // Good standing
   { studentId: '58-18101', yearsAgo: 1, season: 'Spring', gpa: 2.5 },
   { studentId: '58-18101', yearsAgo: 1, season: 'Summer', gpa: 2.3 },
+  // Rania's semester-11 showcase students (latest matches users.js GPA)
+  { studentId: '58-18201', yearsAgo: 1, season: 'Winter', gpa: 2.5 },
+  { studentId: '58-18201', yearsAgo: 1, season: 'Spring', gpa: 2.4 },
+  { studentId: '58-18202', yearsAgo: 1, season: 'Winter', gpa: 2.6 },
+  { studentId: '58-18202', yearsAgo: 1, season: 'Spring', gpa: 2.4 },
+  { studentId: '58-18203', yearsAgo: 1, season: 'Winter', gpa: 2.5 },
+  { studentId: '58-18203', yearsAgo: 1, season: 'Spring', gpa: 2.3 },
+  { studentId: '58-18204', yearsAgo: 1, season: 'Winter', gpa: 2.2 },
+  { studentId: '58-18204', yearsAgo: 1, season: 'Spring', gpa: 2.1 },
 ];

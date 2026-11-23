@@ -97,7 +97,7 @@ test('swap request seed and reset work end to end', async (t) => {
   ]);
 
   await seedSchedules({ adminId: admin._id, coordinatorId: coordinator._id });
-  assert.match(await seedSwapRequests({ coordinatorId: coordinator._id }), /9 swap requests/);
+  assert.match(await seedSwapRequests({ coordinatorId: coordinator._id }), /10 swap requests/);
 
   const groupNow = async (studentId) => (await get('/api/swaps/eligible-groups', studentId)).body.currentGroup.tutorialGroup;
   const openFor = async (studentId) => (await get('/api/swaps/open', studentId)).body.items
@@ -124,6 +124,7 @@ test('swap request seed and reset work end to end', async (t) => {
     assert.deepEqual(await historyOf('64-18125'), ['Withdrawn'], 'H: Hassan');
     assert.deepEqual(await historyOf('64-10972'), ['Expired'], 'H: Malak');
     assert.equal((await get('/api/swaps/eligible-groups', '67-10112')).status, 404, 'I: Ali');
+    assert.deepEqual(await historyOf('64-18105'), ['Completed', 'Expired', 'Withdrawn'], 'J: Asser history');
     await assertSeatsMatch();
   };
 
@@ -160,10 +161,10 @@ test('swap request seed and reset work end to end', async (t) => {
   await t.test('npm run seed:swaps puts everything back, and can run again', async () => {
     const omarsRequest = (await get('/api/swaps/me', '64-18106')).body.items[0];
     await call('PATCH', `/api/swaps/me/${omarsRequest.id}/withdraw`, '64-18106');
-    assert.match(await resetSwapRequests(), /Reset swap data: 9 swap requests/);
+    assert.match(await resetSwapRequests(), /Reset swap data: 10 swap requests/);
     await assertScenarios();
     const notifications = await Notification.countDocuments();
-    assert.match(await resetSwapRequests(), /9 swap requests/);
+    assert.match(await resetSwapRequests(), /10 swap requests/);
     assert.equal(await Notification.countDocuments(), notifications, 'a reset replaces the swap notifications, never doubles them');
     await assertScenarios();
     assert.equal(await SwapRequest.countDocuments(), swapRequests.length);

@@ -42,6 +42,8 @@ import { seedSlotChangeRequests } from './slot-change-requests-seed.js';
 import { seedScheduleActivity } from './schedule-activity-seed.js';
 import { seedGraduationPlans } from './graduation-plans-seed.js';
 import { seedScheduleLifecycle } from './schedule-lifecycle-seed.js';
+import { seedOfferingDuplication } from './offering-duplication-seed.js';
+import { seedFutureTerms } from './future-terms-seed.js';
 
 dotenv.config();
 
@@ -70,7 +72,8 @@ const seed = async () => {
 
   if (!(await AcademicTerm.countDocuments())) {
     const now = new Date();
-    // Req 121: 7 days away, so the first server start after seeding sends the 7-day reminders and advising stays open for a week
+    // Req 121: 7 days away so advising stays open a week; notifications-seed writes the in-app
+    // reminders and claims AdvisingReminder rows (no emails on seed or first server start)
     const springDeadline = new Date(now.getTime() + 7 * 86400000);
     const winterStart = new Date(now.getFullYear(), 10, 1);
     const winterEnd = new Date(now.getFullYear() + 1, 0, 31);
@@ -93,29 +96,54 @@ const seed = async () => {
   }
 
   const advisorDocs = await Advisor.insertMany(
-    advisors.map((advisor) => ({
+    advisors.map(({ wasRemoved = false, ...advisor }) => ({
       ...advisor,
       passwordHash,
-      addedBy: advisor.inAdvisingSystem ? coordinatorDoc._id : null,
-      addedAt: advisor.inAdvisingSystem ? new Date() : null,
+      // wasRemoved: added then removed (addedBy stays); Heba was never added
+      addedBy: advisor.inAdvisingSystem || wasRemoved ? coordinatorDoc._id : null,
+      addedAt: advisor.inAdvisingSystem || wasRemoved ? new Date(Date.now() - 90 * 86400000) : null,
     }))
   );
   const advisorIdByEmail = new Map(advisorDocs.map((advisor) => [advisor.email, advisor._id]));
 
-  // 4. Students. advisorEmail in the data becomes the advisor's real _id
+  // 4. Students. advisorEmail in the data becomes the advisor's real _id.
+  // previousAdvisorEmail / advisorRemoved build reassignment and removal history (reqs 12, 14).
   await Student.insertMany(
-    advisingStudents.map(({ advisorEmail, ...student }) => {
+    advisingStudents.map(({
+      advisorEmail, previousAdvisorEmail = null, advisorRemoved = false, ...student
+    }) => {
       const advisorId = advisorEmail ? advisorIdByEmail.get(advisorEmail) : null;
       if (advisorEmail && !advisorId) {
         throw new Error(`${student.fullName}: no advisor with email ${advisorEmail}`);
+      }
+      const previousAdvisorId = previousAdvisorEmail ? advisorIdByEmail.get(previousAdvisorEmail) : null;
+      if (previousAdvisorEmail && !previousAdvisorId) {
+        throw new Error(`${student.fullName}: no previous advisor with email ${previousAdvisorEmail}`);
+      }
+      const assignedAt = new Date(Date.now() - 60 * 86400000);
+      const reassignedAt = new Date(Date.now() - 20 * 86400000);
+      const removedAt = new Date(Date.now() - 10 * 86400000);
+      let advisorHistory = [];
+      if (previousAdvisorId && advisorId) {
+        advisorHistory = [
+          { advisorId: previousAdvisorId, assignedBy: coordinatorDoc._id, assignedAt, endedAt: reassignedAt, endReason: 'reassigned' },
+          { advisorId, assignedBy: coordinatorDoc._id, assignedAt: reassignedAt },
+        ];
+      } else if (previousAdvisorId && advisorRemoved) {
+        advisorHistory = [
+          { advisorId: previousAdvisorId, assignedBy: coordinatorDoc._id, assignedAt, endedAt: removedAt, endReason: 'advisorRemoved' },
+        ];
+      } else if (advisorId) {
+        advisorHistory = [{ advisorId, assignedBy: coordinatorDoc._id, assignedAt }];
       }
       return {
         ...student,
         studentType: 'Advising',
         passwordHash,
         advisorId,
-        assignedBy: advisorId ? coordinatorDoc._id : null,
-        advisorHistory: advisorId ? [{ advisorId, assignedBy: coordinatorDoc._id }] : [],
+        assignedBy: advisorId || previousAdvisorId ? coordinatorDoc._id : null,
+        advisorRemovedAt: advisorRemoved ? removedAt : null,
+        advisorHistory,
       };
     })
   );
@@ -199,8 +227,11 @@ const seed = async () => {
   console.log(await seedSwapRequests({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedSlotChangeRequests({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedScheduleActivity({ termId: springTerm._id }));
+  // After every seed that picks the latest Winter, before graduation plans need the next terms
+  console.log(await seedFutureTerms({ adminId: adminDoc._id }));
   console.log(await seedGraduationPlans({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedScheduleLifecycle({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
+  console.log(await seedOfferingDuplication({ adminId: adminDoc._id }));
   // 9. Notifications (reqs 5, 117-121), built from the records seeded above
   console.log(await seedNotifications());
 };
