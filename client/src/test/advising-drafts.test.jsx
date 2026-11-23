@@ -68,6 +68,16 @@ function mockApi({ user = advisor, studentType = 'Advising', getEligible, getDra
     if (['/api/students/PUBLIC-A', '/api/students/PUBLIC-B'].includes(path)) return response({ student: {
       ...student, studentId: path.split('/').at(-1), id: 'mongo-student', email: 'student@example.com', studentType, accountStatus: 'Active',
     }, term: null });
+    if (path.startsWith('/api/advising-schedules/') && path.endsWith('/details')) {
+      const studentId = decodeURIComponent(path.split('/').at(-2));
+      return response({
+        student: { studentId, fullName: student.fullName, major: student.major, currentSemester: student.currentSemester, academicStanding: 'Not available' },
+        advisingReasons: [],
+        creditHours: 30,
+        scheduleStatus: 'Not Started',
+        bachelorEligibility: { eligible: false },
+      });
+    }
     if (path.startsWith('/api/scheduling-preferences/students/')) return response({ preferences: { priorityOrder: [], note: '' } });
     if (path.startsWith('/api/bachelor-projects/students/')) return response({
       student: { ...student, studentId: path.split('/').at(-1) },
@@ -284,7 +294,7 @@ describe('requirements 73 and 74 advising drafts', () => {
     expect(screen.getByRole('heading', { name: 'Loading records' }).closest('[role="status"]')).toBeInTheDocument();
     await act(async () => pending.resolve(response({ message: 'Saved drafts unavailable.' }, 503)));
     expect(screen.getByRole('alert')).toHaveTextContent('Saved drafts unavailable.');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('table', { name: 'Saved drafts' });
     expect(fetch.mock.calls.filter(([path]) => path === '/api/students/PUBLIC-A')).toHaveLength(1);
     expect(reads).toBe(2);

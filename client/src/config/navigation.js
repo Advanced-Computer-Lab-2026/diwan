@@ -41,6 +41,7 @@ export function getNavigation(user) {
       { to: '/mandatory-course-removals', title: 'Mandatory-course removals', icon: ListChecks, section: 'Requests' },
       { to: '/schedule-activity', title: 'Schedule activity', icon: CalendarCheck, section: 'Scheduling' },
       { to: '/workflow-dashboard', title: 'Pending work', icon: LayoutDashboard, section: 'Workspace' },
+      { to: '/lecture-pairings', title: 'Lecture pairing', icon: CalendarRange, section: 'Scheduling' },
     );
   }
   if (user.role === 'administrator') {

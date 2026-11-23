@@ -278,7 +278,8 @@ test('graduation plan API', async (t) => {
     const mine = await call('GET', '/api/graduation-plans/me', student);
     assert.equal(mine.status, 200);
     assert.equal(mine.body.plan.entries.length, 3);
-    assert.ok(await Notification.exists({ userId: student._id, message: 'Your graduation plan was accepted.' }));
+    assert.ok(await Notification.exists({ userId: student._id, message: /^Your graduation plan was accepted\./, link: '/my-graduation-plan' }));
+    assert.ok(await Notification.exists({ userId: laila._id, message: /graduation plan for .* was accepted/ }));
     assert.equal((await decide(plan, 'Rejected')).status, 409);
   });
 
@@ -287,10 +288,14 @@ test('graduation plan API', async (t) => {
     const rejected = await decide(plan, 'Rejected', 'Move CSEN 603 to Summer.');
     assert.equal(rejected.body.plan.status, 'Draft');
     assert.equal(rejected.body.plan.responseNote, 'Move CSEN 603 to Summer.');
-    assert.deepEqual(rejected.body.plan.history.map(({ action }) => action), ['Submitted', 'Rejected']);
+    assert.deepEqual(rejected.body.plan.history.map(({ action }) => action), ['Rejected', 'Submitted']);
     assert.equal((await call('GET', `/api/graduation-plans/${plan.id}`, coordinator)).status, 404);
     assert.equal((await call('GET', '/api/graduation-plans/me', student)).status, 404);
-    assert.ok(await Notification.exists({ userId: laila._id }));
+    // Req 117: the student only hears that it is being revised; the advisor gets the coordinator's note
+    assert.ok(await Notification.exists({ userId: student._id, message: /returned to your advisor for changes/, link: null }));
+    assert.ok(await Notification.exists({ userId: laila._id, message: /returned to you for changes.*Move CSEN 603 to Summer\./ }));
+    // Req 120: submitting asks every coordinator to decide it
+    assert.ok(await Notification.exists({ userId: coordinator._id, message: /submitted a graduation plan for/, link: `/graduation-plans/${plan.id}` }));
     // The advisor corrects and resubmits it
     assert.equal((await update(plan, validEntries(), laila)).status, 200);
     assert.equal((await submit(plan, laila)).status, 200);

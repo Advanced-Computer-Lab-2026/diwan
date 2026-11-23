@@ -141,7 +141,7 @@ describe('Password recovery', () => {
     fireEvent.change(screen.getByLabelText('GUC email'), { target: { value: 'student@example.com' } });
     fireEvent.click(screen.getByRole('button', { name: 'Send reset code' }));
     await screen.findByLabelText('Reset code');
-    expect(screen.getByRole('status')).toHaveTextContent('If this email belongs to an eligible account');
+    expect(screen.getByRole('status')).toHaveTextContent('If this email belongs to an active Diwan account');
     expect(screen.getByLabelText('Reset code')).toHaveAttribute('autocomplete', 'one-time-code');
     fillReset();
     fireEvent.click(screen.getByRole('button', { name: 'Reset password' }));
@@ -151,6 +151,24 @@ describe('Password recovery', () => {
     const reset = fetch.mock.calls.find(([url]) => url.endsWith('/reset-password'));
     expect(JSON.parse(reset[1].body)).toEqual({ email: 'student@example.com', otp: '012345', newPassword: 'new-password' });
     expect(fetch.mock.calls.some(([url]) => url.endsWith('/login'))).toBe(false);
+  });
+
+  // Sprint 1 feedback: the new password can be shown while typing it
+  it('shows and hides each new password field on its own', async () => {
+    app('/forgot-password', () => json(200, { cooldownSeconds: 60 }), null);
+    fireEvent.change(screen.getByLabelText('GUC email'), { target: { value: 'test@example.com' } });
+    fireEvent.click(screen.getByRole('button', { name: 'Send reset code' }));
+    await screen.findByLabelText('Reset code');
+    fillReset();
+    expect(screen.getByLabelText('New password')).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show new password' }));
+    expect(screen.getByLabelText('New password')).toHaveAttribute('type', 'text');
+    expect(screen.getByLabelText('New password')).toHaveValue('new-password');
+    expect(screen.getByLabelText('Confirm new password')).toHaveAttribute('type', 'password');
+    fireEvent.click(screen.getByRole('button', { name: 'Show confirmed password' }));
+    expect(screen.getByLabelText('Confirm new password')).toHaveAttribute('type', 'text');
+    fireEvent.click(screen.getByRole('button', { name: 'Hide new password' }));
+    expect(screen.getByLabelText('New password')).toHaveAttribute('type', 'password');
   });
 
   it('validates code, length and confirmation, retaining all inputs after a bad code', async () => {
@@ -293,6 +311,7 @@ describe('Shared confirmations', () => {
     let record = { ...student };
     const { fetch } = app('/students/PUBLIC-ID?returnTo=%2Fstudents%3Fmajor%3DMET%26page%3D2', (url, options) => {
       if (options.method === 'PATCH') { patches += 1; if (patches > 1) record = { ...record, accountStatus: 'Inactive' }; return json(patches === 1 ? 409 : 200, { message: patches === 1 ? 'Account protected' : 'Updated' }); }
+      if (url.startsWith('/api/semester-gpas/')) return json(200, { student: record, items: [] });
       return json(200, { student: record, term: null });
     });
     fireEvent.click(await screen.findByRole('button', { name: 'Deactivate account' }));

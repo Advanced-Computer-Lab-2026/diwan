@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowRight, Upload } from 'lucide-react';
+import { ArrowRight, ArrowUpFromLine } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
@@ -70,7 +70,7 @@ export default function FinancialRecordsPage() {
         backLabel="Back to overview"
         actions={(
           <button type="button" className="button button-primary" onClick={download} disabled={exporting || !data?.total}>
-            <Upload size={16} aria-hidden="true" />{exporting ? 'Exporting...' : 'Export records'}
+            <ArrowUpFromLine size={16} aria-hidden="true" />{exporting ? 'Exporting...' : 'Export records'}
           </button>
         )}
       />

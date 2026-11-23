@@ -8,6 +8,12 @@ export function getMySchedule(user, { signal } = {}) {
   return request('/schedules/me', { signal });
 }
 
+// Req 31: the logged-in student's schedule for one term, e.g. the next term's advising schedule a
+// notification links to (/schedule?termId=...)
+export function getMyTermSchedule(user, termId, { signal } = {}) {
+  return request(`/schedules/me?${new URLSearchParams({ termId })}`, { signal });
+}
+
 // Req 31: Advisors, Coordinators and Administrators open a student's schedule
 export function getStudentSchedule(user, studentId, { signal } = {}) {
   return request(`/schedules/students/${encodeURIComponent(studentId)}`, { signal });

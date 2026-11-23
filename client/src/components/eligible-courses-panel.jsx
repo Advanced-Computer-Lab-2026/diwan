@@ -112,10 +112,10 @@ export default function EligibleCoursesPanel({ studentId, termId, onPendingChang
     { key: 'mandatory', label: 'Classification', render: (course) => course.mandatory === null ? 'Undetermined' : course.mandatory ? 'Protected' : 'Non-mandatory' },
     { key: 'assignedSlotCount', label: 'Assigned slots' },
     { key: 'actions', label: 'Actions', render: (course) => <>
-      <button type="button" className="button button-secondary" aria-label={`Remove ${course.code ?? course.id} from draft`}
+      <button type="button" className="button button-secondary eligible-courses-row-button" aria-label={`Remove ${course.code ?? course.id} from draft`}
         disabled={!course.canRemove || !data.draft.canRemove || course.mandatory !== false || Boolean(saving) || needsReload}
         aria-busy={saving?.action === 'remove' && saving.courseId === course.id}
-        onClick={() => confirmRemoval(course)}>{saving?.action === 'remove' && saving.courseId === course.id ? 'Removing...' : 'Remove'}</button>
+        onClick={() => confirmRemoval(course)}>{saving?.action === 'remove' && saving.courseId === course.id ? 'Removing...' : 'Remove course'}</button>
       {slotsLink(course)}
       {course.blockingReasons.some((reason) => !data.draft.removalBlockingReasons.includes(reason)) && <ul>{course.blockingReasons.filter((reason) => !data.draft.removalBlockingReasons.includes(reason)).map((reason, index) => <li key={index}>{reason}</li>)}</ul>}
     </> },

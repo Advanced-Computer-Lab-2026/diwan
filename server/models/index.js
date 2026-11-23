@@ -20,6 +20,8 @@ import './student-workflow-event.js';
 import './mandatory-course-removal.js';
 import './extra-hours-request.js';
 import './exit-exam-request.js';
+import './advising-reminder.js';
+import './semester-gpa.js';
 import './payment.js';
 import './deferred-charge.js';
 import './swap-request.js';

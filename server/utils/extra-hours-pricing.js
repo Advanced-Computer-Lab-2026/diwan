@@ -1,3 +1,4 @@
+import GraduationPlan from '../models/graduation-plan.js';
 import { getAllowance, getStandardAllowance } from './credit-hours.js';
 
 const MAXIMUM_TOTAL_HOURS = 34;
@@ -7,6 +8,11 @@ const NEW_PRICE_PER_HOUR = 800;
 
 export const isProbation = ({ gpa }) => gpa != null && gpa >= 3.7;
 
+// Req 83 / 113: an Accepted graduation plan is the Coordinator's confirmation that the student can
+// finish within one year, so the 34-hour total applies instead of the +3-over-standard cap.
+export const isGraduatingWithinYear = async (studentId) =>
+  Boolean(await GraduationPlan.exists({ studentId: studentId?._id ?? studentId, status: 'Accepted' }));
+
 // Req 83: the most hours a student may reach in total. Probation students cannot get an increase.
 export const getExtraHoursLimit = ({ currentSemester, gpa }, { graduatingWithinYear = false } = {}) => {
   const standard = getStandardAllowance(currentSemester);
@@ -14,6 +20,10 @@ export const getExtraHoursLimit = ({ currentSemester, gpa }, { graduatingWithinY
   if (isProbation({ gpa })) return getAllowance({ currentSemester, gpa });
   return graduatingWithinYear ? MAXIMUM_TOTAL_HOURS : Math.min(standard + HOURS_ABOVE_STANDARD, MAXIMUM_TOTAL_HOURS);
 };
+
+// Loads the Accepted-plan flag, then applies getExtraHoursLimit
+export const getStudentExtraHoursLimit = async (student) =>
+  getExtraHoursLimit(student, { graduatingWithinYear: await isGraduatingWithinYear(student._id) });
 
 export const pricePerHour = (isRepeated) => (isRepeated ? REPEATED_PRICE_PER_HOUR : NEW_PRICE_PER_HOUR);
 

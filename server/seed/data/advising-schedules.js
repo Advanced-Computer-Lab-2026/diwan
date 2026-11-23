@@ -1,12 +1,61 @@
-// Req 62-63: the Spring offering that makes the seeded mandatory CSEN 401 selectable, and one open draft
+// Req 62-63: Spring offerings for advising drafts, Nour's settled extra-hours courses, and
+// Dalia's bachelor-project draft (req 60).
+const at = (day, startTime, endTime, room) => ({ day, startTime, endTime, room });
+
 export const offerings = [
   {
     code: 'CSEN 401',
     instructorEmail: 'amr.fathy@guc.edu.eg',
     eligibleGroups: [{ major: 'CS', semester: 4 }, { major: 'DMET', semester: 4 }],
     slots: [
-      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [{ day: 'Sunday', startTime: '08:15', endTime: '09:45', room: 'H14' }] },
-      { type: 'Lab', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: [{ day: 'Monday', startTime: '10:00', endTime: '11:30', room: 'C7.301' }] },
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Sunday', '08:15', '09:45', 'H14')] },
+      { type: 'Lab', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: [at('Monday', '10:00', '11:30', 'C7.301')] },
+    ],
+  },
+  // Nour's settled Spring courses (so Rania can assign groups on her draft)
+  {
+    code: 'CSEN 403',
+    instructorEmail: 'amr.fathy@guc.edu.eg',
+    eligibleGroups: [{ major: 'CS', semester: 4 }, { major: 'DMET', semester: 4 }],
+    slots: [
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Saturday', '10:00', '11:30', 'H13')] },
+      { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Monday', '08:15', '09:45', 'C6.201')] },
+    ],
+  },
+  {
+    code: 'DMET 601',
+    instructorEmail: 'rana.adly@guc.edu.eg',
+    eligibleGroups: [{ major: 'DMET', semester: 6 }, { major: 'CS', semester: 6 }],
+    slots: [
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Tuesday', '08:15', '09:45', 'H15')] },
+      { type: 'Lab', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: [at('Wednesday', '10:00', '11:30', 'C7.302')] },
+    ],
+  },
+  {
+    code: 'DMET 603',
+    instructorEmail: 'hesham.kamel@guc.edu.eg',
+    eligibleGroups: [{ major: 'DMET', semester: 6 }],
+    slots: [
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Thursday', '10:00', '11:30', 'H14')] },
+      { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Thursday', '13:45', '15:15', 'C6.204')] },
+    ],
+  },
+  // Bachelor companions for Dalia (req 60)
+  {
+    code: 'MNGT 601',
+    instructorEmail: 'nadia.samir@guc.edu.eg',
+    eligibleGroups: [{ major: 'CS', semester: 6 }, { major: 'DMET', semester: 6 }],
+    slots: [
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Sunday', '10:00', '11:30', 'H13')] },
+    ],
+  },
+  {
+    code: 'CSEN 1001',
+    instructorEmail: 'amr.fathy@guc.edu.eg',
+    eligibleGroups: [{ major: 'CS', semester: 10 }],
+    slots: [
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Monday', '13:45', '15:15', 'H15')] },
+      { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Wednesday', '13:45', '15:15', 'C6.206')] },
     ],
   },
 ];
@@ -16,4 +65,6 @@ export const drafts = [
   // Empty drafts so extra-hours settlement (Req 91-92) has an unprocessed schedule to activate onto
   { studentId: '61-13390', courses: [] },
   { studentId: '58-10654', courses: [] },
+  // Dalia: bachelor project + one humanities and one core companion (req 60)
+  { studentId: '58-18204', courses: ['MNGT 601', 'CSEN 1001'], bachelorProject: true },
 ];

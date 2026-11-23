@@ -4,6 +4,7 @@ import { FileDown, FileSpreadsheet } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { importCourses } from '../services/course-service.js';
+import { formatCount } from '../utils/format.js';
 import '../styles/catalogue.css';
 
 const TEMPLATE = [
@@ -57,7 +58,7 @@ export default function CourseImportPage() {
     setFormError('');
     try {
       const { data } = await importCourses(csvText);
-      const created = `${data.created} course(s) created`;
+      const created = `${formatCount(data.created, 'course')} created`;
       const updated = `${data.updated} updated`;
       navigate('/catalogue', { state: { message: `${created}, ${updated}.` } });
     } catch (error) {
@@ -140,7 +141,7 @@ export default function CourseImportPage() {
           <div className="course-form-actions">
             <Link className="button button-secondary" to="/catalogue">Cancel</Link>
             <button className="button button-primary" type="button" onClick={handleImport} disabled={status !== 'ready'}>
-              {status === 'importing' ? 'Importing...' : 'Import'}
+              {status === 'importing' ? 'Importing...' : 'Import courses'}
             </button>
           </div>
         </section>

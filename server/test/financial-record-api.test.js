@@ -170,7 +170,7 @@ test('financial record API', async (t) => {
     assert.equal(asked.body.record.canReverse, true);
     assert.equal(asked.body.record.reversal.requestedBy, 'Assigned');
     assert.equal((await askReversal(paid.request)).status, 409);
-    assert.ok(await Notification.exists({ userId: coordinator._id, message: /cancellation request/ }));
+    assert.ok(await Notification.exists({ userId: coordinator._id, message: /A refund of EGP 1,600.00/ }));
     const onRequest = await call('GET', `/api/financial-records/requests/${paid.request._id}`, advisor);
     assert.equal(onRequest.body.items[0].canReverse, true);
     assert.equal((await call('GET', `/api/financial-records/requests/${paid.request._id}`, otherAdvisor)).status, 403);
@@ -209,12 +209,18 @@ test('financial record API', async (t) => {
 
   await t.test('cancelling a deferred charge removes it without crediting the wallet', async () => {
     await askReversal(deferred.request);
+    assert.ok(await Notification.exists({ userId: coordinator._id, message: /Cancelling the deferred charge of EGP/ }));
     const { status, body } = await reverse(deferred.record, admin);
     assert.equal(status, 200);
     assert.equal(body.record.status, 'Cancelled');
     assert.equal((await Student.findById(omar._id).lean()).walletBalance, 5000);
     assert.equal(await WalletTransaction.countDocuments({ studentId: omar._id }), 0);
     assert.equal((await ExtraHoursRequest.findById(deferred.request._id).lean()).settlementStatus, 'Cancelled');
+    assert.ok(await Notification.exists({
+      userId: omar._id,
+      message: /The deferred charge of EGP .* was removed from your next installment/,
+      link: `/my-payments/${deferred.record.id}`,
+    }));
     assert.equal((await reverse(deferred.record)).status, 409);
   });
 

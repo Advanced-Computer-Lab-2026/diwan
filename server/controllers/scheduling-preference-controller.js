@@ -1,3 +1,4 @@
+import AcademicTerm from '../models/academic-term.js';
 import Student from '../models/student.js';
 import SchedulingPreference from '../models/scheduling-preference.js';
 import {
@@ -58,7 +59,10 @@ export const saveMine = async (req, res) => {
 
 export const getStudent = async (req, res) => {
   if (!/^\d+-\d+$/.test(req.params.studentId)) {
-    return res.status(400).json({ message: 'Use a public student ID' });
+    return res.status(400).json({ message: 'Enter a student ID like 64-12345.' });
+  }
+  if (req.query.termId !== undefined && !/^[a-f\d]{24}$/i.test(String(req.query.termId))) {
+    return res.status(400).json({ message: 'This link isn\'t valid.' });
   }
   if (req.user.role === 'advisor' && !req.user.inAdvisingSystem) {
     return res.status(403).json({ message: 'You do not have permission to view scheduling preferences' });
@@ -67,8 +71,16 @@ export const getStudent = async (req, res) => {
     const student = await Student.findOne({ studentId: req.params.studentId, studentType: 'Advising' })
       .select('_id studentId fullName').lean();
     if (!student) return res.status(404).json({ message: 'Advising student not found' });
-    const term = await advisingTerm();
-    const doc = await loadPreferences(student._id, term);
+    // Sprint 1 feedback: staff see preferences while viewing or updating any schedule, not only
+    // before the advising deadline. ?termId= picks the schedule's term; otherwise the open advising
+    // term, or the student's latest preferences once advising has closed.
+    let term = req.query.termId ? await AcademicTerm.findById(req.query.termId).select('_id season academicYear advisingDeadline').lean() : await advisingTerm();
+    if (req.query.termId && !term) return res.status(404).json({ message: 'Academic term not found' });
+    let doc = await loadPreferences(student._id, term);
+    if (!doc && !req.query.termId && !term) {
+      doc = await SchedulingPreference.findOne({ studentId: student._id }).sort({ updatedAt: -1 }).lean();
+      term = doc ? await AcademicTerm.findById(doc.termId).select('_id season academicYear advisingDeadline').lean() : null;
+    }
     res.status(200).json({
       student: { id: String(student._id), studentId: student.studentId, fullName: student.fullName },
       ...response(doc, term),

@@ -67,8 +67,14 @@ export const seedPayments = async ({ coordinatorId }) => {
     const amount = course.creditHours * price;
 
     const isDeferred = settlement === 'deferred';
+    const isGatewayPending = settlement === 'gateway-pending';
     const settlementStatus = {
-      'wallet-paid': 'Paid', 'gateway-paid': 'Paid', 'gateway-failed': 'Failed', 'gateway-cancelled': 'Awaiting Payment Choice', deferred: 'Deferred to Next Installment',
+      'wallet-paid': 'Paid',
+      'gateway-paid': 'Paid',
+      'gateway-failed': 'Failed',
+      'gateway-cancelled': 'Awaiting Payment Choice',
+      'gateway-pending': 'Awaiting Payment Choice',
+      deferred: 'Deferred to Next Installment',
     }[settlement];
     const request = await ExtraHoursRequest.create({
       studentId: student._id,
@@ -80,7 +86,7 @@ export const seedPayments = async ({ coordinatorId }) => {
       decidedBy: coordinatorId,
       decidedAt: at(),
       responseNote: 'Eligibility and cost confirmed.',
-      settlementOption: settlement === 'gateway-cancelled' ? null : isDeferred ? 'Next Installment' : 'Pay Now',
+      settlementOption: settlement === 'gateway-cancelled' || isGatewayPending ? null : isDeferred ? 'Next Installment' : 'Pay Now',
       settlementStatus,
       history: [
         entry('Pending', student.advisorId),
@@ -108,7 +114,14 @@ export const seedPayments = async ({ coordinatorId }) => {
     } else {
       const isWallet = settlement === 'wallet-paid';
       if (isWallet) await moveWallet(student._id, 'debit', amount, `Payment ${reference}: extra-hours request ${request._id}`);
-      const status = { 'wallet-paid': 'Paid', 'gateway-paid': 'Paid', 'gateway-failed': 'Failed', 'gateway-cancelled': 'Cancelled' }[settlement];
+      // gateway-pending: an unfinished checkout with no session, so Cancel (req 93) closes it
+      const status = {
+        'wallet-paid': 'Paid',
+        'gateway-paid': 'Paid',
+        'gateway-failed': 'Failed',
+        'gateway-cancelled': 'Cancelled',
+        'gateway-pending': 'Pending',
+      }[settlement];
       await Payment.create({
         ...shared,
         method: isWallet ? 'Wallet' : 'Gateway',

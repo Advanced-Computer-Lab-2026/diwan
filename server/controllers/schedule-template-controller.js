@@ -7,7 +7,8 @@ import StudentSchedule from '../models/student-schedule.js';
 import '../models/course.js';
 import { releaseSeats, takeSeats } from '../utils/seats.js';
 import { buildGroupSchedule, groupName } from '../utils/template-rules.js';
-import { notify } from '../utils/notify.js';
+import { notifyStudyGroupAssigned } from '../utils/notifications.js';
+import { formatCount } from '../utils/plural.js';
 
 const COURSE_FIELDS = 'code name lectureHours tutorialHours labHours';
 
@@ -46,7 +47,7 @@ const describeTemplate = async (template, currentSlots, codeOf) => {
   const name = (slot) => `${slot.offeringId?.courseId?.code ?? 'Unknown course'} ${slot.type} ${slot.groupNumber}`;
   const removed = removedSlots.map(name);
   const deleted = removedIds.length - removedSlots.length;
-  if (deleted > 0) removed.push(`${deleted} group(s) the Administrator deleted`);
+  if (deleted > 0) removed.push(`${formatCount(deleted, 'group')} the administrator deleted`);
 
   return {
     _id: template._id,
@@ -167,7 +168,7 @@ export const refreshScheduleTemplate = async (req, res) => {
   // Option A (until the PM decides): students' own schedules are copies, so don't change it under them
   const assigned = await StudentSchedule.countDocuments({ templateId: template._id });
   if (assigned > 0) {
-    return res.status(409).json({ message: `Can't update: ${assigned} student(s) are already assigned to ${groupName(template)}` });
+    return res.status(409).json({ message: `Can't update: ${formatCount(assigned, 'student')} ${assigned === 1 ? 'is' : 'are'} already assigned to ${groupName(template)}` });
   }
 
   const { slots, lectureGroup, problems } = await loadGroupSchedule(template);
@@ -207,7 +208,7 @@ export const setTemplatePublished = async (req, res) => {
     // Option A: students assigned from this template keep depending on it
     const assigned = await StudentSchedule.countDocuments({ templateId: template._id });
     if (assigned > 0) {
-      return res.status(409).json({ message: `Can't unpublish: ${assigned} student(s) are already assigned to ${groupName(template)}` });
+      return res.status(409).json({ message: `Can't unpublish: ${formatCount(assigned, 'student')} ${assigned === 1 ? 'is' : 'are'} already assigned to ${groupName(template)}` });
     }
   }
 
@@ -304,10 +305,7 @@ const assignStudent = async (student, template) => {
       status: 'Processed',
     });
   }
-  const where = `${template.major} semester ${template.semester}, ${group}`;
-  await notify(student._id, from
-    ? `You were moved from ${from} to ${where}. Your new weekly schedule is ready.`
-    : `You were assigned to ${where}. Your weekly schedule is ready.`);
+  await notifyStudyGroupAssigned({ student, group: template, fromGroup: from });
   return { ok: true, message: from ? `${student.fullName} moved from ${from} to ${group}` : `${student.fullName} assigned to ${group}` };
 };
 

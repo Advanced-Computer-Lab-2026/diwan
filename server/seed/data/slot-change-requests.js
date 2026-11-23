@@ -21,16 +21,20 @@ export const reviewSchedules = [
   { studentId: '61-10561', groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 3', 'DMET 501 Lecture 1', 'DMET 501 Tutorial 2'] },
   { studentId: '61-13390', groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 1', 'CSEN 503 Tutorial 3'] },
   // Nour Adel is Rania's second student, so her own list is not only Omar.
-  { studentId: '64-11872', groups: ['CSEN 502 Lecture 1', 'CSEN 502 Tutorial 2'] },
+  // MATH 501 / DMET 501 leave room for an approved move and a withdrawn request without clashes.
+  { studentId: '64-11872', groups: ['CSEN 502 Lecture 1', 'CSEN 502 Tutorial 2', 'MATH 501 Lecture 1', 'MATH 501 Tutorial 2', 'DMET 501 Lecture 1', 'DMET 501 Tutorial 1'] },
   // Hussein Elrayes is Sherif's second student.
   { studentId: '61-18102', groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 2'] },
   // Ahmed Makhlouf is Dina's third student. The approved move below changes his tutorial.
   { studentId: '58-18103', groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 2'] },
+  // Khaled Zaki: Ready schedule so he has a Pending request he can decide
+  { studentId: '58-10987', groups: ['CSEN 503 Lecture 1', 'CSEN 503 Tutorial 2', 'DMET 501 Lecture 1', 'DMET 501 Tutorial 1'] },
 ];
 
 // An approved request has already moved the student. The request keeps the old group.
 export const appliedMoves = [
   { studentId: '64-10234', from: 'MATH 501 Tutorial 2', to: 'MATH 501 Tutorial 1' },
+  { studentId: '64-11872', from: 'MATH 501 Tutorial 2', to: 'MATH 501 Tutorial 1' },
   { studentId: '58-18103', from: 'MATH 501 Tutorial 2', to: 'MATH 501 Tutorial 1' },
 ];
 
@@ -87,9 +91,25 @@ export const slotChangeRequests = [
     note: 'Tuesday morning is the only time I can attend.',
   },
   {
+    // Withdrawn before the pending request above, so Rania and Nour also see a withdrawal (req 119)
+    studentId: '64-11872', group: 'CSEN 502 Tutorial 2', daysAgo: 6, status: 'Withdrawn',
+    note: 'I found a way to attend the Monday tutorial after all.',
+  },
+  {
     studentId: '64-11872', group: 'CSEN 502 Lecture 1', daysAgo: 9, status: 'Rejected',
     note: 'Can the lecture move to another day?',
     responseNote: 'This course has one lecture group, so the lecture stays where it is.',
+  },
+  {
+    // Approved move already applied (see appliedMoves), so Nour's history has every status
+    studentId: '64-11872', group: 'MATH 501 Tutorial 2', replacement: 'MATH 501 Tutorial 1',
+    daysAgo: 14, status: 'Approved',
+    note: 'Saturday early afternoon works better than late afternoon.',
+    responseNote: 'Moved to Tutorial 1. It does not clash with the rest of the schedule.',
+  },
+  {
+    studentId: '64-11872', group: 'DMET 501 Tutorial 1', daysAgo: 11, status: 'Withdrawn',
+    note: 'I no longer need a different tutorial for this course.',
   },
   {
     // Sherif Galal. Withdrawn, so his students cover pending, rejected and withdrawn.
@@ -104,9 +124,14 @@ export const slotChangeRequests = [
     responseNote: 'Moved to Tutorial 1.',
   },
   {
-    // Khaled Zaki. Hassan already has a Winter draft, so this request uses that lecture.
+    // Khaled Zaki. One lecture group, so this request was rejected.
     studentId: '58-10987', group: 'CSEN 503 Lecture 1', daysAgo: 15, status: 'Rejected',
     note: 'I need a different lecture day.',
-    responseNote: 'The draft has one lecture group, so this request is rejected.',
+    responseNote: 'This course has one lecture group, so the lecture stays where it is.',
+  },
+  {
+    // Khaled Zaki. Pending with a clear alternative (Tutorial 1), so his list has something to decide.
+    studentId: '58-10987', group: 'CSEN 503 Tutorial 2', daysAgo: 1, status: 'Pending',
+    note: 'Monday late afternoon is difficult. Tutorial 1 would be better.',
   },
 ];

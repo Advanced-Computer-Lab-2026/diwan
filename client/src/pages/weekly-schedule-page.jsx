@@ -5,15 +5,17 @@ import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
+import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { connectGoogleCalendar } from '../services/calendar-service.js';
 import { downloadSchedule } from '../services/schedule-pdf.js';
-import { getMySchedule, getStudentSchedule } from '../services/schedule-service.js';
+import { getMySchedule, getMyTermSchedule, getStudentSchedule } from '../services/schedule-service.js';
 import '../styles/schedule.css';
 
 const STAFF_ROLES = ['advisor', 'coordinator', 'administrator'];
+const PREFERENCE_ROLES = ['advisor', 'coordinator'];
 const STATUS_TONES = { Processed: 'success', 'Ready for Student Review': 'info', Draft: 'warning' };
 const TYPE_TONES = { Lecture: 'info', Tutorial: 'success', Lab: 'warning' };
 
@@ -100,15 +102,19 @@ function StudentLookup() {
   );
 }
 
+const OBJECT_ID = /^[a-f\d]{24}$/i;
+
 function ScheduleView({ studentId }) {
+  const [searchParams, setSearchParams] = useSearchParams();
+  // A notification can link to another term's schedule, e.g. next term's advising schedule
+  const termId = !studentId && OBJECT_ID.test(searchParams.get('termId') ?? '') ? searchParams.get('termId') : null;
   const { data: view, status, error, retry } = useResource(
-    studentId ? getStudentSchedule : getMySchedule,
-    studentId ? [studentId] : [],
+    studentId ? getStudentSchedule : termId ? getMyTermSchedule : getMySchedule,
+    studentId ? [studentId] : termId ? [termId] : [],
   );
   const [selectedCode, setSelectedCode] = useState(null);
   const [pdfState, setPdfState] = useState('idle');
   const { user } = useAuth();
-  const [searchParams, setSearchParams] = useSearchParams();
   const [syncing, setSyncing] = useState(false);
   const [syncError, setSyncError] = useState('');
   // Read once, so the message stays on screen after the result code is removed from the address
@@ -172,8 +178,8 @@ function ScheduleView({ studentId }) {
         eyebrow="Scheduling"
         title={studentId ? `Schedule of ${loaded ? view.student.fullName : studentId}` : 'My weekly schedule'}
         description={studentId
-          ? `Student ${studentId}. Current term, read-only.`
-          : 'Your lectures, tutorials and labs for the current term, with your registered courses and days off.'}
+          ? `Student ${studentId}'s schedule for the current term. View only.`
+          : `Your lectures, tutorials and labs for ${termId && loaded ? `${view.term.season} ${view.term.academicYear}` : 'the current term'}, with your registered courses and days off.`}
         backTo={studentId ? '/schedule' : '/'}
         backLabel={studentId ? 'Back to student lookup' : 'Back to overview'}
         actions={loaded && view.canDownload && (
@@ -213,8 +219,11 @@ function statusNotice(status, isStaffView) {
 
 function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details }) {
   const headingId = useId();
+  const { user } = useAuth();
   const selected = view.courses.find((course) => course.code === selectedCode) ?? null;
   const notice = statusNotice(view.status, isStaffView);
+  // Sprint 1 feedback: Advisors and Coordinators see the student's preferences beside the schedule
+  const showPreferences = isStaffView && view.student.studentType === 'Advising' && PREFERENCE_ROLES.includes(user?.role);
 
   const boxes = view.calendar.map((entry) => ({
     key: `${entry.code}-${entry.type}-${entry.groupNumber}-${entry.day}-${entry.startTime}`,
@@ -319,6 +328,7 @@ function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details })
           )}
         </section>
       </div>
+      {showPreferences && <SchedulingPreferencesPanel studentId={view.student.studentId} termId={view.term.id} />}
     </>
   );
 }
