@@ -5,6 +5,7 @@ import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { addAdvisor, listAdvisors, lookupAdvisor, removeAdvisor } from '../services/advisor-service.js';
+import { formatCount } from '../utils/format.js';
 import '../styles/advisors.css';
 
 const STAFF_EMAIL_PATTERN = /^[^\s@]+@guc\.edu\.eg$/i;
@@ -221,7 +222,7 @@ export default function AdvisorsPage() {
               Remove <strong>{pendingRemoval.fullName}</strong> ({pendingRemoval.email}) from the advising system?
               Their account and past actions are kept.
               {pendingRemoval.assignedStudentCount > 0 &&
-                ` Their ${pendingRemoval.assignedStudentCount} advising student(s) will be flagged for reassignment.`}
+                ` Their ${formatCount(pendingRemoval.assignedStudentCount, 'advising student')} will be flagged for reassignment.`}
             </p>
             <div className="advisor-confirm-actions">
               <button className="button button-secondary" type="button" onClick={() => setPendingRemoval(null)} disabled={removing}>

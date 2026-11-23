@@ -55,7 +55,7 @@ export default function StudentEligibleCoursesPage() {
 
   return <section className="page-stack" aria-label="Student eligible courses">
     <UnsavedChangesGuard dirty={false} busy={saving} />
-    <PageHeading eyebrow="Student record" title="Eligible courses"
+    <PageHeading eyebrow="Workspace" title="Eligible courses"
       description="Review selected and eligible courses and preview their weekly slot groups in any term; permitted course and slot changes save immediately in an existing Draft."
       backTo={withResultsUrl(`/students/${encodeURIComponent(studentId)}`, returnTo)} backLabel="Back to student details" />
     <div className="notice">

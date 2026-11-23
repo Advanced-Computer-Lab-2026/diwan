@@ -384,7 +384,7 @@ describe('my requests', () => {
     mockApi(student, { routes: { 'GET /api/swaps/me': () => response({ message: 'Something went wrong. Please try again.' }, 500) } });
     mount('/swaps?tab=mine');
     expect(await screen.findByText('We could not load this page')).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: 'Retry' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Try again' })).toBeInTheDocument();
   });
 });
 

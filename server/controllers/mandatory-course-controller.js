@@ -6,7 +6,7 @@ import { advisingTerm } from '../utils/scheduling-preferences.js';
 
 export const getMandatoryCourses = async (req, res) => {
   if (!/^\d+-\d+$/.test(req.params.studentId)) {
-    return res.status(400).json({ message: 'Use a public student ID' });
+    return res.status(400).json({ message: 'Enter a student ID like 64-12345.' });
   }
   try {
     const student = await Student.findOne({

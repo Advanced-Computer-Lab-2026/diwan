@@ -75,7 +75,7 @@ describe('Course offerings', () => {
     }));
     fireEvent.click(await screen.findByRole('checkbox', { name: 'Select CSEN 301' }));
     fireEvent.click(screen.getByRole('button', { name: 'Publish selected (1)' }));
-    fireEvent.click(screen.getByRole('button', { name: 'Confirm publication' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Publish offering' }));
     const alert = await screen.findByRole('alert');
     expect(alert).toHaveTextContent('Some offerings cannot be published yet');
     expect(alert).toHaveTextContent('CSEN 301: add at least one slot first');
@@ -109,7 +109,7 @@ describe('Course offerings', () => {
     fireEvent.click(await screen.findByRole('button', { name: 'Delete Tutorial group 1' }));
     fireEvent.click(screen.getByRole('button', { name: 'Delete group' }));
     expect(await screen.findByRole('alert')).toHaveTextContent('This slot is in use, so it cannot be deleted yet');
-    expect(screen.getByText(/C7\.02/)).toBeInTheDocument();
+    expect(screen.getAllByText(/C7\.02/).length).toBeGreaterThan(0);
   });
 
   it('adds a tutorial with its lecture group and two weekly sessions', async () => {
@@ -122,13 +122,11 @@ describe('Course offerings', () => {
     fireEvent.change(within(form).getByLabelText('Tutorial group number'), { target: { value: '3' } });
     fireEvent.change(within(form).getByLabelText('Maximum capacity'), { target: { value: '25' } });
     fireEvent.change(within(form).getByLabelText('Parent lecture group (required)'), { target: { value: '1' } });
-    fireEvent.change(within(form).getByLabelText('Start time'), { target: { value: '08:15' } });
-    fireEvent.change(within(form).getByLabelText('End time'), { target: { value: '09:45' } });
+    fireEvent.change(within(form).getByLabelText('Time slot'), { target: { value: '1' } });
     fireEvent.change(within(form).getByLabelText('Room'), { target: { value: ' C7.03 ' } });
     fireEvent.click(within(form).getByRole('button', { name: 'Add tutorial session' }));
     fireEvent.change(within(form).getAllByLabelText('Day')[1], { target: { value: 'Wednesday' } });
-    fireEvent.change(within(form).getAllByLabelText('Start time')[1], { target: { value: '08:15' } });
-    fireEvent.change(within(form).getAllByLabelText('End time')[1], { target: { value: '09:45' } });
+    fireEvent.change(within(form).getAllByLabelText('Time slot')[1], { target: { value: '1' } });
     fireEvent.change(within(form).getAllByLabelText('Room')[1], { target: { value: 'C7.04' } });
     fireEvent.click(screen.getByRole('button', { name: 'Create group' }));
 

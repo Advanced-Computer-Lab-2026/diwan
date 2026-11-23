@@ -9,6 +9,10 @@
 .button-danger { background: var(--danger); color: white; }
 .button-danger:hover:not(:disabled) { background: #8c2b2b; }
 .assignment-panel { border-color: var(--teal); }
+.assignment-dialog { width: min(640px, calc(100% - 32px)); }
+.assignment-dialog .advisor-form-row { margin-top: var(--space-4); }
+/* Two-word row buttons stay on one line; the table scrolls sideways on small screens */
+.advisor-row-button { white-space: nowrap; }
 .assignment-history-heading { margin: 24px 0 12px; font-size: 14px; }
 .assignment-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .assignment-history li { padding: 12px 14px; border: 1px solid var(--border); border-radius: 7px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }

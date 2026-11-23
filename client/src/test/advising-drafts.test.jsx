@@ -284,7 +284,7 @@ describe('requirements 73 and 74 advising drafts', () => {
     expect(screen.getByRole('heading', { name: 'Loading records' }).closest('[role="status"]')).toBeInTheDocument();
     await act(async () => pending.resolve(response({ message: 'Saved drafts unavailable.' }, 503)));
     expect(screen.getByRole('alert')).toHaveTextContent('Saved drafts unavailable.');
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     await screen.findByRole('table', { name: 'Saved drafts' });
     expect(fetch.mock.calls.filter(([path]) => path === '/api/students/PUBLIC-A')).toHaveLength(1);
     expect(reads).toBe(2);

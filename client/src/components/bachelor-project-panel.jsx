@@ -72,7 +72,7 @@ export default function BachelorProjectPanel({ studentId, onSaved }) {
             </div>
             <dl className="detail-grid">
               <div className="detail-item"><dt className="detail-label">Project selection</dt><dd className="detail-value">{term.selected ? 'Selected' : 'Not selected'}</dd></div>
-              <div className="detail-item"><dt className="detail-label">Schedule status</dt><dd className="detail-value">{term.status ?? 'Not started'}</dd></div>
+              <div className="detail-item"><dt className="detail-label">Schedule status</dt><dd className="detail-value">{term.status ?? 'Not Started'}</dd></div>
               <div className="detail-item"><dt className="detail-label">Advising deadline</dt><dd className="detail-value">{cairoTimestamp(term.advisingDeadline)}</dd></div>
             </dl>
             {term.selected && term.selectedAt && <p className="muted">Selected at: {cairoTimestamp(term.selectedAt)}</p>}
@@ -90,7 +90,7 @@ export default function BachelorProjectPanel({ studentId, onSaved }) {
             <p className="notice">All accompanying courses require extra-hours approval and successful payment or confirmed installment deferral. Selecting the bachelor project does not activate these courses.</p>
             {term.companions.issues.length > 0 && <div className="notice notice-warning"><h3>Accompanying-course issues</h3><ul>{term.companions.issues.map((issue) => <li key={issue}>{issue}</li>)}</ul></div>}
             {(!term.canEdit || (term.selected && term.status !== 'Draft')) && <p className="notice">This term is read-only. Changes require an open advising period before student review.</p>}
-            {saveError && <div role="alert"><p className="form-error">{saveError}</p><button type="button" className="button button-secondary" onClick={() => { setSaveError(''); retry(); }}>Reload project</button></div>}
+            {saveError && <div role="alert"><p className="form-error">{saveError}</p><button type="button" className="button button-secondary" onClick={() => { setSaveError(''); retry(); }}>Reload bachelor project</button></div>}
             {success && <p className="form-success" role="status">{success}</p>}
             <div><button type="button" className={`button ${term.selected ? 'button-secondary' : 'button-primary'}`} disabled={saving || !canChange} aria-busy={saving} onClick={save}>{saving ? 'Saving...' : term.selected ? 'Remove bachelor project' : 'Add bachelor project'}</button></div>
           </div>}

@@ -8,6 +8,7 @@ import {
 } from '../utils/course-catalogue.js';
 import { applyImport, checkImport } from '../utils/course-import.js';
 import { readCourseBody, readCourseQuery, readObjectId } from '../validators/catalogue-validators.js';
+import { formatCount } from '../utils/plural.js';
 
 const CODE_ORDER = { locale: 'en', numericOrdering: true };
 
@@ -153,7 +154,7 @@ export async function deleteCourse(req, res) {
   if (usage.length > 0) {
     throw new AppError(
       409,
-      `${course.code} is still used by ${usage.length} record(s). Remove it from them before deleting.`,
+      `${course.code} is still used by ${formatCount(usage.length, 'record')}. Remove it from them before deleting.`,
       { code: 'COURSE_IN_USE', details: usage },
     );
   }

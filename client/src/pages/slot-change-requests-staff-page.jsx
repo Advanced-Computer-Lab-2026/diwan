@@ -45,7 +45,7 @@ export default function SlotChangeRequestsStaffPage() {
     { key: 'course', label: 'Course', render: (row) => <span className="course-code">{row.currentSlot?.course?.code ?? 'Not available'}</span> },
     {
       key: 'slot',
-      label: 'Slot',
+      label: 'Group',
       render: (row) => {
         const slot = row.currentSlot;
         const session = slot?.sessions?.[0];

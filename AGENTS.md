@@ -122,7 +122,7 @@ with a unit test beside it:
 | Low-level in-app notification (and its email, if important) | `server/utils/notify.js` | `notify(userId, message, { email: subject, link })` |
 | Notification email and which ones are emailed | `server/utils/notification-emails.js` | `emailNotification(userId, subject, message, link)` |
 | Low-level email | `server/utils/send-email.js` | default `sendEmail({ to, subject, text })` |
-| GUC teaching slots and week days (client) | `client/src/components/weekly-grid.jsx` | `PERIODS`, `DAYS` |
+| GUC teaching slots (client) | `client/src/config/guc-slots.js` | `GUC_SLOTS`, `gucSlotFor`, `formatTimeRange` |
 | Workflow status, blocking step, pending request types (reqs 6, 52, 122) | `server/utils/student-directory.js` (rules in `services/student-workflow.js`) | `loadDirectoryRows(scope, term)`, `PENDING_REQUEST_TYPES` |
 | Client formats | `client/src/utils/format.js` | `formatDate`, `formatDateTime`, `formatEgp`, `formatCreditHours` |
 | Client status badge | `client/src/components/status-badge.jsx` | `StatusBadge` |

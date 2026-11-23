@@ -45,7 +45,7 @@ export const listStudents = async (req, res) => {
 export const getStudent = async (req, res) => {
   if (!/^\d+-\d+$/.test(req.params.studentId) || req.params.studentId.length > 200 ||
       Object.keys(req.query).length) {
-    return res.status(400).json({ message: 'Use a public student ID without query parameters' });
+    return res.status(400).json({ message: 'Enter a student ID like 64-12345.' });
   }
   try {
     const term = await currentTerm();

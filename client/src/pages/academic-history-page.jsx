@@ -3,11 +3,14 @@ import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
+import { TranscriptYear } from '../components/transcript-year.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { getAcademicHistory } from '../services/academic-history-service.js';
 import { safeResultsUrl, withResultsUrl } from '../services/student-service.js';
 import { downloadTranscript } from '../services/transcript-pdf.js';
+import { formatGpa, gradeDetails, weightedGpa } from '../utils/transcript.js';
+import '../styles/transcript.css';
 
 const RESULT_LABELS = { passed: 'Passed', failed: 'Failed', unattended: 'Unattended', current: 'Current' };
 
@@ -50,8 +53,11 @@ export default function AcademicHistoryPage({ transcript = false }) {
         student: { ...student, major: student.major || 'Undeclared' },
         terms: selectedTranscript.terms.map((term) => ({
           name: term.name,
+          gpa: formatGpa(weightedGpa(term.courses)),
           courses: term.courses.map((course) => ({
             ...course,
+            // Records hold the GUC numeric grade; the PDF shows the letter beside it
+            grade: gradeDetails(course.grade)?.grade ?? course.grade,
             result: RESULT_LABELS[course.result] ?? course.result,
           })),
         })),
@@ -62,9 +68,9 @@ export default function AcademicHistoryPage({ transcript = false }) {
   }
 
   return <section className="page-stack" aria-label={transcript ? 'Student transcript' : 'Student academic history'}>
-    <PageHeading eyebrow="Academic record" title={transcript ? 'Transcript' : 'Academic history'}
+    <PageHeading eyebrow={staff ? 'Workspace' : 'Academic'} title={transcript ? 'Transcript' : 'Academic history'}
       description={transcript
-        ? 'Winter, Spring, Summer and makeup results for one academic year.'
+        ? 'Every Winter, Spring, Summer and makeup result for one study year, with semester and cumulative GPA.'
         : 'Completed courses, courses being taken now, and courses still to pass.'}
       backTo={transcript ? withResultsUrl(base, returnTo) : staff ? returnTo : '/'}
       backLabel={transcript ? 'Back to academic history' : staff ? 'Back to student results' : 'Back to overview'}
@@ -90,22 +96,17 @@ export default function AcademicHistoryPage({ transcript = false }) {
           </dl>
         </section>
         {transcript ? <section className="panel" aria-labelledby="transcript-heading">
-          <div className="panel-header"><h2 id="transcript-heading">Year</h2></div>
+          <div className="panel-header transcript-header">
+            <h2 id="transcript-heading">{selectedTranscript ? `Study year ${selectedTranscript.academicYear}` : 'Study year'}</h2>
+            {data.transcripts.length > 0 && <div className="transcript-year-picker">
+              <label htmlFor="transcript-year">Academic year</label>
+              <select id="transcript-year" value={selectedYear} onChange={(event) => setYear(event.target.value)}>
+                {data.transcripts.map((item) => <option key={item.academicYear}>{item.academicYear}</option>)}
+              </select>
+            </div>}
+          </div>
           {data.transcripts.length === 0 ? <p>No results have been recorded.</p> : <>
-            <label htmlFor="transcript-year">Academic year</label>
-            <select id="transcript-year" value={selectedYear} onChange={(event) => setYear(event.target.value)}>
-              {data.transcripts.map((item) => <option key={item.academicYear}>{item.academicYear}</option>)}
-            </select>
-            {selectedTranscript.terms.map((term) => <div key={term.season}>
-              <h3>{term.name}</h3>
-              <CourseTable courses={term.courses} columns={[
-                { key: 'code', label: 'Code', render: (course) => course.code },
-                { key: 'name', label: 'Course', render: (course) => course.name },
-                { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },
-                { key: 'grade', label: 'Grade', render: (course) => course.grade ?? 'Not recorded' },
-                { key: 'result', label: 'Result', render: (course) => RESULT_LABELS[course.result] ?? course.result },
-              ]} />
-            </div>)}
+            <TranscriptYear transcripts={data.transcripts} transcript={selectedTranscript} />
             {downloadError && <p className="form-error" role="alert">{downloadError}</p>}
           </>}
         </section> : <>
