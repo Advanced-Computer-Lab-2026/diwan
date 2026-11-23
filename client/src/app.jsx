@@ -62,6 +62,9 @@ import GraduationPlansPage from './pages/graduation-plans-page.jsx';
 import GraduationPlanDetailPage from './pages/graduation-plan-detail-page.jsx';
 import GraduationPlanFormPage from './pages/graduation-plan-form-page.jsx';
 import MyGraduationPlanPage from './pages/my-graduation-plan-page.jsx';
+import TermDetailPage from './pages/term-detail-page.jsx';
+import LecturePairingsPage from './pages/lecture-pairings-page.jsx';
+import LecturePairingDetailPage from './pages/lecture-pairing-detail-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -199,6 +202,7 @@ export default function App() {
               <Route path="terms" element={<TermsPage />} />
               <Route path="terms/new" element={<TermFormPage />} />
               <Route path="terms/:termId/edit" element={<TermFormPage />} />
+              <Route path="terms/:termId" element={<TermDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advisor', 'coordinator']} />}>
               <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
@@ -217,6 +221,8 @@ export default function App() {
               <Route path="financial-records" element={<FinancialRecordsPage />} />
               <Route path="financial-records/:recordId" element={<FinancialRecordDetailPage />} />
               <Route path="schedule-activity" element={<ScheduleActivityPage />} />
+              <Route path="lecture-pairings" element={<LecturePairingsPage />} />
+              <Route path="lecture-pairings/:offeringId" element={<LecturePairingDetailPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

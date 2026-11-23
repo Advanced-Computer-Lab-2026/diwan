@@ -286,7 +286,7 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(await screen.findByRole('alert')).toHaveTextContent('Bachelor projects unavailable');
     expect(screen.getByRole('heading', { name: student.fullName })).toBeInTheDocument();
     fail = false;
-    fireEvent.click(screen.getByRole('button', { name: 'Retry' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: 'Add bachelor project' })).toBeEnabled();
   });
 
@@ -338,7 +338,7 @@ describe('requirement 60 bachelor-project selection', () => {
     mount();
     fireEvent.change(await screen.findByRole('combobox', { name: 'Bachelor-project term' }), { target: { value: 'spring' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add bachelor project' }));
-    fireEvent.click(await screen.findByRole('button', { name: 'Reload project' }));
+    fireEvent.click(await screen.findByRole('button', { name: 'Reload bachelor project' }));
     expect(await screen.findByRole('button', { name: 'Remove bachelor project' })).toBeEnabled();
     expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toHaveValue('spring');
     expect(screen.queryByRole('alert')).not.toBeInTheDocument();

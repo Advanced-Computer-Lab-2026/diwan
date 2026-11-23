@@ -10,6 +10,7 @@ import StudentSchedule from '../models/student-schedule.js';
 
 import { findInstructorClashes, findMissingLectureGroups, findRoomClashes, findScheduleClashes } from '../utils/slot-clash.js';
 import { withTermMutation } from '../services/term-mutation.js';
+import { formatCount } from '../utils/plural.js';
 
 const COURSE_FIELDS = 'code name creditHours offeringSeasons lectureHours tutorialHours labHours studyPlan';
 const OFFERING_FIELDS = ['instructorIds', 'eligibleGroups'];
@@ -55,14 +56,14 @@ const fail = (status, message, details = []) => {
 };
 const checkInput = (schema, value) => {
   const { error } = schema.required().validate(value, { convert: false, abortEarly: false });
-  if (error) fail(400, 'Invalid course offering data', error.details.map((detail) => ({
+  if (error) fail(400, 'Some offering details are invalid. Check the highlighted fields.', error.details.map((detail) => ({
     path: detail.path.join('.'), message: detail.message,
   })));
 };
 const checkIds = (values) => {
   for (const [path, value] of Object.entries(values)) {
     if (idSchema.validate(value, { convert: false }).error || value === undefined) {
-      fail(400, 'Invalid id', [{ path, message: `A valid ${path} is required` }]);
+      fail(400, 'This link isn\'t valid.', [{ path, message: 'Open it again from the course offerings list.' }]);
     }
   }
 };
@@ -78,7 +79,7 @@ const validationDetails = async (doc, prefix = '') => {
 const validateDocuments = async (offering, slots = []) => {
   const details = offering ? await validationDetails(offering) : [];
   for (const [index, slot] of slots.entries()) details.push(...await validationDetails(slot, offering ? `slots.${index}.` : ''));
-  if (details.length) fail(400, 'Invalid course offering data', details);
+  if (details.length) fail(400, 'Some offering details are invalid. Check the highlighted fields.', details);
 };
 const handle = (handler) => async (req, res) => {
   try {
@@ -88,7 +89,7 @@ const handle = (handler) => async (req, res) => {
       message: error.message, errors: error.details.map((detail) => detail.message), details: error.details,
     });
     if (error instanceof mongoose.Error.ValidationError) return res.status(400).json({
-      message: 'Invalid course offering data',
+      message: 'Some offering details are invalid. Check the highlighted fields.',
       errors: Object.values(error.errors).map((err) => err.message),
       details: Object.values(error.errors).map((err) => ({ path: err.path, message: err.message })),
     });
@@ -98,7 +99,7 @@ const handle = (handler) => async (req, res) => {
       details: [{ path: error.keyPattern?.courseId ? 'courseId' : 'groupNumber', message: 'The offering or group already exists' }],
     });
     console.error(error);
-    return res.status(500).json({ message: 'Failed to process course offering request' });
+    return res.status(500).json({ message: 'The offering couldn\'t be saved. Please try again.' });
   }
 };
 
@@ -147,9 +148,9 @@ const slotsInUse = async (slotIds) => {
     ScheduleTemplate.countDocuments({ slotIds: { $in: slotIds } }),
   ]);
   const reasons = [];
-  if (assigned) reasons.push(`${assigned} slot(s) have assigned students`);
-  if (schedules) reasons.push(`${schedules} student schedule(s) use them`);
-  if (templates) reasons.push(`${templates} schedule template(s) use them`);
+  if (assigned) reasons.push(`${formatCount(assigned, 'group')} ${assigned === 1 ? 'has' : 'have'} assigned students`);
+  if (schedules) reasons.push(`${formatCount(schedules, 'student schedule')} ${schedules === 1 ? 'uses' : 'use'} them`);
+  if (templates) reasons.push(`${formatCount(templates, 'schedule template')} ${templates === 1 ? 'uses' : 'use'} them`);
   return reasons;
 };
 const offeringInUse = async (offering, slotIds) => {
@@ -157,7 +158,7 @@ const offeringInUse = async (offering, slotIds) => {
     slotsInUse(slotIds),
     StudentSchedule.countDocuments({ termId: offering.termId, courseIds: offering.courseId }),
   ]);
-  if (selections) reasons.push(`${selections} student schedule(s) select this course`);
+  if (selections) reasons.push(`${formatCount(selections, 'student schedule')} ${selections === 1 ? 'selects' : 'select'} this course`);
   return reasons;
 };
 const checkGroups = (slots, course) => {
@@ -167,7 +168,7 @@ const checkGroups = (slots, course) => {
   if (course?.lectureHours > 0) {
     for (const slot of slots) {
       if (slot.type !== 'Lecture' && slot.lectureGroup == null) {
-        errors.push(`${slot.type} group ${slot.groupNumber} needs a lectureGroup for this course`);
+        errors.push(`${slot.type} group ${slot.groupNumber} needs a lecture group for this course.`);
       }
     }
   }
@@ -224,13 +225,13 @@ const checkClashes = async (offering, slot, exclude = []) => {
     ...await findRoomClashes(offering.termId, Array.isArray(slot) ? slot : [slot], exclude),
     ...(!Array.isArray(slot) && exclude.length ? await findScheduleClashes(slot) : []),
   ];
-  if (errors.length) fail(409, 'Timetable clash detected', errors.map((message) => ({ path: 'sessions', message })));
+  if (errors.length) fail(409, 'These times clash with other groups. See the details below.', errors.map((message) => ({ path: 'sessions', message })));
 };
 const revalidateGroups = async (offering, previousReadiness) => {
   const { course } = await checkReferences(offering);
   const slots = await Slot.find({ offeringId: offering._id });
   const errors = checkGroups(slots, course);
-  if (errors.length && !offering.isPublished) fail(409, 'Offering dependencies changed while saving', errors);
+  if (errors.length && !offering.isPublished) fail(409, 'The offering changed while you were saving. Reload the page and try again.', errors);
   await preservePublished(offering, slots, previousReadiness);
 };
 
@@ -266,7 +267,7 @@ export const createCourseOffering = mutation(createSchema, async (req, res) => {
   await validateDocuments(offering, slots);
   const { course } = await checkReferences(offering);
   const errors = checkGroups(slots, course);
-  if (errors.length) fail(400, 'Invalid course offering data', errors.map((message) => ({ path: 'slots', message })));
+  if (errors.length) fail(400, 'Some offering details are invalid. Check the highlighted fields.', errors.map((message) => ({ path: 'slots', message })));
   await checkClashes(offering, slots);
   await offering.save();
   try {
@@ -313,7 +314,7 @@ export const updateCourseOffering = mutation(Joi.object(metadata).min(1), async 
   } catch (error) {
     const restored = await CourseOffering.updateOne(snapshotFilter(saved),
       { $set: pick(before, OFFERING_FIELDS), $inc: { __v: 1 } });
-    if (!restored.matchedCount) fail(409, 'Concurrent changes prevented rollback. Reload and review the offering.');
+    if (!restored.matchedCount) fail(409, 'Someone else changed this at the same time. Reload the page and check it.');
     throw error;
   }
   return res.json(await findOneWithDetails(offering._id));
@@ -328,7 +329,7 @@ export const addSlot = mutation(slotSchema, async (req, res) => {
   const previousReadiness = offering.isPublished ? await publicationReadiness(offering, existing) : null;
   const groups = [...existing, slot];
   const errors = checkGroups(groups, course);
-  if (errors.length && !offering.isPublished) fail(400, 'Invalid course offering data', errors.map((message) => ({ path: 'lectureGroup', message })));
+  if (errors.length && !offering.isPublished) fail(400, 'Some offering details are invalid. Check the highlighted fields.', errors.map((message) => ({ path: 'lectureGroup', message })));
   await preservePublished(offering, groups, previousReadiness);
   await checkClashes(offering, slot);
   await slot.save();
@@ -338,7 +339,7 @@ export const addSlot = mutation(slotSchema, async (req, res) => {
     await checkClashes(offering, slot, [slot._id]);
   } catch (error) {
     const removed = await Slot.deleteOne({ ...snapshotFilter(slot), assignedCount: 0 });
-    if (!removed.deletedCount) fail(409, 'Concurrent changes prevented rollback. Reload and review the new slot.');
+    if (!removed.deletedCount) fail(409, 'Someone else changed this at the same time. Reload the page and check it.');
     throw error;
   }
   return res.status(201).json(await findOneWithDetails(offering._id));
@@ -358,7 +359,7 @@ export const updateSlot = mutation(Joi.object(slotFields).min(1), async (req, re
   const previousReadiness = offering.isPublished ? await publicationReadiness(offering, [...others, before]) : null;
   // Validate the complete proposed graph, including children of a renamed/retyped lecture.
   const errors = checkGroups([...others, slot], course);
-  if (errors.length && !offering.isPublished) fail(400, 'Invalid course offering data', errors.map((message) => ({ path: 'lectureGroup', message })));
+  if (errors.length && !offering.isPublished) fail(400, 'Some offering details are invalid. Check the highlighted fields.', errors.map((message) => ({ path: 'lectureGroup', message })));
   await preservePublished(offering, [...others, slot], previousReadiness);
   await checkClashes(offering, slot, [slot._id]);
   const saved = await Slot.findOneAndUpdate({ ...snapshotFilter(before), offeringId: offering._id,
@@ -373,7 +374,7 @@ export const updateSlot = mutation(Joi.object(slotFields).min(1), async (req, re
     // Preserve concurrent seat changes; restore only fields this endpoint owns, if unchanged.
     const restored = await Slot.updateOne({ ...snapshotFilter(saved), assignedCount: { $lte: before.maxCapacity } },
       { $set: pick(before, SLOT_FIELDS), $inc: { __v: 1 } });
-    if (!restored.matchedCount) fail(409, 'Concurrent changes prevented rollback. Reload and review the slot.');
+    if (!restored.matchedCount) fail(409, 'Someone else changed this at the same time. Reload the page and check it.');
     throw error;
   }
   return res.json(await findOneWithDetails(offering._id));
@@ -479,7 +480,7 @@ export const setPublication = mutation(publicationSchema, async (req, res) => {
     if (current.length !== targets.length || current.some((offering) => offering.isPublished !== publish)) changed();
     const changedIds = new Set(toChange.map((offering) => String(offering._id)));
     const lateBlockers = await blockers(publish ? current : current.filter((offering) => changedIds.has(String(offering._id))));
-    if (lateBlockers.length) fail(409, 'Publication dependencies changed while saving', lateBlockers);
+    if (lateBlockers.length) fail(409, 'The offering changed while you were saving. Reload the page and try again.', lateBlockers);
   } catch (error) {
     let restored = true;
     for (const entry of saved.reverse()) {
@@ -487,10 +488,10 @@ export const setPublication = mutation(publicationSchema, async (req, res) => {
         { $set: { isPublished: entry.before.isPublished }, $inc: { __v: 1 } });
       restored = restored && result.matchedCount === 1;
     }
-    if (!restored) fail(409, 'Concurrent changes prevented full publication rollback. Reload and review the selected offerings.');
+    if (!restored) fail(409, 'Someone else changed this at the same time. Reload the page and check it.');
     throw error;
   }
-  return res.json({ message: `${toChange.length} offering(s) ${publish ? 'published' : 'unpublished'}`,
+  return res.json({ message: `${formatCount(toChange.length, 'offering')} ${publish ? 'published' : 'unpublished'}`,
     changed: toChange.length, alreadyInState: targets.length - toChange.length });
 });
 
@@ -593,7 +594,7 @@ export const duplicateCourseOfferings = mutation(duplicateSchema, async (req, re
   });
 
   return res.status(created.length ? 201 : 200).json({
-    message: `${created.length} offering(s) copied to ${termName(target)} as drafts, ${skipped.length} skipped`,
+    message: `${formatCount(created.length, 'offering')} copied to ${termName(target)} as drafts, ${skipped.length} skipped`,
     created: created.map(({ copy, code }) => ({ id: String(copy._id), code })),
     skipped,
     conflicts,

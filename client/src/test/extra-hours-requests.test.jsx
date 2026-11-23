@@ -14,13 +14,13 @@ const pending = {
   requestedBy: { id: 'advisor-id', fullName: 'Rania Fouad', email: 'rania.fouad@guc.edu.eg' },
   courses: [{ id: 'course-1', code: 'CSEN 401', name: 'Programming Lab', creditHours: 2, isRepeated: true, pricePerHour: 1000, subtotal: 2000 }],
   totalHours: 2, totalCost: 2000,
-  eligibility: { isProbation: false, standardAllowance: 28, maximumHours: 31 },
+  eligibility: { isProbation: false, standardAllowance: 28, graduatingWithinYear: false, maximumHours: 31 },
   history: [{ status: 'Pending', actor: 'Rania Fouad', note: 'Needed.', at: '2026-11-01T10:00:00.000Z' }],
   createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-01T10:00:00.000Z',
 };
 const page = (items) => ({ items, total: items.length, page: 1, pageSize: 25, filterOptions: { advisors: [{ id: 'advisor-id', fullName: 'Rania Fouad' }] } });
 const options = {
-  student: { studentId: '61-1234', fullName: 'Sara Ali' }, term: { season: 'Spring', academicYear: '2026/2027' }, isProbation: false,
+  student: { studentId: '61-1234', fullName: 'Sara Ali' }, term: { season: 'Spring', academicYear: '2026/2027' }, isProbation: false, graduatingWithinYear: false,
   allowedHours: 28, maximumHours: 31, selectedHours: 28, activeRequestedHours: 0,
   courses: [{ id: 'course-1', code: 'CSEN 401', name: 'Programming Lab', creditHours: 2, isRepeated: true, pricePerHour: 1000 }],
 };
@@ -130,6 +130,19 @@ describe('extra-hours requests', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Send request' }));
     expect(await screen.findByRole('heading', { name: 'Extra hours for Sara Ali' })).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith('/api/extra-hours-requests', expect.objectContaining({ method: 'POST', body: JSON.stringify({ studentId: '61-1234', courseIds: ['course-1'], note: '' }) }));
+  });
+
+  it('shows the graduating-within-a-year check and the 34-hour maximum', async () => {
+    mockApi(advisor, { 'GET /api/extra-hours-requests/options/61-1234': () => response({ options: { ...options, graduatingWithinYear: true, maximumHours: 34 } }) });
+    mount('/students/61-1234/extra-hours-requests/new');
+    expect(await screen.findByText('Yes, accepted graduation plan')).toBeInTheDocument();
+    expect(screen.getByText('Graduating within a year')).toBeInTheDocument();
+  });
+
+  it('shows the Coordinator whether the student is graduating within a year', async () => {
+    mockApi(coordinator, { 'GET /api/extra-hours-requests/request-1': () => response({ request: { ...pending, eligibility: { ...pending.eligibility, graduatingWithinYear: true, maximumHours: 34 } } }) });
+    mount('/extra-hours-requests/request-1');
+    expect(await screen.findByText('Yes, accepted graduation plan')).toBeInTheDocument();
   });
 
   it('blocks the form for a probation student', async () => {

@@ -8,7 +8,7 @@ import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import StudentSchedule from '../models/student-schedule.js';
 import Student from '../models/student.js';
 import AppError from '../utils/app-error.js';
-import { notify } from '../utils/notify.js';
+import { notifySlotChangeDecided, notifySlotChangeSubmitted, notifySlotChangeWithdrawn } from '../utils/notifications.js';
 import { releaseSeats, takeSeats } from '../utils/seats.js';
 import { findSessionClash } from '../utils/slot-clash.js';
 import { pickCurrentTerm } from '../utils/schedule-view.js';
@@ -50,6 +50,9 @@ const requestDto = (request) => ({
   decidedAt: request.decidedAt,
   createdAt: request.createdAt,
 });
+
+const courseCodeOf = (slot) => slot?.offeringId?.courseId?.code ?? 'your course';
+const groupLabel = (slot) => `${slot.type} group ${slot.groupNumber}`;
 
 const populateRequestSlots = (query) => query
   .populate({
@@ -319,7 +322,10 @@ export const decideSlotChangeRequest = async (req, res) => {
       referenceId: String(rejected._id),
       state: 'Resolved',
     });
-    await notify(rejected.studentId._id, 'Your slot-change request was rejected.');
+    // Req 117
+    await notifySlotChangeDecided({
+      student: rejected.studentId._id, decision: 'Rejected', courseCode: courseCodeOf(rejected.currentSlotId), responseNote, link: '/slot-change-requests',
+    });
     return res.json({ request: staffRequestDto(rejected) });
   }
 
@@ -415,7 +421,15 @@ export const decideSlotChangeRequest = async (req, res) => {
     referenceId: String(approved._id),
     state: 'Resolved',
   });
-  await notify(approved.studentId._id, 'Your slot-change request was approved and your schedule was updated.');
+  // Req 117
+  await notifySlotChangeDecided({
+    student: approved.studentId._id,
+    decision: 'Approved',
+    courseCode: courseCodeOf(currentSlot),
+    replacement: groupLabel(replacementSlot),
+    responseNote,
+    link: '/slot-change-requests',
+  });
   return res.json({ request: staffRequestDto(approved) });
 };
 
@@ -481,14 +495,11 @@ export const createSlotChangeRequest = async (req, res) => {
     state: 'Pending',
   });
 
-  if (student.advisorId) {
-    await notify(
-      student.advisorId,
-      `${student.fullName} (${student.studentId}) requested a slot change.`,
-    );
-  }
-
   const populatedRequest = await populateRequestSlots(SlotChangeRequest.findById(request._id)).lean();
+  // Req 119: the assigned advisor, who decides it
+  await notifySlotChangeSubmitted({
+    student: student._id, courseCode: courseCodeOf(populatedRequest.currentSlotId), link: `/slot-change-requests/${request._id}`,
+  });
   return res.status(201).json({ request: requestDto(populatedRequest) });
 };
 
@@ -520,7 +531,10 @@ export const withdrawSlotChangeRequest = async (req, res) => {
     referenceId: String(request._id),
     state: 'Resolved',
   });
-  await notify(req.user._id, 'Your slot-change request was withdrawn.');
+  // Req 119: the student's confirmation and the assigned advisor's update
+  await notifySlotChangeWithdrawn({
+    student: req.user._id, courseCode: courseCodeOf(request.currentSlotId), link: `/slot-change-requests/${request._id}`,
+  });
 
   return res.json({ request: requestDto(request) });
 };

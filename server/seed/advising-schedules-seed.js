@@ -7,7 +7,7 @@ import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import { drafts, offerings } from './data/advising-schedules.js';
 
-// Req 62-63: drafts use the Spring term, which is the one still open for advising after seeding.
+// Req 62-63, 60: Spring offerings, drafts, and an optional bachelor-project selection.
 // Returns a one-line summary for the seed log.
 export const seedAdvisingSchedules = async ({ adminId }) => {
   const term = await AcademicTerm.findOne({ season: 'Spring' }).sort({ termStart: -1 }).lean();
@@ -26,12 +26,29 @@ export const seedAdvisingSchedules = async ({ adminId }) => {
     courseIdByCode.set(code, course._id);
   }
 
-  for (const { studentId, courses } of drafts) {
-    const student = await Student.findOne({ studentId, studentType: 'Advising' }).select('_id').lean();
+  let bachelorCount = 0;
+  for (const { studentId, courses, bachelorProject = false } of drafts) {
+    const student = await Student.findOne({ studentId, studentType: 'Advising' }).select('_id advisorId').lean();
     if (!student) throw new Error(`Advising schedules: no advising student with ID ${studentId}`);
+    const courseIds = [];
+    for (const code of courses) {
+      let courseId = courseIdByCode.get(code);
+      if (!courseId) {
+        const course = await Course.findOne({ code }).select('_id').lean();
+        if (!course) throw new Error(`Advising schedules: no course ${code}`);
+        courseId = course._id;
+        courseIdByCode.set(code, courseId);
+      }
+      courseIds.push(courseId);
+    }
+    const bachelor = bachelorProject
+      ? { selectedBy: student.advisorId ?? adminId, selectedAt: new Date() }
+      : null;
+    if (bachelor) bachelorCount += 1;
     await StudentSchedule.create({
-      studentId: student._id, termId: term._id, courseIds: courses.map((code) => courseIdByCode.get(code)),
+      studentId: student._id, termId: term._id, courseIds, bachelorProject: bachelor,
     });
   }
-  return `Seeded ${offerings.length} Spring offering and ${drafts.length} draft schedule`;
+  return `Seeded ${offerings.length} Spring offerings, ${drafts.length} draft schedules`
+    + (bachelorCount ? `, ${bachelorCount} with bachelor project` : '');
 };

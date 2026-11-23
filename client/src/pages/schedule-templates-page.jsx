@@ -16,7 +16,7 @@ import {
   refreshScheduleTemplate,
   setTemplatePublished,
 } from '../services/schedule-template-service.js';
-import { formatGroupName } from '../utils/format.js';
+import { formatCount, formatGroupName } from '../utils/format.js';
 
 const MAJORS = ['CS', 'DMET'];
 const SEMESTERS = [1, 2, 3, 4, 5, 6, 7, 9, 10]; // semester 8 is the bachelor project
@@ -62,11 +62,11 @@ export default function ScheduleTemplatesPage() {
         onRetry={retry}
         empty={status === 'success' && terms.length === 0}
         emptyTitle="No academic terms"
-        emptyDescription="An administrator has to create a term first."
+        emptyDescription="Terms appear here once the administrator adds them."
       >
         {terms && terms.length > 0 && (
           <>
-            <section className="panel" aria-label="Which semester">
+            <section className="panel" aria-label="Choose a semester">
               <div className="filter-bar">
                 <div className="filter-select">
                   <label htmlFor="template-term">Term</label>
@@ -277,7 +277,7 @@ function GroupPreview({ termId, major, semester, tutorialGroup, onSaved }) {
             )}
             {hasStudents && (
               <p className="muted">
-                {template.assignedStudents} student(s) are assigned to this group, so it can't be updated or unpublished.
+                {formatCount(template.assignedStudents, 'student')} {template.assignedStudents === 1 ? 'is' : 'are'} assigned to this group, so it can't be updated or unpublished.
               </p>
             )}
 
@@ -342,7 +342,7 @@ function TemplateStudents({ templateId, tutorialGroup, group, name, onSaved }) {
     try {
       const results = await assignTemplateStudents(user, templateId, selected);
       const assigned = results.filter((result) => result.ok).length;
-      onSaved(`${assigned} of ${results.length} student(s) assigned to ${name}.`, tutorialGroup, results.map((result) => result.message));
+      onSaved(`${assigned} of ${formatCount(results.length, 'student')} assigned to ${name}.`, tutorialGroup, results.map((result) => result.message));
     } catch (problem) {
       setSaveError(problem);
       setSaving(false);
@@ -409,7 +409,7 @@ function TemplateStudents({ templateId, tutorialGroup, group, name, onSaved }) {
           {saveError && <p className="notice notice-warning" role="alert">{saveError.message}</p>}
           <div className="template-actions">
             <button type="button" className="button button-primary" onClick={assign} disabled={selected.length === 0 || saving}>
-              {saving ? 'Assigning…' : `Assign ${selected.length} student(s) to ${group}`}
+              {saving ? 'Assigning…' : `Assign ${formatCount(selected.length, 'student')} to ${group}`}
             </button>
           </div>
         </section>

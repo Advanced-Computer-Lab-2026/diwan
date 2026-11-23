@@ -80,6 +80,10 @@ export async function createTranscriptPdf(transcript) {
           String(course.result ?? 'Not recorded'),
         ])
         : [[{ content: 'No course results recorded for this term.', colSpan: 6 }]],
+      // Sprint 1 feedback: each term ends with its semester GPA, as on the GUC portal
+      ...(term.gpa !== undefined && { foot: [[{ content: 'Semester GPA', colSpan: 4, styles: { halign: 'right' } }, { content: term.gpa, colSpan: 2 }]] }),
+      footStyles: { fillColor: warmWhite, textColor: navy, fontStyle: 'bold' },
+      showFoot: 'lastPage',
       styles: { font: 'helvetica', fontSize: 9, cellPadding: 2.5, textColor: navy, overflow: 'linebreak', valign: 'top' },
       headStyles: { fillColor: navy, textColor: [255, 255, 255], fontStyle: 'bold' },
       alternateRowStyles: { fillColor: warmWhite },

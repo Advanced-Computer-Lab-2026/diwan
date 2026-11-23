@@ -12,6 +12,7 @@ import { updateAccountStatus } from '../services/user-account-service.js';
 import SavedDraftsPanel from '../components/saved-drafts-panel.jsx';
 import AdvisingDetailsPanel from '../components/advising-details-panel.jsx';
 import ScheduleActivityPanel from '../components/schedule-activity-panel.jsx';
+import SemesterGpaPanel from '../components/semester-gpa-panel.jsx';
 
 const ADVISING_REASON_LABELS = {
   probation: 'Probation', failedCourses: 'Failed courses', unattendedCourses: 'Unattended courses',
@@ -29,7 +30,13 @@ export default function StudentDetailsPage() {
   const [statusChange, setStatusChange] = useState(null);
   const [dialogError, setDialogError] = useState(null);
   const [draftRefresh, setDraftRefresh] = useState(0);
-  const student = data?.student && { ...data.student, ...(statusChange?.resource === data ? { accountStatus: statusChange.accountStatus } : {}) };
+  // Req 118: a saved semester GPA can change the standing without reloading the page
+  const [standingChange, setStandingChange] = useState(null);
+  const student = data?.student && {
+    ...data.student,
+    ...(statusChange?.resource === data ? { accountStatus: statusChange.accountStatus } : {}),
+    ...(standingChange?.resource === data ? { academicStanding: standingChange.academicStanding } : {}),
+  };
   const isActive = student?.accountStatus === 'Active';
   async function changeStatus() {
     if (saving || user.role !== 'administrator' || !student?.id) return;
@@ -64,7 +71,7 @@ export default function StudentDetailsPage() {
     ? <><Link className="button button-primary" to={withResultsUrl(`/academic-history/${encodeURIComponent(student.studentId)}`, returnTo)}>Academic history</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/schedule`, returnTo)}>Weekly schedule</Link><Link className="button button-secondary" to={withResultsUrl(`/mandatory-courses/${encodeURIComponent(student.studentId)}`, returnTo)}>Mandatory courses</Link><Link className="button button-secondary" to={withResultsUrl(`/eligible-courses/${encodeURIComponent(student.studentId)}`, returnTo)}>Eligible courses</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/advising-schedule`, returnTo)}>Draft schedule</Link>{activityLink}{user.role === 'advisor' && <Link className="button button-secondary" to={`/students/${encodeURIComponent(student.studentId)}/exit-exam-requests/new`}>Request exit exam</Link>}{user.role === 'advisor' && <Link className="button button-secondary" to={`/students/${encodeURIComponent(student.studentId)}/graduation-plan`}>Graduation plan</Link>}</>
     : user.role === 'administrator' && student ? <button className={`button ${isActive ? 'button-danger' : 'button-secondary'}`} type="button" disabled={saving} onClick={() => { setDialogError(null); setConfirming(true); }}>{isActive ? 'Deactivate account' : 'Activate account'}</button> : null;
   return <section className="page-stack" aria-label="Student details">
-    <PageHeading eyebrow={user.role === 'advisor' ? 'Advising student' : 'Student record'} title={user.role === 'advisor' ? 'Advising details' : 'Student details'} description={canAdvise ? 'Review academic and advising information and manage bachelor-project selection for eligible students.' : user.role === 'administrator' ? 'Student information and account access. Academic history is retained when an account is deactivated.' : 'General student information. Read-only.'} backTo={returnTo} backLabel="Back to student results" actions={actions} />
+    <PageHeading eyebrow="Workspace" title={user.role === 'advisor' ? 'Advising details' : 'Student details'} description={canAdvise ? 'Review academic and advising information and manage bachelor-project selection for eligible students.' : user.role === 'administrator' ? 'Student information and account access. Academic history is retained when an account is deactivated.' : 'General student information. Read-only.'} backTo={returnTo} backLabel="Back to student results" actions={actions} />
     <ConfirmationDialog open={confirming && Boolean(student)} title={isActive ? 'Deactivate account?' : 'Activate account?'} confirmLabel={isActive ? 'Deactivate account' : 'Activate account'} tone={isActive ? 'danger' : 'primary'} busy={saving} error={dialogError} onCancel={() => setConfirming(false)} onConfirm={changeStatus}>
       {student && <><p><strong>{student.fullName}</strong><br />{student.email}<br />Student ID: {student.studentId}</p><p>{isActive ? 'Their next protected request will be blocked and they will be unable to log in. All academic, scheduling and audit history is retained.' : 'They will be able to log in and access their account again.'}</p></>}
     </ConfirmationDialog>
@@ -75,6 +82,7 @@ export default function StudentDetailsPage() {
         {canAdvise && <SavedDraftsPanel key={`saved-drafts:${student.studentId}:${draftRefresh}`} studentId={student.studentId} returnTo={returnTo} />}
         {['advisor', 'coordinator', 'administrator'].includes(user.role) && isAdvisingStudent && <AdvisingDetailsPanel studentId={student.studentId} />}
         {canSeeActivity && <ScheduleActivityPanel studentId={student.studentId} />}
+        {user.role === 'administrator' && <SemesterGpaPanel studentId={student.studentId} onSaved={(result) => setStandingChange({ resource: data, academicStanding: result.student.academicStanding })} />}
       </>}
     </ResourceState>
   </section>;

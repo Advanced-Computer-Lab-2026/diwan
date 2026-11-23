@@ -40,7 +40,8 @@ export default function GraduationPlanFormPage() {
   const dirty = !sameAssignments(current, saved);
   const editable = options && (!plan || plan.status === 'Draft');
   const backTo = `/students/${encodeURIComponent(studentId)}`;
-  const lastDecision = plan?.history.at(-1);
+  // History is newest first; the latest return/accept is the first decision entry
+  const lastDecision = plan?.history.find((entry) => entry.action === 'Rejected' || entry.action === 'Accepted');
 
   function assign(courseId, termId) {
     setFormError(null);
