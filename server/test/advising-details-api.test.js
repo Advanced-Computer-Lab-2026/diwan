@@ -12,6 +12,7 @@ import Coordinator from '../models/coordinator.js';
 import Course from '../models/course.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
+import StudentWorkflowEvent from '../models/student-workflow-event.js';
 
 // Req 59: derived advising details
 test('advising details API', async (t) => {
@@ -143,6 +144,21 @@ test('advising details API', async (t) => {
       assert.equal(result.status, 200);
       assert.equal(result.body.scheduleStatus, scheduleStatus);
     }
+  });
+
+  await t.test('the schedule status is calculated from the workflow, not only the stored status (Req 59)', async () => {
+    await StudentSchedule.deleteMany({ studentId: student._id, termId: term._id });
+    await StudentSchedule.create({ studentId: student._id, termId: term._id, status: 'Draft' });
+    const details = () => call(`/api/advising-schedules/${student.studentId}/details`, coordinator);
+    // A reopened schedule is stored as Draft, but its status is Reopened until it is marked ready again
+    await StudentWorkflowEvent.create({ studentId: student._id, termId: term._id, scope: 'scheduleLifecycle', state: 'Reopened' });
+    assert.equal((await details()).body.scheduleStatus, 'Reopened');
+    // A pending approval wins over the reopened draft once the draft is ready again
+    await StudentWorkflowEvent.create({ studentId: student._id, termId: term._id, scope: 'validation', state: 'Valid' });
+    await StudentSchedule.updateOne({ studentId: student._id, termId: term._id }, { $set: { status: 'Ready for Student Review' } });
+    await StudentWorkflowEvent.create({ studentId: student._id, termId: term._id, scope: 'approval', state: 'Pending', referenceId: 'extra-1' });
+    assert.equal((await details()).body.scheduleStatus, 'Pending Approval');
+    await StudentWorkflowEvent.deleteMany({ studentId: student._id });
   });
 
   await t.test('bachelor eligibility is eligible or not eligible', async () => {

@@ -391,7 +391,7 @@ describe('academic authorization and unavailable data', () => {
     expect(link).toHaveAttribute('href', expect.stringContaining('/students/PUBLIC-A?'));
     fireEvent.click(link);
     await screen.findByRole('heading', { name: 'Advising details' });
-    expect(screen.getByText('Failed courses, Undeclared major')).toBeInTheDocument();
+    expect(screen.getByText('More than two failed courses in a season, Undeclared CS or DMET major')).toBeInTheDocument();
     expect(screen.getByRole('link', { name: 'Academic history' })).toHaveAttribute('href', expect.stringContaining('/academic-history/PUBLIC-A?'));
     expect(screen.getAllByRole('link', { name: 'Weekly schedule' }).find((item) => item.getAttribute('href').includes('/students/PUBLIC-A/schedule?'))).toBeTruthy();
     expect(screen.getByRole('link', { name: 'Mandatory courses' })).toHaveAttribute('href', expect.stringContaining('/mandatory-courses/PUBLIC-A?'));

@@ -1,21 +1,16 @@
 import { ResourceState } from './resource-state.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { getAdvisingDetails } from '../services/advising-details-service.js';
+import { formatAdvisingReasons } from '../utils/format.js';
+import '../styles/advising-details.css';
 
-const REASON_LABELS = {
-  probation: 'Probation',
-  failedCourses: 'Failed courses',
-  unattendedCourses: 'Unattended courses',
-  undeclaredMajor: 'Undeclared major',
-  transfer: 'Transfer',
-};
-
+// Req 59: advising reasons, the system-calculated allowance, the derived schedule status and
+// bachelor-project eligibility, each with the reason behind it
 export default function AdvisingDetailsPanel({ studentId }) {
   const { data, status, error, retry } = useResource(getAdvisingDetails, [studentId]);
-  const reasons = data?.advisingReasons?.length
-    ? data.advisingReasons.map((reason) => REASON_LABELS[reason] ?? reason).join(', ')
-    : 'Not available';
+  const reasons = data?.advisingReasons?.length ? formatAdvisingReasons(data.advisingReasons) : 'Not available';
   const eligibility = data?.bachelorEligibility;
+  const onProbation = data?.student?.academicStanding === 'Probation';
 
   return (
     <section className="panel">
@@ -29,7 +24,12 @@ export default function AdvisingDetailsPanel({ studentId }) {
             </div>
             <div className="detail-item">
               <dt className="detail-label">Credit-hour allowance</dt>
-              <dd className="detail-value">{data.creditHours ?? 'Not available'}</dd>
+              <dd className="detail-value">
+                {data.creditHours == null ? 'Not available' : `${data.creditHours} credit hours`}
+                {onProbation && data.creditHours != null && (
+                  <span className="muted advising-details-note">Probation: 25% fewer hours than the standard allowance, and no increase</span>
+                )}
+              </dd>
             </div>
             <div className="detail-item">
               <dt className="detail-label">Schedule status</dt>
@@ -37,9 +37,14 @@ export default function AdvisingDetailsPanel({ studentId }) {
             </div>
             <div className="detail-item">
               <dt className="detail-label">Bachelor-project eligibility</dt>
-              <dd className="detail-value">{eligibility
-                ? (eligibility.eligible ? 'Eligible' : 'Not eligible')
-                : 'Not available'}</dd>
+              <dd className="detail-value">
+                {eligibility ? (eligibility.eligible ? 'Eligible' : 'Not eligible') : 'Not available'}
+                {eligibility && !eligibility.eligible && eligibility.reasons?.length > 0 && (
+                  <ul className="muted advising-details-note">
+                    {eligibility.reasons.map((reason) => <li key={reason}>{reason}</li>)}
+                  </ul>
+                )}
+              </dd>
             </div>
           </dl>
         )}

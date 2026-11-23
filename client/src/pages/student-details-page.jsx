@@ -13,11 +13,8 @@ import SavedDraftsPanel from '../components/saved-drafts-panel.jsx';
 import AdvisingDetailsPanel from '../components/advising-details-panel.jsx';
 import ScheduleActivityPanel from '../components/schedule-activity-panel.jsx';
 import SemesterGpaPanel from '../components/semester-gpa-panel.jsx';
+import { formatAdvisingReasons } from '../utils/format.js';
 
-const ADVISING_REASON_LABELS = {
-  probation: 'Probation', failedCourses: 'Failed courses', unattendedCourses: 'Unattended courses',
-  undeclaredMajor: 'Undeclared major', transfer: 'Transfer',
-};
 
 export default function StudentDetailsPage() {
   const { user } = useAuth();
@@ -56,7 +53,7 @@ export default function StudentDetailsPage() {
     'Student type': student.studentType, Major: student.major ?? 'Undeclared',
     'Current semester': student.currentSemester ?? 'Not available', 'Assigned advisor': advisorLabel(student),
     ...(isAdvisingStudent ? { 'Advising reasons': (student.advisingReasons ?? []).length
-      ? student.advisingReasons.map((reason) => ADVISING_REASON_LABELS[reason] ?? reason).join(', ')
+      ? formatAdvisingReasons(student.advisingReasons)
       : 'None recorded' } : {}),
     'Academic standing': student.academicStanding ?? 'Not available', 'Account status': student.accountStatus,
     'Workflow status': student.workflowStatus ?? 'Not available', 'Blocking step': student.blockingStep ?? 'Not available',

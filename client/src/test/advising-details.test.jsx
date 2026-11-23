@@ -50,10 +50,36 @@ describe('advising details Req 59', () => {
     });
     mount('/students/64-12345');
     expect(await screen.findByRole('heading', { name: 'Advising summary' })).toBeInTheDocument();
-    expect(await screen.findByText('Failed courses, Probation')).toBeInTheDocument();
-    expect(screen.getByText('30')).toBeInTheDocument();
+    // The requirement's wording for each advising reason
+    expect(await screen.findByText('More than two failed courses in a season, Probation')).toBeInTheDocument();
+    expect(screen.getByText('30 credit hours')).toBeInTheDocument();
+    expect(screen.queryByText(/Probation: 25% fewer hours/)).not.toBeInTheDocument();
     expect(screen.getByText('Ready for Student Review')).toBeInTheDocument();
     expect(screen.getByText('Eligible')).toBeInTheDocument();
+  });
+
+  it('explains the lower allowance of a probation student', async () => {
+    const admin = { _id: 'admin-id', role: 'admin', fullName: 'Mona Admin', email: 'mona@guc.edu.eg' };
+    mockApi(admin, {
+      'GET /api/students/64-77777': () => response({
+        student: {
+          id: 'student-3', studentId: '64-77777', fullName: 'Nada Probation', email: 'nada@student.guc.edu.eg',
+          studentType: 'Advising', major: 'CS', currentSemester: 5, academicStanding: 'Probation', accountStatus: 'Active',
+        },
+        term: null,
+      }),
+      'GET /api/advising-schedules/64-77777/details': () => response({
+        student: { studentId: '64-77777', fullName: 'Nada Probation', major: 'CS', currentSemester: 5, academicStanding: 'Probation' },
+        advisingReasons: ['probation'],
+        creditHours: 23,
+        scheduleStatus: 'Reopened',
+        bachelorEligibility: { eligible: true, reasons: [], failedCourses: [], incompleteCourses: [], englishIncomplete: [] },
+      }),
+    });
+    mount('/students/64-77777');
+    expect(await screen.findByText('23 credit hours')).toBeInTheDocument();
+    expect(screen.getByText('Probation: 25% fewer hours than the standard allowance, and no increase')).toBeInTheDocument();
+    expect(screen.getByText('Reopened')).toBeInTheDocument();
   });
 
   it('shows not eligible and missing fallbacks', async () => {
@@ -83,6 +109,8 @@ describe('advising details Req 59', () => {
     });
     mount('/students/64-54321');
     expect(await screen.findByText('Not eligible')).toBeInTheDocument();
+    // Why the student is not eligible
+    expect(screen.getByText('Incomplete')).toBeInTheDocument();
     expect(screen.getAllByText('Not available').length).toBeGreaterThanOrEqual(2);
   });
 });
