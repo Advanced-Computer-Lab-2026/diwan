@@ -131,13 +131,18 @@ test('workflow dashboard API', async (t) => {
   });
 
   const templateId = new mongoose.Types.ObjectId();
-  await SwapRequest.create({
+  // Each request also gets the workflow event the real endpoint writes (the status is derived from events)
+  const event = (studentDoc, scope, state, referenceId) => StudentWorkflowEvent.create({
+    studentId: studentDoc._id, termId: term._id, scope, state, referenceId: String(referenceId),
+  });
+  const swap = await SwapRequest.create({
     studentId: normalAssigned._id,
     termId: term._id,
     currentTemplateId: templateId,
     desiredTemplateIds: [new mongoose.Types.ObjectId()],
     status: 'Open',
   });
+  await event(normalAssigned, 'swap', 'Open', swap._id);
 
   const course = await Course.create({
     code: 'CSEN 122',
@@ -148,20 +153,22 @@ test('workflow dashboard API', async (t) => {
     offeringSeasons: ['Spring'],
     createdBy: admin._id,
   });
-  await SlotChangeRequest.create({
+  const slotChange = await SlotChangeRequest.create({
     studentId: student._id,
     termId: term._id,
     currentSlotId: new mongoose.Types.ObjectId(),
     status: 'Pending',
   });
-  await ExtraHoursRequest.create({
+  await event(student, 'changeRequest', 'Pending', slotChange._id);
+  const extraHours = await ExtraHoursRequest.create({
     studentId: student._id,
     termId: term._id,
     requestedBy: advisor._id,
     courses: [{ courseId: course._id, creditHours: 3, isRepeated: false, pricePerHour: 800 }],
     status: 'Pending',
   });
-  await MandatoryCourseRemoval.create({
+  await event(student, 'approval', 'Pending', extraHours._id);
+  const removal = await MandatoryCourseRemoval.create({
     studentId: draft._id,
     termId: term._id,
     courseId: course._id,
@@ -170,6 +177,7 @@ test('workflow dashboard API', async (t) => {
     note: 'Needs review',
     status: 'Pending',
   });
+  await event(draft, 'approval', 'Pending', removal._id);
   await ExitExamRequest.create({
     studentId: draft._id,
     courseId: course._id,
@@ -262,5 +270,45 @@ test('workflow dashboard API', async (t) => {
       row.awaiting.some((item) => item.type === 'Graduation plan')
     ));
     assert.ok(requestType.body.groups.requestType.some((group) => group.key === 'Graduation plan'));
+  });
+
+  await t.test('Req 122: opens on the running term and shows another term the Coordinator picks', async () => {
+    const running = await call('/api/workflow-dashboard?page=1', coordinator);
+    assert.equal(running.body.term.id, String(term._id));
+    // The next term's schedules are prepared before it starts, so it can already have work
+    const next = await AcademicTerm.create({
+      season: 'Summer', academicYear: '2026/2027',
+      termStart: new Date(Date.now() + 130 * 86400000), termEnd: new Date(Date.now() + 190 * 86400000),
+      teachingStart: new Date(Date.now() + 130 * 86400000), teachingEnd: new Date(Date.now() + 180 * 86400000),
+      advisingDeadline: new Date(Date.now() + 5 * 86400000), swapDeadline: new Date(Date.now() + 140 * 86400000),
+      createdBy: admin._id,
+    });
+    await StudentSchedule.create({ studentId: processed._id, termId: next._id, status: 'Draft' });
+    assert.deepEqual(running.body.terms.map(({ id }) => id).includes(String(term._id)), true);
+
+    const picked = await call(`/api/workflow-dashboard?termId=${next._id}&page=1`, coordinator);
+    assert.equal(picked.status, 200);
+    assert.equal(picked.body.term.id, String(next._id));
+    assert.deepEqual(picked.body.terms.map(({ season }) => season), ['Spring', 'Summer']);
+    const statusOf = (body, studentId) => body.items.find((row) => row.studentId === studentId)?.workflowStatus;
+    // Processed in the running term, a Draft in the picked term; the normal student has no group there yet
+    assert.equal(statusOf((await call(`/api/workflow-dashboard?q=${processed.studentId}`, coordinator)).body, processed.studentId), 'Processed');
+    assert.equal(statusOf((await call(`/api/workflow-dashboard?termId=${next._id}&q=${processed.studentId}`, coordinator)).body, processed.studentId), 'Draft');
+    assert.equal(statusOf((await call(`/api/workflow-dashboard?termId=${next._id}&q=${normalAssigned.studentId}`, coordinator)).body, normalAssigned.studentId), 'Not Assigned');
+
+    assert.equal((await call(`/api/workflow-dashboard?termId=${new mongoose.Types.ObjectId()}`, coordinator)).status, 404);
+    assert.equal((await call('/api/workflow-dashboard?termId=not-a-term', coordinator)).status, 400);
+    await StudentSchedule.deleteMany({ termId: next._id });
+    await AcademicTerm.deleteOne({ _id: next._id });
+  });
+
+  await t.test('Req 122: each status matches the student list, which uses the same derivation', async () => {
+    const dashboard = await call('/api/workflow-dashboard?page=1', coordinator);
+    const list = await call('/api/students?page=1', coordinator);
+    const listStatus = new Map((list.body.items ?? list.body.students ?? []).map((row) => [row.studentId, row.workflowStatus]));
+    assert.ok(listStatus.size > 0);
+    for (const row of dashboard.body.items) {
+      if (listStatus.has(row.studentId)) assert.equal(row.workflowStatus, listStatus.get(row.studentId), row.studentId);
+    }
   });
 });

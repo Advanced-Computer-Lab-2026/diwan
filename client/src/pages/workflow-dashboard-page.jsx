@@ -67,6 +67,7 @@ const COLUMNS = [
 export default function WorkflowDashboardPage() {
   const [params, setParams] = useSearchParams();
   const filters = {
+    termId: params.get('termId') ?? '',
     q: params.get('q') ?? '',
     status: params.get('status') ?? '',
     requestType: params.get('requestType') ?? '',
@@ -96,6 +97,10 @@ export default function WorkflowDashboardPage() {
   const rows = data?.items ?? [];
   const groups = data?.groups?.[filters.group] ?? [];
   const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  // Req 122: schedules are prepared before a term starts, so the Coordinator can look at any term.
+  // It opens on the term whose classes are running.
+  const termName = (term) => `${term.season} ${term.academicYear}`;
+  const termOptions = (data?.terms ?? (data?.term ? [data.term] : [])).map((term) => ({ value: term.id, label: termName(term) }));
 
   return (
     <section className="page-stack" aria-label="Pending work">
@@ -113,6 +118,7 @@ export default function WorkflowDashboardPage() {
           searchLabel="Search pending work"
           placeholder="Student ID or name"
           filters={[
+            ...(termOptions.length ? [{ key: 'termId', label: 'Term', value: filters.termId || data?.term?.id || '', options: termOptions }] : []),
             { key: 'status', label: 'Workflow status', value: filters.status, options: STATUS_OPTIONS },
             { key: 'requestType', label: 'Request type', value: filters.requestType, options: REQUEST_TYPE_OPTIONS },
             { key: 'group', label: 'Group by', value: filters.group, options: GROUP_OPTIONS },
@@ -124,7 +130,7 @@ export default function WorkflowDashboardPage() {
           {data && (
             <>
               <p className="muted" role="status">
-                {data.totals.students} students, {data.totals.awaitingRequests} awaiting requests.
+                {data.term ? `${termName(data.term)}: ` : ''}{data.totals.students} students, {data.totals.awaitingRequests} awaiting requests.
               </p>
               {groups.length > 0 && (
                 <div className="workflow-dashboard-summary-grid">

@@ -1,21 +1,20 @@
+import AcademicTerm from '../models/academic-term.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
 import ExitExamRequest from '../models/exit-exam-request.js';
 import GraduationPlan from '../models/graduation-plan.js';
 import MandatoryCourseRemoval from '../models/mandatory-course-removal.js';
 import SlotChangeRequest from '../models/slot-change-request.js';
-import Student from '../models/student.js';
-import StudentSchedule from '../models/student-schedule.js';
-import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import SwapRequest from '../models/swap-request.js';
-import { getWorkflowContext, getWorkflowStatus } from '../services/student-workflow.js';
-import { advisingTerm } from '../utils/scheduling-preferences.js';
-import { currentTerm, termDto } from '../utils/student-directory.js';
+import AppError from '../utils/app-error.js';
+import { currentTerm, loadDirectoryRows, studentScope, termDto } from '../utils/student-directory.js';
 import {
   buildAwaitingRequests,
   filterWorkflowDashboardRows,
   groupWorkflowDashboard,
   workflowDashboardTotals,
 } from '../utils/workflow-dashboard.js';
+
+const TERM_FIELDS = '_id season academicYear termStart termEnd advisingDeadline swapDeadline';
 
 const PAGE_SIZE = 25;
 
@@ -57,73 +56,30 @@ const loadAwaitingRequests = async (student, term) => {
   });
 };
 
+// Req 122: every student's derived status and requests awaiting action in one term.
+// The Coordinator picks the term; it opens on the term whose classes are running.
 export const getWorkflowDashboard = async (req, res) => {
-  const term = await advisingTerm() ?? await currentTerm();
-  const students = await Student.find({ role: 'student' })
-    .select('studentId fullName studentType advisorId')
-    .populate('advisorId', 'fullName')
-    .lean();
+  const { termId, q, status, requestType, page } = req.validated;
+  const [terms, term] = await Promise.all([
+    AcademicTerm.find().select(TERM_FIELDS).sort({ termStart: 1 }).lean(),
+    termId
+      ? AcademicTerm.findById(termId).select(TERM_FIELDS).lean()
+      : currentTerm(),
+  ]);
+  if (termId && !term) throw new AppError(404, 'Academic term not found');
 
-  const schedules = term
-    ? await StudentSchedule.find({
-      termId: term._id,
-      studentId: { $in: students.map((student) => student._id) },
-    }).lean()
-    : [];
-  const schedulesByStudent = new Map(
-    schedules.map((schedule) => [String(schedule.studentId), schedule]),
-  );
-  const events = term
-    ? await StudentWorkflowEvent.find({
-      termId: term._id,
-      studentId: { $in: students.map((student) => student._id) },
-    }).lean()
-    : [];
-  const eventsByStudent = new Map();
-  for (const event of events) {
-    const key = String(event.studentId);
-    if (!eventsByStudent.has(key)) eventsByStudent.set(key, []);
-    eventsByStudent.get(key).push(event);
-  }
-
+  // The same derived status as the student list and the advising summary (never stored)
+  const students = await loadDirectoryRows(studentScope('coordinator'), term);
   const rows = [];
   for (const student of students) {
-    const schedule = schedulesByStudent.get(String(student._id)) ?? null;
-    const workflowEvents = eventsByStudent.get(String(student._id)) ?? [];
-    const awaiting = await loadAwaitingRequests(student, term);
-    const syntheticEvents = awaiting.map((request) => {
-      if (request.type === 'Swap') {
-        return { scope: 'swap', state: 'Open', referenceId: `swap:${student.studentId}`, createdAt: request.date };
-      }
-      if (request.type === 'Slot change') {
-        return { scope: 'changeRequest', state: 'Pending', referenceId: `change:${student.studentId}`, createdAt: request.date };
-      }
-      if (request.type === 'Extra-hours approval' || request.type === 'Mandatory-course removal') {
-        return { scope: 'approval', state: 'Pending', referenceId: `approval:${student.studentId}`, createdAt: request.date };
-      }
-      if (request.type === 'Extra-hours payment') {
-        return {
-          scope: 'paymentChoice',
-          state: 'Awaiting Payment Choice',
-          referenceId: `payment:${student.studentId}`,
-          createdAt: request.date,
-        };
-      }
-      return null;
-    }).filter(Boolean);
-    const derived = getWorkflowStatus(
-      student,
-      schedule,
-      getWorkflowContext([...workflowEvents, ...syntheticEvents], schedule),
-    );
     rows.push({
       studentId: student.studentId,
       fullName: student.fullName,
       studentType: student.studentType,
-      advisor: student.advisorId ? { fullName: student.advisorId.fullName } : null,
-      workflowStatus: derived.workflowStatus,
-      blockingStep: derived.blockingStep,
-      awaiting,
+      advisor: student.advisor ? { fullName: student.advisor.fullName } : null,
+      workflowStatus: student.workflowStatus,
+      blockingStep: student.blockingStep,
+      awaiting: await loadAwaitingRequests(student, term),
     });
   }
   rows.sort((first, second) =>
@@ -131,14 +87,12 @@ export const getWorkflowDashboard = async (req, res) => {
     first.studentId.localeCompare(second.studentId)
   );
 
-  const { q, status, requestType, page } = req.validated;
   const filteredRows = filterWorkflowDashboardRows(rows, { q, status, requestType });
-  const allGroups = groupWorkflowDashboard(filteredRows);
-  const paged = filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE);
   return res.json({
-    term: term ? termDto(term) : null,
-    items: paged,
-    groups: allGroups,
+    term: termDto(term),
+    terms: terms.map(termDto),
+    items: filteredRows.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE),
+    groups: groupWorkflowDashboard(filteredRows),
     totals: workflowDashboardTotals(filteredRows),
     total: filteredRows.length,
     page,

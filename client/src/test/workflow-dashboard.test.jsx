@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { fireEvent, render, screen } from '@testing-library/react';
+import { fireEvent, render, screen, within } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
@@ -72,6 +72,25 @@ beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
 afterEach(() => vi.unstubAllGlobals());
 
 describe('pending work dashboard Req 122', () => {
+  it('opens on the running term and loads another term the Coordinator picks', async () => {
+    const terms = [
+      { id: 'term-0', season: 'Winter', academicYear: '2026/2027' },
+      { id: 'term-1', season: 'Spring', academicYear: '2026/2027' },
+    ];
+    const fetch = mockApi(coordinator, {
+      'GET /api/workflow-dashboard?page=1': () => response({ ...dashboard, term: terms[0], terms }),
+      'GET /api/workflow-dashboard?termId=term-1&page=1': () => response({ ...dashboard, term: terms[1], terms }),
+    });
+    mount();
+    const termSelect = await screen.findByLabelText('Term');
+    expect(termSelect).toHaveValue('term-0');
+    expect(within(termSelect).getAllByRole('option').map((option) => option.textContent)).toEqual(['Winter 2026/2027', 'Spring 2026/2027']);
+    expect(screen.getByRole('status')).toHaveTextContent('Winter 2026/2027:');
+    fireEvent.change(termSelect, { target: { value: 'term-1' } });
+    expect(await screen.findByText(/Spring 2026\/2027:/)).toBeInTheDocument();
+    expect(fetch.mock.calls.some(([path]) => path === '/api/workflow-dashboard?termId=term-1&page=1')).toBe(true);
+  });
+
   it('renders student-type, request-type and advisor groupings with counts and awaiting labels', async () => {
     mockApi(coordinator, {
       'GET /api/workflow-dashboard?page=1': () => response(dashboard),
