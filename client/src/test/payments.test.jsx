@@ -16,7 +16,7 @@ const approved = {
   term: { season: 'Spring', academicYear: '2026/2027' },
   requestedBy: { id: 'advisor-id', fullName: 'Rania Fouad', email: 'rania.fouad@guc.edu.eg' },
   courses: [course], totalHours: 2, totalCost: 1600,
-  eligibility: { isProbation: false, standardAllowance: 28, maximumHours: 31 },
+  eligibility: { isProbation: false, standardAllowance: 28, graduatingWithinYear: false, maximumHours: 31 },
   history: [{ status: 'Approved', actor: 'Tarek Hosny', note: 'Confirmed.', at: '2026-11-02T10:00:00.000Z' }],
   createdAt: '2026-11-01T10:00:00.000Z', updatedAt: '2026-11-02T10:00:00.000Z',
 };

@@ -123,6 +123,19 @@ test('auth endpoints use only an isolated disposable MongoDB', async (t) => {
     assert.equal((await request('/me')).status, 401);
   });
 
+  // Req 1: staff use @guc.edu.eg; students use @student.guc.edu.eg; other domains are refused
+  await t.test('login accepts only GUC staff and student email domains', async () => {
+    const staff = await Advisor.create({ fullName: 'Staff Login', email: 'staff.login@guc.edu.eg', passwordHash });
+    const learner = await Student.create({
+      fullName: 'Learner Login', email: 'learner.login@student.guc.edu.eg', passwordHash,
+      studentId: '64-11111', studentType: 'Normal', currentSemester: 3, gpa: 2,
+    });
+    assert.equal((await login(staff.email)).status, 200);
+    assert.equal((await login(learner.email)).status, 200);
+    assert.equal((await login('x@example.com')).status, 400);
+    assert.equal((await login('staff.login@student.guc.edu.eg')).status, 401);
+  });
+
   await t.test('leading-zero code has a ten-minute expiry, is hashed, and is not returned', async () => {
     const actor = await fixture();
     nextOtp = 7;

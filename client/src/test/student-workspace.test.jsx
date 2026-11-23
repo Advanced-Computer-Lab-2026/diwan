@@ -315,27 +315,30 @@ describe('student directory and general details', () => {
     expect(screen.getAllByRole('combobox')).toHaveLength(10);
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeEnabled();
-    expect(screen.getByRole('note', { name: 'Workflow coverage' })).toHaveTextContent('Swap, request, approval, payment and reopening status data is not yet connected.');
+    expect(screen.queryByRole('note', { name: 'Workflow coverage' })).not.toBeInTheDocument();
     expect(screen.getByRole('note', { name: 'Source term unavailable' })).toHaveTextContent('No source term is available. Workflow status and blocking step are not available.');
   });
 
-  it('shows schedule-only workflow coverage and uses only server-provided workflow options', async () => {
+  it('Req 6: shows derived workflow and blocking step with server-provided workflow options', async () => {
     const workflowOptions = [
       { value: '', label: 'All workflow statuses' },
+      { value: 'Change Request Pending', label: 'Change Request Pending' },
       { value: 'Processed', label: 'Processed' },
       { value: 'not-available', label: 'Not available' },
     ];
     mockApi(account, { '/api/students?page=1': async () => response({
-      students: [{ ...advising, workflowStatus: 'Processed' }], total: 1, page: 1, pageSize: 25,
+      students: [{ ...advising, workflowStatus: 'Change Request Pending', blockingStep: 'Slot-change decision' }], total: 1, page: 1, pageSize: 25,
       filterOptions: { ...filterOptions, workflowStatus: workflowOptions },
       term: { id: 'term-id', season: 'Winter', academicYear: '2026/2027' },
     }) });
     mount();
     await screen.findByRole('link', { name: 'Test Advising' });
-    expect(screen.getByRole('note', { name: 'Workflow coverage' })).toHaveTextContent('Workflow reflects available schedule records only.');
+    expect(screen.queryByRole('note', { name: 'Workflow coverage' })).not.toBeInTheDocument();
     expect(screen.queryByRole('note', { name: 'Source term unavailable' })).not.toBeInTheDocument();
+    const row = screen.getByRole('link', { name: 'Test Advising' }).closest('tr');
+    expect(within(row).getByText('Change Request Pending')).toBeInTheDocument();
+    expect(within(row).getByText('Slot-change decision')).toBeInTheDocument();
     expect(within(screen.getByLabelText('Workflow status')).getAllByRole('option').map((option) => option.value)).toEqual(workflowOptions.map((option) => option.value));
-    expect(within(screen.getByLabelText('Workflow status')).queryByRole('option', { name: 'Pending Approval' })).not.toBeInTheDocument();
   });
 
   it.each([403, 404, 500])('preserves detail API error status %s and provides retry', async (status) => {
@@ -435,6 +438,20 @@ describe('academic authorization and unavailable data', () => {
     expect(screen.getByRole('button', { name: 'Download PDF' })).toBeInTheDocument();
     expect(fetch.mock.calls.some(([path]) => path === '/api/academic-history/PUBLIC-A')).toBe(true);
     expect(fetch.mock.calls.some(([path]) => String(path).startsWith('/api/students'))).toBe(false);
+  });
+
+  // Req 56: Download PDF is only offered when the student has a transcript year to export
+  it('hides the transcript Download PDF control when there are no recorded years', async () => {
+    mockApi({ ...advising, _id: advising.id, role: 'student', studentType: 'Advising', gpa: null }, {
+      '/api/academic-history/PUBLIC-A': () => response({
+        student: { studentId: 'PUBLIC-A', fullName: 'Test Advising', major: 'CS', currentSemester: 5 },
+        transcripts: [],
+        records: [],
+      }),
+    });
+    mount('/academic-history/PUBLIC-A/transcript');
+    expect(await screen.findByText('No results have been recorded.')).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Download PDF' })).not.toBeInTheDocument();
   });
 
   it.each([

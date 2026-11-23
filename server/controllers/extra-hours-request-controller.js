@@ -9,7 +9,7 @@ import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import AppError from '../utils/app-error.js';
 import { getAllowance, getStandardAllowance } from '../utils/credit-hours.js';
-import { getExtraHoursLimit, isProbation, pricePerHour, priceExtraHours } from '../utils/extra-hours-pricing.js';
+import { getExtraHoursLimit, isGraduatingWithinYear, isProbation, pricePerHour, priceExtraHours } from '../utils/extra-hours-pricing.js';
 import { notifyExtraHoursDecided, notifyExtraHoursRequested } from '../utils/notifications.js';
 import { advisingTerm } from '../utils/scheduling-preferences.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
@@ -26,7 +26,7 @@ const populateRequest = (query) => query
   .populate('history.actor', 'fullName');
 
 // List and detail responses use the same shape
-const extraHoursRequestDto = (request) => {
+const extraHoursRequestDto = async (request) => {
   const { items, totalHours, totalCost } = priceExtraHours(request.courses.map((course) => ({
     id: String(course.courseId._id),
     code: course.courseId.code,
@@ -36,6 +36,7 @@ const extraHoursRequestDto = (request) => {
     pricePerHour: course.pricePerHour,
   })));
   const student = request.studentId;
+  const graduatingWithinYear = await isGraduatingWithinYear(student._id);
   return {
     id: String(request._id),
     student: { studentId: student.studentId, fullName: student.fullName, email: student.email },
@@ -47,7 +48,8 @@ const extraHoursRequestDto = (request) => {
     eligibility: {
       isProbation: isProbation(student),
       standardAllowance: getStandardAllowance(student.currentSemester),
-      maximumHours: getExtraHoursLimit(student),
+      graduatingWithinYear,
+      maximumHours: getExtraHoursLimit(student, { graduatingWithinYear }),
     },
     note: request.note,
     status: request.status,
@@ -111,8 +113,8 @@ const activeRequestedHours = async (student, term, scheduleCourseIds, excludedId
 // Req 83: revalidated when the request is created and again when it is approved
 const assertEligible = async (student, term, scheduleCourseIds, requestedHours, excludedId) => {
   if (isProbation(student)) throw new AppError(409, 'Probation students cannot receive extra hours');
-  // Req 83: graduating within one year is left to the graduation-plan feature, so the +3 limit applies for now
-  const limit = getExtraHoursLimit(student);
+  // Req 83: Accepted graduation plan → up to 34; otherwise at most +3 over standard
+  const limit = getExtraHoursLimit(student, { graduatingWithinYear: await isGraduatingWithinYear(student._id) });
   if (limit == null) throw new AppError(409, 'This student has no credit-hour allowance in their current semester');
   const total = await sumCourseHours(scheduleCourseIds)
     + await activeRequestedHours(student, term, scheduleCourseIds, excludedId)
@@ -130,6 +132,7 @@ const loadRequestableCourses = async (student, term, scheduleCourseIds) => {
   const records = await AcademicRecord.find({ studentId: student._id }).select('courseId result').lean();
   const withResult = (results) => new Set(records.filter(({ result }) => results.includes(result)).map(({ courseId }) => String(courseId)));
   const passed = withResult(['passed']);
+  // Req 83: an unattended course is retaken, so it is priced as repeated
   const repeated = withResult(['failed', 'unattended']);
   const inDraft = new Set(scheduleCourseIds.map(String));
   // Req 83: a course in an active request cannot be requested (and charged) again
@@ -149,13 +152,15 @@ export const getExtraHoursOptions = async (req, res) => {
   const student = await loadAssignedStudent(req.user, req.params.studentId);
   const term = await loadOpenTerm();
   const scheduleCourseIds = await loadScheduleCourseIds(student, term);
+  const graduatingWithinYear = await isGraduatingWithinYear(student._id);
   return res.json({
     options: {
       student: { studentId: student.studentId, fullName: student.fullName },
       term: { season: term.season, academicYear: term.academicYear },
       isProbation: isProbation(student),
+      graduatingWithinYear,
       allowedHours: getAllowance(student),
-      maximumHours: getExtraHoursLimit(student),
+      maximumHours: getExtraHoursLimit(student, { graduatingWithinYear }),
       selectedHours: await sumCourseHours(scheduleCourseIds),
       activeRequestedHours: await activeRequestedHours(student, term, scheduleCourseIds),
       courses: await loadRequestableCourses(student, term, scheduleCourseIds),
@@ -200,14 +205,14 @@ export const createExtraHoursRequest = async (req, res) => {
   const created = await populateRequest(ExtraHoursRequest.findById(request._id)).lean();
   // Req 120: every Coordinator is told a decision is needed
   await notifyExtraHoursRequested({ student, advisor: req.user, hours: totalHours, link: `/extra-hours-requests/${request._id}` });
-  return res.status(201).json({ request: extraHoursRequestDto(created) });
+  return res.status(201).json({ request: await extraHoursRequestDto(created) });
 };
 
 // Req 95
 export const getMyExtraHoursRequests = async (req, res) => {
   if (req.user.studentType !== 'Advising') throw new AppError(403, 'Extra hours are only available to advising students');
   const items = await populateRequest(ExtraHoursRequest.find({ studentId: req.user._id }).sort({ createdAt: -1, _id: 1 })).lean();
-  return res.json({ items: items.map(extraHoursRequestDto) });
+  return res.json({ items: await Promise.all(items.map(extraHoursRequestDto)) });
 };
 
 // Req 95-96: an Advisor sees requests they made and those of students assigned to them
@@ -235,7 +240,7 @@ export const listExtraHoursRequests = async (req, res) => {
     Advisor.find().select('fullName').sort({ fullName: 1 }).lean(),
   ]);
   return res.json({
-    items: items.map(extraHoursRequestDto),
+    items: await Promise.all(items.map(extraHoursRequestDto)),
     total,
     page,
     pageSize: PAGE_SIZE,
@@ -251,7 +256,7 @@ export const getExtraHoursRequest = async (req, res) => {
     if (await ExtraHoursRequest.exists({ _id: req.validated.id })) throw new AppError(403, 'This request belongs to another advisor');
     throw new AppError(404, 'Extra-hours request not found');
   }
-  return res.json({ request: extraHoursRequestDto(request) });
+  return res.json({ request: await extraHoursRequestDto(request) });
 };
 
 // Req 87: approval only makes the request available to settle; it activates no hours or courses
@@ -304,7 +309,7 @@ export const decideExtraHoursRequest = async (req, res) => {
     student: request.studentId, decision, hours: totalHours, total: totalCost, responseNote, link: `/my-extra-hours-requests/${request._id}`,
   });
   const decided = await populateRequest(ExtraHoursRequest.findById(request._id)).lean();
-  return res.json({ request: extraHoursRequestDto(decided) });
+  return res.json({ request: await extraHoursRequestDto(decided) });
 };
 
 // Req 96: only the requesting Advisor, only before a decision
@@ -324,5 +329,5 @@ export const withdrawExtraHoursRequest = async (req, res) => {
     studentId: request.studentId, termId: request.termId, scope: 'approval', referenceId: String(request._id), state: 'Resolved',
   });
   const withdrawn = await populateRequest(ExtraHoursRequest.findById(request._id)).lean();
-  return res.json({ request: extraHoursRequestDto(withdrawn) });
+  return res.json({ request: await extraHoursRequestDto(withdrawn) });
 };

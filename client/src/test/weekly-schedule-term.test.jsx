@@ -50,4 +50,23 @@ describe('weekly schedule for a chosen term', () => {
     mount('/schedule?termId=not-a-term');
     expect(await screen.findByText(/for the current term, with your registered courses/)).toBeInTheDocument();
   });
+
+  // Req 49: Download and Print only appear when the server marks the schedule as downloadable
+  it('hides download when canDownload is false and shows it when true', async () => {
+    mockApi({ [`GET /api/schedules/me?termId=${springTermId}`]: () => response(view('Spring')) });
+    const { unmount } = mount(`/schedule?termId=${springTermId}`);
+    expect(await screen.findByText(/for Spring 2026\/2027/)).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Download PDF/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: /Print/ })).not.toBeInTheDocument();
+    unmount();
+
+    mockApi({
+      [`GET /api/schedules/me?termId=${springTermId}`]: () => response({
+        ...view('Spring'), status: 'Processed', canDownload: true,
+      }),
+    });
+    mount(`/schedule?termId=${springTermId}`);
+    expect(await screen.findByRole('button', { name: /Download PDF/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Print/ })).toBeInTheDocument();
+  });
 });

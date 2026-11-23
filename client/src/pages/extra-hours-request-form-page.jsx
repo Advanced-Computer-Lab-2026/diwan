@@ -97,7 +97,7 @@ export default function ExtraHoursRequestFormPage() {
       <PageHeading
         eyebrow="Requests"
         title={options ? `Request extra hours for ${options.student.fullName}` : 'Request extra hours'}
-        description="Probation students cannot receive extra hours, and nobody may exceed 34 total hours."
+        description="Probation students cannot receive extra hours. Others may go at most 3 hours above the standard allowance, or up to 34 total hours once their graduation plan is accepted."
         backTo={backTo}
         backLabel="Back to draft schedule"
       />
@@ -108,6 +108,7 @@ export default function ExtraHoursRequestFormPage() {
             {options.isProbation && <div className="form-error" role="alert">This student is on probation and cannot receive extra hours.</div>}
             <dl className="metric-grid">
               <div><dt className="detail-label">Allowed hours</dt><dd className="detail-value">{options.allowedHours == null ? 'Not available' : formatCreditHours(options.allowedHours)}</dd></div>
+              <div><dt className="detail-label">Graduating within a year</dt><dd className="detail-value">{options.graduatingWithinYear ? 'Yes, accepted graduation plan' : 'No'}</dd></div>
               <div><dt className="detail-label">Maximum total</dt><dd className="detail-value">{options.maximumHours == null ? 'Not available' : formatCreditHours(options.maximumHours)}</dd></div>
               <div><dt className="detail-label">Total with this request</dt><dd className="detail-value">{formatCreditHours(totalHours)}</dd></div>
               <div><dt className="detail-label">Total cost</dt><dd className="detail-value">{formatEgp(totalCost)}</dd></div>

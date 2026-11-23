@@ -12,6 +12,7 @@ import Coordinator from '../models/coordinator.js';
 import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
+import GraduationPlan from '../models/graduation-plan.js';
 import Instructor from '../models/instructor.js';
 import Notification from '../models/notification.js';
 import Student from '../models/student.js';
@@ -128,6 +129,85 @@ test('extra-hours request API', async (t) => {
     assert.match((await send(advisor, student, [big])).body.message, /32 credit hours, above their limit of 31/);
   });
 
+  await t.test('an Accepted graduation plan raises the cap to 34 (reqs 83, 113)', async () => {
+    const graduating = await makeStudent({ currentSemester: 9 }, [{ _id: baseCourse._id }]);
+    // Semester 9 without a plan: 24 + 3 = 27; 28 already selected → no room for 4 more
+    assert.match((await send(advisor, graduating, [big])).body.message, /above their limit of 27/);
+    await GraduationPlan.create({
+      studentId: graduating._id, createdBy: advisor._id, status: 'Accepted', entries: [], submittedAt: new Date(),
+    });
+    const options = await call('GET', `/api/extra-hours-requests/options/${graduating.studentId}`, advisor);
+    assert.equal(options.body.options.maximumHours, 34);
+    // 28 + 4 = 32 ≤ 34
+    const created = await send(advisor, graduating, [big]);
+    assert.equal(created.status, 201);
+    assert.equal(created.body.request.eligibility.maximumHours, 34);
+    // Still cannot exceed 34 even with an Accepted plan
+    const nearCap = await makeStudent({ currentSemester: 9 }, [{ _id: baseCourse._id }, { _id: big._id }]);
+    await GraduationPlan.create({
+      studentId: nearCap._id, createdBy: advisor._id, status: 'Accepted', entries: [], submittedAt: new Date(),
+    });
+    // 28 + 4 = 32 selected; +2 +1 = 35 > 34
+    assert.match((await send(advisor, nearCap, [repeated, fresh])).body.message, /above their limit of 34/);
+    // Leave later list totals unchanged
+    await ExtraHoursRequest.deleteOne({ _id: created.body.request.id });
+  });
+
+  const acceptPlan = (owner, status = 'Accepted') => GraduationPlan.create({
+    studentId: owner._id, createdBy: advisor._id, status, entries: [], submittedAt: new Date(),
+  });
+
+  await t.test('an Accepted plan allows exactly 34 hours, and approval revalidates with the same cap', async () => {
+    const graduating = await makeStudent({ currentSemester: 9 }, [{ _id: baseCourse._id }]);
+    await acceptPlan(graduating);
+    // 28 + 4 + 2 = 34
+    const created = await send(advisor, graduating, [big, repeated]);
+    assert.equal(created.status, 201);
+    assert.equal(created.body.request.eligibility.graduatingWithinYear, true);
+    const approved = await decide(created.body.request.id, 'Approved');
+    assert.equal(approved.status, 200);
+    assert.equal(approved.body.request.status, 'Approved');
+    await ExtraHoursRequest.deleteOne({ _id: created.body.request.id });
+  });
+
+  await t.test('a Submitted plan does not raise the cap', async () => {
+    const submitted = await makeStudent({ currentSemester: 9 }, [{ _id: baseCourse._id }]);
+    await acceptPlan(submitted, 'Submitted');
+    const options = await call('GET', `/api/extra-hours-requests/options/${submitted.studentId}`, advisor);
+    assert.equal(options.body.options.graduatingWithinYear, false);
+    assert.equal(options.body.options.maximumHours, 27);
+    assert.match((await send(advisor, submitted, [big])).body.message, /above their limit of 27/);
+  });
+
+  await t.test('a probation student with an Accepted plan still cannot receive extra hours', async () => {
+    const probation = await makeStudent({ currentSemester: 9, gpa: 3.8 }, []);
+    await acceptPlan(probation);
+    const options = await call('GET', `/api/extra-hours-requests/options/${probation.studentId}`, advisor);
+    assert.equal(options.body.options.graduatingWithinYear, true);
+    assert.equal(options.body.options.maximumHours, 18);
+    const refused = await send(advisor, probation, [fresh]);
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.message, /Probation/);
+  });
+
+  await t.test('a graduating flag or limit sent by the client is ignored', async () => {
+    const owner = await makeStudent({ currentSemester: 9 }, [{ _id: baseCourse._id }]);
+    const refused = await call('POST', '/api/extra-hours-requests', advisor, {
+      studentId: owner.studentId, courseIds: [String(big._id)], graduatingWithinYear: true, maximumHours: 34,
+    });
+    assert.equal(refused.status, 409);
+    assert.match(refused.body.message, /above their limit of 27/);
+  });
+
+  await t.test('an unattended course is priced as repeated', async () => {
+    const owner = await makeStudent();
+    await AcademicRecord.create({ studentId: owner._id, courseId: fresh._id, academicYear: '2024/2025', season: 'Spring', result: 'unattended' });
+    const options = await call('GET', `/api/extra-hours-requests/options/${owner.studentId}`, advisor);
+    const course = options.body.options.courses.find(({ code }) => code === 'CSEN 402');
+    assert.equal(course.isRepeated, true);
+    assert.equal(course.pricePerHour, 1000);
+  });
+
   await t.test('34 hours is the maximum for everyone', async () => {
     const third = await makeStudent({ currentSemester: 3 }, [{ _id: baseCourse._id }, { _id: big._id }]);
     assert.match((await send(advisor, third, [repeated, fresh])).body.message, /above their limit of 34/);
@@ -148,7 +228,7 @@ test('extra-hours request API', async (t) => {
     assert.equal(request.totalHours, 3);
     assert.equal(request.totalCost, 2800);
     assert.deepEqual(request.courses.map(({ pricePerHour, subtotal }) => [pricePerHour, subtotal]), [[1000, 2000], [800, 800]]);
-    assert.deepEqual(request.eligibility, { isProbation: false, standardAllowance: 28, maximumHours: 31 });
+    assert.deepEqual(request.eligibility, { isProbation: false, standardAllowance: 28, graduatingWithinYear: false, maximumHours: 31 });
     assert.equal(await StudentWorkflowEvent.countDocuments({ referenceId: firstId, scope: 'approval', state: 'Pending' }), 1);
   });
 
