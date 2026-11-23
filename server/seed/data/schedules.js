@@ -97,6 +97,8 @@ export const offerings = [
       lecture([at('Monday', 2, 'H13'), at('Wednesday', 1, 'H13')]),
       tutorial(1, [at('Wednesday', 2, 'C6.206')]),
       tutorial(2, [at('Tuesday', 2, 'C6.212')]),
+      // Unused group that meets with Lecture 1 — lecture-pairing shows the conflict; Admins are notified
+      tutorial(3, [at('Wednesday', 1, 'C6.213')]),
       lecture([at('Saturday', 5, 'H15'), at('Sunday', 5, 'H15')], 2),
       tutorial(22, [at('Thursday', 5, 'C6.306')], 2),
     ],

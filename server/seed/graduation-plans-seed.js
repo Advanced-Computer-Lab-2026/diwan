@@ -81,6 +81,8 @@ export const seedGraduationPlans = async ({ coordinatorId }) => {
       decidedBy: decided ? coordinatorId : null, decidedAt,
     });
   }
-  return `Seeded ${graduationPlans.length} graduation plans`
-    + (notAcceptable.length ? ` (rule issues on submitted plans: ${notAcceptable.join(', ')})` : '');
+  if (notAcceptable.length) {
+    throw new Error(`Graduation plans: submitted plans fail the Accept rules: ${notAcceptable.join(', ')}`);
+  }
+  return `Seeded ${graduationPlans.length} graduation plans`;
 };

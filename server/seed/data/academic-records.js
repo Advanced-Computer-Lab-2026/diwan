@@ -13,9 +13,10 @@ const seasonForSemester = (semester) => (semester % 2 === 1 ? 'Winter' : 'Spring
 // electives), with optional failed, unattended or current courses for the demos.
 // currentSemester dates the history so the latest semester is the year before 2026/2027.
 export const graduatingAcademicRecords = (studentId, {
-  failedCourseCode = null, throughSemester = 9, passedElectives = GRADUATING_PASSED_ELECTIVES,
-  currentSemester = 11, unattendedCodes = [],
+  failedCourseCode = null, failedCodes = [], throughSemester = 9,
+  passedElectives = GRADUATING_PASSED_ELECTIVES, currentSemester = 11, unattendedCodes = [],
 } = {}) => {
+  const failed = new Set([...(failedCourseCode ? [failedCourseCode] : []), ...failedCodes]);
   const yearForSemester = (semester) => {
     const start = GRADUATING_YEAR_START - Math.ceil((currentSemester - semester) / 2);
     return `${start}/${start + 1}`;
@@ -26,7 +27,7 @@ export const graduatingAcademicRecords = (studentId, {
     if (!plan) continue;
     if (!passedElectives.includes(course.code) && plan.semester > throughSemester) continue;
     const at = { studentId, courseCode: course.code, academicYear: yearForSemester(plan.semester), season: seasonForSemester(plan.semester) };
-    if (course.code === failedCourseCode) records.push({ ...at, result: 'failed', grade: '5.0' });
+    if (failed.has(course.code)) records.push({ ...at, result: 'failed', grade: '5.0' });
     else if (unattendedCodes.includes(course.code)) records.push({ ...at, result: 'unattended' });
     else records.push({ ...at, result: 'passed', grade: '2.3' });
   }
@@ -59,9 +60,11 @@ const nourPassedRecords = () => courses.flatMap((course, index) => {
 });
 
 export const academicRecords = [
-  // Nour: failed in semesters 3-4 (CSEN 401 is repeated, so its extra hours cost EGP 1,000/hour)
+  // Nour: failed in semesters 3-4 (CSEN 401 is repeated, so its extra hours cost EGP 1,000/hour).
+  // MATH 301 Makeup 1 failed backs the Rejected "First-makeup eligibility" removal (already used).
   ...nourPassedRecords(),
   { studentId: NOUR_ID, courseCode: 'MATH 301', academicYear: '2025/2026', season: 'Winter', result: 'failed', grade: '5.0' },
+  { studentId: NOUR_ID, courseCode: 'MATH 301', academicYear: '2025/2026', season: 'Makeup 1', result: 'failed', grade: '5.0' },
   { studentId: NOUR_ID, courseCode: 'CSEN 301', academicYear: '2025/2026', season: 'Winter', result: 'failed', grade: '5.0' },
   { studentId: NOUR_ID, courseCode: 'CSEN 401', academicYear: '2025/2026', season: 'Spring', result: 'failed', grade: '5.0' },
 
@@ -70,16 +73,21 @@ export const academicRecords = [
   { studentId: '61-10561', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'passed', grade: '2.3' },
   { studentId: '61-10561', courseCode: 'CSEN 401', academicYear: '2024/2025', season: 'Spring', result: 'failed', grade: '5.0' },
 
-  // Req 108 exit exams (all Sherif Galal's students):
-  // Hussein: one failed course not offered in the next terms; his request was rejected, so a new one can be sent
-  { studentId: '61-18102', courseCode: 'MATH 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
-  // Yara: the same, with a request already pending (seed/data/exit-exam-requests.js)
-  { studentId: '58-10321', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
-  // Nada: the same, with an approved request
-  { studentId: '58-10765', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
-  // Tamer: two failed courses, so no exit exam
-  { studentId: '58-10654', courseCode: 'MATH 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
-  { studentId: '58-10654', courseCode: 'CSEN 301', academicYear: '2023/2024', season: 'Winter', result: 'failed', grade: '5.0' },
+  // Req 108 exit exams (Sherif Galal). Use Winter-only failed courses that the Spring lifecycle
+  // seed never offers, so Approve / a new request still pass loadEligibility.
+  // Hussein: one failed course; request was rejected, so a new one can be sent
+  { studentId: '61-18102', courseCode: 'CSEN 503', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
+  // Yara (Pending) and Nada (Approved): full CS history through semester 8, one Winter failed course
+  ...graduatingAcademicRecords('58-10321', {
+    failedCourseCode: 'CSEN 605', throughSemester: 8, currentSemester: 9, passedElectives: [],
+  }),
+  ...graduatingAcademicRecords('58-10765', {
+    failedCourseCode: 'CSEN 605', throughSemester: 8, currentSemester: 9, passedElectives: [],
+  }),
+  // Tamer: two failed courses, so no exit exam; full history so his Draft graduation plan is realistic
+  ...graduatingAcademicRecords('58-10654', {
+    failedCodes: ['CSEN 605', 'CSEN 503'], throughSemester: 8, currentSemester: 9, passedElectives: [],
+  }),
 
   // Karim: unattended courses
   { studentId: '61-13390', courseCode: 'MATH 301', academicYear: '2023/2024', season: 'Winter', result: 'unattended' },
@@ -92,9 +100,16 @@ export const academicRecords = [
   // Farida: unattended course
   { studentId: '61-17834', courseCode: 'CSEN 501', academicYear: '2024/2025', season: 'Winter', result: 'unattended' },
 
-  // Abdelrahman: two failed courses
-  { studentId: '58-18101', courseCode: 'CSEN 301', academicYear: '2023/2024', season: 'Winter', result: 'failed', grade: '5.0' },
-  { studentId: '58-18101', courseCode: 'CSEN 401', academicYear: '2024/2025', season: 'Spring', result: 'failed', grade: '5.0' },
+  // Abdelrahman: semesters 1-6 of CS with CSEN 301 and CSEN 401 still failed (returned graduation draft)
+  ...graduatingAcademicRecords('58-18101', {
+    failedCodes: ['CSEN 301', 'CSEN 401'], throughSemester: 6, currentSemester: 7, passedElectives: [],
+  }),
+
+  // Laila: CSEN 401 failed so her paid extra-hours settlement is priced as repeated (EGP 1,000/h)
+  { studentId: '64-14421', courseCode: 'CSEN 401', academicYear: '2024/2025', season: 'Spring', result: 'failed', grade: '5.0' },
+  ...graduatingAcademicRecords('64-14421', {
+    throughSemester: 5, currentSemester: 6, passedElectives: [],
+  }).filter((record) => record.courseCode !== 'CSEN 401'),
 
   // Omar: passed history and one current course, so no candidates
   { studentId: '64-10234', courseCode: 'CSEN 301', academicYear: '2023/2024', season: 'Winter', result: 'passed', grade: '1.7' },

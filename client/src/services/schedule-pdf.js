@@ -1,7 +1,4 @@
-import { DAYS, PERIODS } from '../components/weekly-grid.jsx';
-
-// Same rule as the on-screen grid: a session sits in the period it starts in
-const periodOf = (time) => PERIODS.find((period) => period.start <= time && time < period.end) ?? PERIODS.at(-1);
+import { DAYS, PERIODS, periodOf } from '../components/weekly-grid.jsx';
 
 // Req 49: the processed schedule as an A4 landscape PDF with the weekly timetable and the registered courses
 export async function createSchedulePdf(view) {
@@ -12,7 +9,10 @@ export async function createSchedulePdf(view) {
   const navy = [24, 43, 67];
   const teal = [22, 104, 110];
   const warmWhite = [249, 248, 244];
+  const muted = [92, 105, 119];
   const margin = 14;
+  const pageWidth = doc.internal.pageSize.getWidth();
+  const pageHeight = doc.internal.pageSize.getHeight();
   const { student, term } = view;
   const termName = `${term.season} ${term.academicYear}`;
 
@@ -35,7 +35,7 @@ export async function createSchedulePdf(view) {
 
   autoTable(doc, {
     startY: 39,
-    margin: { left: margin, right: margin },
+    margin: { top: 28, bottom: 20, left: margin, right: margin },
     theme: 'grid',
     head: [['Day', ...PERIODS.map((period) => `${period.label} ${period.start}-${period.end}`)]],
     body: DAYS.map((day) => [
@@ -49,7 +49,7 @@ export async function createSchedulePdf(view) {
 
   autoTable(doc, {
     startY: doc.lastAutoTable.finalY + 8,
-    margin: { left: margin, right: margin },
+    margin: { top: 28, bottom: 20, left: margin, right: margin },
     theme: 'striped',
     head: [['Course code', 'Course name', 'Credit hours', 'Groups']],
     body: view.courses.map((course) => [
@@ -65,6 +65,28 @@ export async function createSchedulePdf(view) {
     alternateRowStyles: { fillColor: warmWhite },
     rowPageBreak: 'avoid',
   });
+
+  const pageCount = doc.internal.getNumberOfPages();
+  for (let page = 1; page <= pageCount; page += 1) {
+    doc.setPage(page);
+    if (page > 1) {
+      doc.setFont('helvetica', 'bold');
+      doc.setFontSize(10);
+      doc.setTextColor(...teal);
+      doc.text('DIWAN / WEEKLY SCHEDULE', margin, 14);
+      doc.setFont('helvetica', 'normal');
+      doc.setTextColor(...navy);
+      doc.setFontSize(9);
+      doc.text(`Student ID: ${student.studentId} | ${termName}`, margin, 20);
+    }
+    doc.setDrawColor(...teal);
+    doc.setLineWidth(0.3);
+    doc.line(margin, pageHeight - 14, pageWidth - margin, pageHeight - 14);
+    doc.setFont('helvetica', 'normal');
+    doc.setFontSize(8);
+    doc.setTextColor(...muted);
+    doc.text(`Page ${page} of ${pageCount}`, pageWidth - margin, pageHeight - 9, { align: 'right' });
+  }
 
   return doc;
 }

@@ -1,17 +1,4 @@
-import { cumulativeGpa, formatGpa, gradeDetails, passedHours, weightedGpa } from '../utils/transcript.js';
-
-const RESULT_LABELS = { passed: 'Passed', failed: 'Failed', unattended: 'Unattended', current: 'Current' };
-
-function letterFor(course) {
-  if (course.result === 'current') return 'In progress';
-  if (course.result === 'unattended') return 'Unattended';
-  return gradeDetails(course.grade)?.grade ?? course.grade ?? 'Not recorded';
-}
-
-function numericFor(course) {
-  const details = gradeDetails(course.grade);
-  return details && ['passed', 'failed'].includes(course.result) ? details.numericGrade.toFixed(1) : '–';
-}
+import { cumulativeGpa, formatGpa, letterGrade, numericGrade, passedHours, resultLabel, weightedGpa } from '../utils/transcript.js';
 
 // One term column of the year, like the GUC portal: courses, letter and numeric grade, hours, semester GPA
 function TranscriptTerm({ term }) {
@@ -29,8 +16,8 @@ function TranscriptTerm({ term }) {
             {term.courses.map((course) => (
               <tr key={course.id} className={course.result === 'failed' ? 'transcript-failed' : undefined}>
                 <td><span className="course-code">{course.code}</span><span className="transcript-course-name">{course.name}</span></td>
-                <td title={RESULT_LABELS[course.result]}>{letterFor(course)}</td>
-                <td>{numericFor(course)}</td>
+                <td title={resultLabel(course.result)}>{letterGrade(course)}</td>
+                <td>{numericGrade(course)}</td>
                 <td>{course.creditHours}</td>
               </tr>
             ))}

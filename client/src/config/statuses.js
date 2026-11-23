@@ -28,7 +28,8 @@ export const STATUS_TONES = Object.freeze({
 
   // Requests and decisions (req 40-48, 64-69, 83-88, 107-115)
   Pending: 'warning',
-  Submitted: 'info',
+  // Awaits a decision — same tone family as Pending, distinct from Accepted/Approved green
+  Submitted: 'warning',
   Approved: 'success',
   Accepted: 'success',
   Rejected: 'danger',

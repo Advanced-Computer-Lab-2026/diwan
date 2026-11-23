@@ -2,6 +2,8 @@ import AcademicTerm from '../models/academic-term.js';
 import AdvisingReminder from '../models/advising-reminder.js';
 import Advisor from '../models/advisor.js';
 import Coordinator from '../models/coordinator.js';
+import Course from '../models/course.js';
+import CourseOffering from '../models/course-offering.js';
 import DeferredCharge from '../models/deferred-charge.js';
 import ExitExamRequest from '../models/exit-exam-request.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
@@ -10,13 +12,15 @@ import MandatoryCourseRemoval from '../models/mandatory-course-removal.js';
 import Notification from '../models/notification.js';
 import Payment from '../models/payment.js';
 import SemesterGpa from '../models/semester-gpa.js';
+import Slot from '../models/slot.js';
 import SlotChangeRequest from '../models/slot-change-request.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import SwapRequest from '../models/swap-request.js';
 import User from '../models/user.js';
-import { dueReminder, summarizeOpenSchedules } from '../utils/advising-reminders.js';
+import { dueReminder, REMINDER_DAYS, summarizeOpenSchedules } from '../utils/advising-reminders.js';
 import { priceExtraHours } from '../utils/extra-hours-pricing.js';
+import { describePairingClash, findPairingClash } from '../utils/lecture-pairing.js';
 import { MESSAGES } from '../utils/notification-messages.js';
 import { schedulePage } from '../utils/notifications.js';
 import { previousSemester } from '../utils/probation.js';
@@ -296,41 +300,70 @@ export const seedNotifications = async () => {
 
   // Req 121: in-app deadline reminders from open schedules; claim AdvisingReminder so the hourly
   // job (and first server start) does not email everyone for the same reminder.
+  // Seed every REMINDER_DAYS wording (7/3/1) for the open Spring term; only the currently due
+  // reminder matches today's calendar, the others are historical samples with claimed rows.
   let reminderClaims = 0;
   for (const term of await AcademicTerm.find().lean()) {
     const due = dueReminder(term.advisingDeadline);
-    if (!due) continue;
+    if (!due && term.season !== 'Spring') continue;
     const students = await Student.find({ studentType: 'Advising', isActive: true })
       .select('fullName studentId advisorId').sort({ fullName: 1, studentId: 1 }).lean();
     const schedules = await StudentSchedule.find({
       termId: term._id, studentId: { $in: students.map((s) => s._id) },
     }).select('studentId status').lean();
     const { open, byAdvisor, unassigned } = summarizeOpenSchedules(students, schedules);
-    const reminder = { term, days: due.days, deadline: term.advisingDeadline };
-    const at = term.advisingDeadline;
-
-    for (const [advisorId, advisorStudents] of byAdvisor) {
-      const advisor = advisorById.get(String(advisorId));
-      if (!advisor || advisorStudents.length === 0) continue;
-      add(advisor, MESSAGES.advisingDeadlineForAdvisor({ ...reminder, students: advisorStudents }),
-        '/students?advisor=me', at);
-      try {
-        await AdvisingReminder.create({ userId: advisor._id, termId: term._id, daysBefore: due.daysBefore });
-        reminderClaims += 1;
-      } catch (error) {
-        if (error.code !== 11000) throw error;
+    if (open.length === 0) continue;
+    const variants = term.season === 'Spring'
+      ? REMINDER_DAYS.map((daysBefore) => ({ daysBefore, days: daysBefore }))
+      : (due ? [due] : []);
+    for (const { daysBefore, days } of variants) {
+      const reminder = { term, days, deadline: term.advisingDeadline };
+      const at = new Date(new Date(term.advisingDeadline).getTime() - daysBefore * 86400000);
+      for (const [advisorId, advisorStudents] of byAdvisor) {
+        const advisor = advisorById.get(String(advisorId));
+        if (!advisor || advisorStudents.length === 0) continue;
+        add(advisor, MESSAGES.advisingDeadlineForAdvisor({ ...reminder, students: advisorStudents }),
+          '/students?advisor=me', at);
+        try {
+          await AdvisingReminder.create({ userId: advisor._id, termId: term._id, daysBefore });
+          reminderClaims += 1;
+        } catch (error) {
+          if (error.code !== 11000) throw error;
+        }
+      }
+      for (const coordinator of coordinators) {
+        add(coordinator, MESSAGES.advisingDeadlineForCoordinator({
+          ...reminder, openCount: open.length, unassignedCount: unassigned.length,
+        }), '/students?studentType=Advising', at);
+        try {
+          await AdvisingReminder.create({ userId: coordinator._id, termId: term._id, daysBefore });
+          reminderClaims += 1;
+        } catch (error) {
+          if (error.code !== 11000) throw error;
+        }
       }
     }
-    if (open.length === 0) continue;
-    for (const coordinator of coordinators) {
-      add(coordinator, MESSAGES.advisingDeadlineForCoordinator({
-        ...reminder, openCount: open.length, unassignedCount: unassigned.length,
-      }), '/students?studentType=Advising', at);
-      try {
-        await AdvisingReminder.create({ userId: coordinator._id, termId: term._id, daysBefore: due.daysBefore });
-        reminderClaims += 1;
-      } catch (error) {
-        if (error.code !== 11000) throw error;
+  }
+
+  // Administrator: lecture-pairing time conflict (AGENTS §6). Link opens the current Winter CSEN 502 clash
+  // (not the future Winter 2027/2028 term, which has no offerings).
+  const csen502 = await Course.findOne({ code: 'CSEN 502' }).select('_id').lean();
+  const pairingOffering = csen502
+    ? await CourseOffering.findOne({ courseId: csen502._id }).select('_id termId').lean()
+    : null;
+  if (pairingOffering) {
+    const slots = await Slot.find({ offeringId: pairingOffering._id }).lean();
+    const lecture = slots.find((slot) => slot.type === 'Lecture' && slot.groupNumber === 1);
+    const tutorial = slots.find((slot) => slot.type === 'Tutorial' && slot.groupNumber === 3);
+    const clash = lecture && tutorial ? findPairingClash(tutorial, lecture) : null;
+    if (clash) {
+      const actor = coordinators[0] ?? { fullName: 'Tarek Hosny' };
+      const message = {
+        message: `${actor.fullName} paired ${describePairingClash('CSEN 502', tutorial, lecture, clash)}. Please move one of these groups.`,
+      };
+      const link = `/lecture-pairings/${pairingOffering._id}?term=${pairingOffering.termId}`;
+      for (const admin of await User.find({ role: 'admin', isActive: true }).lean()) {
+        add(admin, message, link, new Date());
       }
     }
   }

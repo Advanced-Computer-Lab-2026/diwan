@@ -25,8 +25,10 @@ Companions (same password): Omar `64-10234` (probation), Sara Nabil `58-18202` (
 | Terms | Current Winter + Spring; past Spring for duplication | Administration → Terms |
 | Catalogue | Full course set | Administration → Catalogue |
 | Course offerings / duplicate (req 24) | Duplicate past Spring → current Spring: copies CSEN 602, MATH 401; skips CSEN 401 and CSEN 403 ("Already offered") | Course offerings → Duplicate |
+| Lecture pairing conflict | CSEN 502 Tutorial 3 clashes with Lecture 1 (seeded notice) | Notifications → Open, or Lecture pairing (Winter) |
 | Financial records | Paid, Failed, Cancelled, Refunded, Deferred, Pending gateway, pending refund | Finance → Financial records |
 | Schedule activity | Processed and Reopened rows | Administration → Schedule activity |
+| Notifications | Lecture-pairing time conflict with a link to the offering | Notifications |
 
 Live only: create/edit terms, publish offerings, CSV import, activate/deactivate accounts, calendar OAuth (none).
 
@@ -47,9 +49,11 @@ Live only: create/edit terms, publish offerings, CSV import, activate/deactivate
 | Terms for plans | Next Spring 2026/2027, Summer 2026/2027 and Winter 2027/2028 (no offerings in the future terms) | Graduation plan editor |
 | Financial reversals | Pending refund (Nour CSEN 403 + Nada) | Financial records |
 | Templates | Create Tutorial 2 for CS semester 5 (left empty on purpose) | Schedule templates |
-| Notifications | Pending actions + 7-day advising deadline; Open links to real rows. Seed sends no emails | Notifications |
+| Notifications | Pending actions + advising deadline reminders (7 / 3 / 1 day wording); Open links to real rows. Seed sends no emails | Notifications |
+| Lecture pairing | CSEN 502 Tutorial 3 time conflict with Lecture 1 (Winter); lifecycle CSEN 301 Lab 2 clash (Spring) | Lecture pairing |
+| Pending work (req 122) | Blocking steps and awaiting requests by student type, request type and advisor | Pending work |
 
-Live only: decide Pending rows, process/reopen schedules, add/remove advisors, Pending-work dashboard (still planned). Live decisions still email when SMTP is set.
+Live only: decide Pending rows, process/reopen schedules, add/remove advisors. Live decisions still email when SMTP is set.
 
 ---
 
@@ -127,7 +131,6 @@ npm run seed:lifecycle    # reset schedule lifecycle cases only
 - Password-reset email (req 2)
 - Calendar OAuth (req 116)
 - Deadline expiry by waiting or moving deadlines as Admin
-- Pending-work dashboard (req 122) — still a planned module in the sidebar
 - Most create / decide / pay / process actions (seed leaves Pending rows for those)
 
 ## Known limits
