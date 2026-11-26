@@ -263,7 +263,7 @@ export default function AdvisorAssignmentsPage() {
           onSearch={setSearch}
           searchLabel="Search advising students"
           placeholder="Student ID, name or GUC email"
-          filters={[{ key: 'status', label: 'Advisor', value: status, options: STATUS_OPTIONS }]}
+          filters={[{ key: 'status', label: 'Advisor', value: status, defaultValue: 'all', options: STATUS_OPTIONS }]}
           onFilterChange={(_key, value) => setStatus(value)}
           onClear={() => {
             setSearch('');

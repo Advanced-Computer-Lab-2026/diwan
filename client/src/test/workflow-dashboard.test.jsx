@@ -90,6 +90,30 @@ describe('pending work dashboard Req 122', () => {
     expect(within(statusSelect).getAllByRole('option')).toHaveLength(17);
   });
 
+  it('links distinct requests and restores the original term, filters, group and page', async () => {
+    const base = dashboard.items[0];
+    const url = '/workflow-dashboard?q=Sara&group=advisor&requestType=Slot+change&page=2&termId=term-1';
+    const query = new URLSearchParams({ returnTo: url });
+    const items = [{ ...base, awaiting: ['first', 'second'].map((id) => ({
+      id, type: 'Slot change', label: 'Pending slot-change request', date: '2026-11-20T10:00:00Z',
+    })) }];
+    mockApi(coordinator, {
+      'GET /api/workflow-dashboard?termId=term-1&q=Sara&requestType=Slot+change&page=2': () => response({ ...dashboard, page: 2, total: 26, items }),
+      'GET /api/slot-change-requests/second': () => response({ message: 'Request no longer available' }, 404),
+    });
+    mount(url);
+    expect(await screen.findByRole('link', { name: base.fullName })).toHaveAttribute('href', `/students/${base.studentId}?${query}`);
+    fireEvent.click(screen.getByText('2 pending slot-change requests'));
+    const links = screen.getAllByRole('link', { name: 'Pending slot-change request' });
+    expect(links.map((link) => link.getAttribute('href'))).toEqual(['first', 'second'].map((id) => `/slot-change-requests/${id}?${query}`));
+    fireEvent.click(links[1]);
+    const back = await screen.findByRole('link', { name: 'Back to pending work' });
+    expect(back).toHaveAttribute('href', url);
+    fireEvent.click(back);
+    expect(await screen.findByText('Page 2 of 2')).toBeVisible();
+    expect(screen.getByLabelText('Search pending work')).toHaveValue('Sara');
+  });
+
   it('opens on the running term and loads another term the Coordinator picks', async () => {
     const terms = [
       { id: 'term-0', season: 'Winter', academicYear: '2026/2027' },
@@ -124,13 +148,16 @@ describe('pending work dashboard Req 122', () => {
     expect(screen.getByText('Pending extra-hours request')).toBeInTheDocument();
     expect(screen.getByText('Open schedule swap')).toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'requestType' } });
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group by' }), { target: { value: 'requestType' } });
     expect(await screen.findByRole('region', { name: 'Extra-hours approval' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Swap' })).toBeInTheDocument();
     fireEvent.click(screen.getByRole('button', { name: /Swap/ }));
-    expect(screen.getByLabelText('Request type')).toHaveValue('Swap');
+    expect(screen.getByRole('combobox', { name: 'Request type' })).toHaveValue('Swap');
+    expect(screen.getByRole('button', { name: 'Remove Request type filter: Swap' })).toBeVisible();
+    expect(screen.queryByRole('button', { name: /Remove Group by filter/ })).not.toBeInTheDocument();
 
-    fireEvent.change(screen.getByLabelText('Group by'), { target: { value: 'advisor' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Group by' }), { target: { value: 'advisor' } });
     expect(await screen.findByRole('region', { name: 'Rania Fouad' })).toBeInTheDocument();
     expect(screen.getByRole('region', { name: 'Unassigned' })).toBeInTheDocument();
   });

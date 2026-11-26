@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { CalendarCheck, CircleAlert, CircleCheck, Info, RotateCcw } from 'lucide-react';
+import { NoteField } from './note-field.jsx';
 import { Badge } from './badge.jsx';
 import ConfirmationDialog from './confirmation-dialog.jsx';
 import { DataTable } from './data-table.jsx';
@@ -150,17 +151,15 @@ export default function ScheduleLifecyclePanel({ studentId, onChanged }) {
       >
         <p>{action && ACTIONS[action].body}</p>
         {action === 'reopen' && (
-          <>
-            <label htmlFor="reopen-reason">Reason for reopening (required)</label>
-            <textarea
-              id="reopen-reason"
-              className="schedule-lifecycle-reason"
-              value={reason}
-              maxLength={500}
-              placeholder="For example: the lab group moved to another day"
-              onChange={(event) => setReason(event.target.value)}
-            />
-          </>
+          <NoteField
+            id="reopen-reason"
+            label="Reason for reopening (required)"
+            placeholder="For example, the lab group moved to a different day."
+            hint="At least 5 characters."
+            required
+            value={reason}
+            onChange={(event) => setReason(event.target.value)}
+          />
         )}
       </ConfirmationDialog>
     </section>

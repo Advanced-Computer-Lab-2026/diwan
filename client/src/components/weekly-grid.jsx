@@ -1,3 +1,4 @@
+import { Check } from 'lucide-react';
 import { GUC_SLOTS } from '../config/guc-slots.js';
 
 // Weekly timetable: days down the side, periods across the top, one box per session.
@@ -57,7 +58,7 @@ function GridBox({ box }) {
   const className = `grid-box grid-box-${box.state ?? 'plain'}`;
   const content = (
     <>
-      <span className="grid-box-group">{box.group}</span>
+      <span className="grid-box-group">{box.group}{box.assigned && <Check size={14} aria-hidden="true" />}</span>
       <span className="course-code">{box.course}</span>
       <span className="grid-box-room">{box.room}</span>
       {box.time && <span className="grid-box-room">{box.time}</span>}    </>
@@ -72,7 +73,10 @@ function GridBox({ box }) {
       onClick={box.onClick}
       disabled={box.state === 'disabled'}
       aria-label={`${box.group} ${box.course} ${box.room}`}
-      aria-pressed={box.state === 'selected' || box.state === 'clash'}
+      aria-pressed={box.inspected === undefined ? box.state === 'selected' || box.state === 'clash' : undefined}
+      aria-expanded={box.inspected}
+      aria-controls={box.inspectorId}
+      aria-description={box.assigned === undefined ? undefined : box.assigned ? 'Assigned' : 'Not assigned'}
     >
       {content}
     </button>

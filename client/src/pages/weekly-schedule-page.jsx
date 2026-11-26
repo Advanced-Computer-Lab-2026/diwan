@@ -1,6 +1,6 @@
 import { useEffect, useId, useRef, useState } from 'react';
 import { CalendarSync, Download, Printer, Search } from 'lucide-react';
-import { useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -120,6 +120,7 @@ function ScheduleView({ studentId }) {
   // Read once, so the message stays on screen after the result code is removed from the address
   const [syncResult, setSyncResult] = useState(() => (studentId ? null : calendarSyncResult(searchParams)));
   const details = useRef(null);
+  const courseTrigger = useRef(null);
   const loaded = status === 'success' && view;
 
   // Req 116: drop the result code from the address, so a refresh does not show the message again
@@ -130,9 +131,18 @@ function ScheduleView({ studentId }) {
     setSearchParams(next, { replace: true });
   }, [searchParams, setSearchParams]);
 
-  function selectCourse(code) {
-    setSelectedCode(code);
-    details.current?.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  useEffect(() => {
+    if (selectedCode) details.current?.focus();
+  }, [selectedCode]);
+
+  function selectCourse(code, trigger) {
+    if (code && code !== selectedCode) {
+      courseTrigger.current = trigger;
+      setSelectedCode(code);
+    } else {
+      setSelectedCode(null);
+      (trigger ?? courseTrigger.current)?.focus();
+    }
   }
 
   async function handleDownload() {
@@ -166,7 +176,7 @@ function ScheduleView({ studentId }) {
     body = (
       <ResourceState status={status} error={error} onRetry={retry}>
         {loaded && (
-          <ScheduleContent view={view} isStaffView={Boolean(studentId)} selectedCode={selectedCode} onSelect={selectCourse} details={details} />
+          <ScheduleContent view={view} isStaffView={Boolean(studentId)} canRequest={user.role === 'advising-student' && !studentId && view.status === 'Ready for Student Review' && (view.canRequestSlotChange ?? !termId)} selectedCode={selectedCode} onSelect={selectCourse} details={details} />
         )}
       </ResourceState>
     );
@@ -217,7 +227,7 @@ function statusNotice(status, isStaffView) {
   return null;
 }
 
-function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details }) {
+function ScheduleContent({ view, isStaffView, canRequest, selectedCode, onSelect, details }) {
   const headingId = useId();
   const { user } = useAuth();
   const selected = view.courses.find((course) => course.code === selectedCode) ?? null;
@@ -234,7 +244,7 @@ function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details })
     room: entry.room,
     // WeeklyGrid turns state into a grid-box-<state> class: the selected course, otherwise its type colour (schedule.css)
     state: entry.code === selectedCode ? 'selected' : entry.type.toLowerCase(),
-    onClick: () => onSelect(entry.code),
+    onClick: (event) => onSelect(entry.code, event.currentTarget),
   }));
 
   const columns = [
@@ -250,7 +260,7 @@ function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details })
           type="button"
           className="button button-quiet schedule-no-print"
           aria-pressed={course.code === selectedCode}
-          onClick={() => onSelect(course.code)}
+          onClick={(event) => onSelect(course.code, event.currentTarget)}
         >
           View details
         </button>
@@ -283,6 +293,7 @@ function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details })
           </div>
         </dl>
         {notice && <p className="notice">{notice}</p>}
+        {canRequest && <Link className="button button-secondary schedule-no-print" to="/slot-change-requests">Request a slot change</Link>}
         {view.bachelorProject && <p className="notice">Bachelor project: {view.bachelorProject.season} {view.bachelorProject.academicYear}. This separate activity is not included in course credit hours or the weekly calendar.</p>}
       </section>
 
@@ -290,7 +301,7 @@ function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details })
         <div className="panel-header">
           <div>
             <h2 id={`${headingId}-calendar`}>Weekly calendar</h2>
-            <p className="muted">Saturday to Thursday. Select a class to see its course details.</p>
+            <p className="muted">Select a class to see its course details. Select it again to clear the selection.</p>
           </div>
           <div className="schedule-legend" aria-hidden="true">
             <span className="legend-lecture">Lecture</span>
@@ -317,7 +328,7 @@ function ScheduleContent({ view, isStaffView, selectedCode, onSelect, details })
           <p className="schedule-total">Total registered credit hours <strong>{view.totalCreditHours}</strong></p>
         </section>
 
-        <section className="panel schedule-details schedule-no-print" ref={details} aria-labelledby={`${headingId}-details`} aria-live="polite">
+        <section className="panel schedule-details schedule-no-print" ref={details} tabIndex={-1} aria-labelledby={`${headingId}-details`} aria-live="polite">
           {selected ? (
             <CourseDetails course={selected} headingId={`${headingId}-details`} onClose={() => onSelect(null)} />
           ) : (

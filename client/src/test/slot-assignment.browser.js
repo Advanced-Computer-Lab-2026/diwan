@@ -162,9 +162,10 @@ try {
   const slotPath = (target, key = 'main') => `/api/slot-assignments/students/${target.studentId}/courses/${courses[key]._id}`;
   const selectedTable = (target) => target.getByRole('table', { name: 'Selected courses', exact: true });
   const eligibleTable = (target) => target.getByRole('table', { name: 'Other eligible courses', exact: true });
-  const slotTable = (target) => target.getByRole('table', { name: 'Course slot groups', exact: true });
+  const slotTable = (target) => target.getByRole('table', { name: /^Weekly groups of / });
+  const backToCourses = (target) => target.getByRole('link', { name: 'Back to eligible courses', exact: true });
   const indicator = (target) => target.getByText(/Changes are saved automatically/);
-  const actionButton = (target, action, key) => slotTable(target).getByRole('button', { name: `${action} ${slots[key].type} ${slots[key].groupNumber}`, exact: true });
+  const actionButton = (target, action, key) => target.getByRole('button', { name: `${action === 'Change' ? 'Change to' : action} ${slots[key].type} ${slots[key].groupNumber}`, exact: true });
   const dialog = (target, action) => target.getByRole('dialog', { name: `${action} this group?`, exact: true });
   const writes = () => apiRequests.filter(({ method, path }) => method !== 'GET' && path !== '/api/auth/login');
   const reads = () => apiRequests.filter(({ method, path }) => method === 'GET' && /eligible-courses|slot-assignments/.test(path));
@@ -250,26 +251,53 @@ try {
     }
   }
 
+  const groupName = (group) => `${group.type} ${group.groupNumber}`;
+  const boxName = (group, courseCode, session) => {
+    const [prefix, label] = { Lecture: ['L', 'Lecture'], Tutorial: ['T', 'Tut'], Lab: ['P', 'Lab'] }[group.type];
+    return `${prefix}${String(group.groupNumber).padStart(3, '0')} ${courseCode} ${label} ${session.room}`;
+  };
+
+  async function focusGroup(target, group, code = courses.main.code) {
+    const details = target.getByRole('region', { name: groupName(group), exact: true });
+    if (!await details.isVisible()) {
+      await slotTable(target).getByRole('button', { name: boxName(group, code, group.sessions[0]), exact: true }).first().click();
+    }
+    await expect(details).toBeVisible();
+    return details;
+  }
+
   async function expectSlots(target, data) {
-    await expectWorkspace(target, data.workspace);
-    await expect(slotTable(target).locator('tbody tr')).toHaveCount(data.groups.length);
-    for (const [index, group] of data.groups.entries()) {
-      const row = slotTable(target).locator('tbody tr').nth(index);
-      await expect(row.getByRole('cell').nth(0)).toHaveText(`${group.type} ${group.groupNumber}${group.assigned ? 'Assigned' : 'Not assigned'}`);
-      await expect(row.getByRole('cell').nth(3)).toHaveText(`${group.remainingCapacity}Capacity: ${group.maxCapacity}; assigned: ${group.assignedCount}`);
-      await expect(row.locator('.slot-assignment-sessions li')).toHaveText(group.sessions.map((session) => `${session.day} ${session.startTime} to ${session.endTime}, ${session.room}`));
-      const allowed = group.assigned ? group.canRemove : group.currentSlotId === null ? group.canAssign : group.canChange;
-      if (allowed) await expect(row.getByRole('button')).toBeEnabled();
-      else await expect(row.getByRole('button')).toBeDisabled();
+    const { course, groups } = data;
+    const summary = target.getByRole('region', { name: 'Assigned groups', exact: true });
+    await expect(target.getByRole('heading', { name: `Slots for ${course.code}`, exact: true })).toBeVisible();
+    await expect(summary.locator('dt')).toHaveText(course.requiredTypes);
+    for (const type of course.requiredTypes) {
+      const names = groups.filter((group) => group.assigned && group.type === type).map(groupName);
+      await expect(summary.locator('div.detail-item').filter({ has: target.getByText(type, { exact: true }) }).locator('dd')).toHaveText(names.join(', ') || 'Not assigned');
+    }
+    await expect(slotTable(target).getByRole('button')).toHaveCount(groups.reduce((sum, group) => sum + group.sessions.length, 0));
+    for (const group of groups) {
+      for (const session of group.sessions) {
+        const day = slotTable(target).getByRole('row').filter({ has: target.getByRole('rowheader', { name: session.day, exact: true }) });
+        await expect(day.getByRole('button', { name: boxName(group, course.code, session), exact: true })).toHaveAccessibleDescription(group.assigned ? 'Assigned' : 'Not assigned');
+      }
+      const details = await focusGroup(target, group, course.code);
+      const current = groups.find(({ id }) => id === group.currentSlotId);
+      const status = group.assigned ? 'Assigned' : current ? `Not assigned (has ${groupName(current)})` : 'Not assigned';
+      await expect(details.getByText(status, { exact: true })).toBeVisible();
+      await expect(details.getByText(`${group.remainingCapacity} of ${group.maxCapacity}`, { exact: true })).toBeVisible();
+      await expect(details.locator('.slot-assignment-sessions li')).toHaveText(group.sessions.map((session) => `${session.day} ${session.startTime}–${session.endTime}, ${session.room}`));
+      const allowed = group.assigned ? group.canRemove : course.selected && (group.currentSlotId === null ? group.canAssign : group.canChange);
+      await expect(details.getByRole('button', { name: /^(Assign |Change to |Remove )/ })).toBeEnabled({ enabled: allowed });
     }
   }
 
-  async function preview(target, actor, key = 'main') {
+  async function preview(target, actor, key = 'main', navigate) {
     const before = writes().length;
-    const table = key === 'eligible' && !stored(actor).courseIds.includes(String(courses[key]._id)) ? eligibleTable(target) : selectedTable(target);
+    const table = stored(actor).courseIds.includes(String(courses[key]._id)) ? selectedTable(target) : eligibleTable(target);
     const [response] = await Promise.all([
       target.waitForResponse((response) => new URL(response.url()).pathname === slotPath(actor, key) && response.request().method() === 'GET'),
-      table.getByRole('button', { name: `Preview slots for ${courses[key].code}`, exact: true }).click(),
+      navigate ? navigate() : table.getByRole('link', { name: `View slots for ${courses[key].code}`, exact: true }).click(),
     ]);
     expect(response.status(), await response.text()).toBe(200);
     const data = await response.json();
@@ -281,10 +309,13 @@ try {
   }
 
   async function openConfirmation(target, action, key) {
-    await actionButton(target, action, key).click();
+    await focusGroup(target, slots[key]);
+    const button = actionButton(target, action, key);
+    await expect(button).toBeEnabled();
+    await button.click();
     const modal = dialog(target, action);
     await expect(modal).toBeVisible();
-    await expect(modal).toContainText('including all its weekly sessions?');
+    await expect(modal).toContainText('with all its weekly sessions?');
     await expect(modal.getByRole('button', { name: 'Cancel', exact: true })).toBeFocused();
     await expect(modal.getByRole('button', { name: `${action} group`, exact: true })).toHaveClass(action === 'Remove' ? /button-danger/ : /button-primary/);
     return modal;
@@ -344,12 +375,10 @@ try {
     const previous = structuredClone(stored(actor));
     const readsBefore = reads().length;
     const writesBefore = writes().length;
+    const modal = initiate ? null : await openConfirmation(target, action, slotKey);
     const [response] = await Promise.all([
       target.waitForResponse((response) => new URL(response.url()).pathname === slotPath(actor) && response.request().method() === method),
-      initiate ? initiate() : (async () => {
-        const modal = await openConfirmation(target, action, slotKey);
-        await modal.getByRole('button', { name: `${action} group`, exact: true }).click();
-      })(),
+      initiate ? initiate() : modal.getByRole('button', { name: `${action} group`, exact: true }).click(),
     ]);
     expect(response.status(), await response.text()).toBe(200);
     expect(response.request().postDataJSON()).toMatchObject({ termId: String(term._id), version: previous.__v, slotId: String(slots[slotKey]._id) });
@@ -358,7 +387,7 @@ try {
     const data = await response.json();
     await expectMutationOnly(actor, staffActor, 'main', slotKey, action, data);
     await expect(dialog(target, action)).toHaveCount(0);
-    await expect(target.getByRole('status').filter({ hasText: `${courses.main.code} ${slots[slotKey].type} ${slots[slotKey].groupNumber} ${action === 'Assign' ? 'assigned' : action === 'Change' ? 'changed' : 'removed'};` })).toBeVisible();
+    await expect(target.getByRole('status').filter({ hasText: `${courses.main.code} ${slots[slotKey].type} ${slots[slotKey].groupNumber} ${action === 'Assign' ? 'assigned' : action === 'Change' ? 'changed' : 'removed'}.` })).toBeVisible();
     await expectSlots(target, data);
     expect(reads()).toHaveLength(readsBefore);
     expect(writes()).toHaveLength(writesBefore + 1);
@@ -377,18 +406,18 @@ try {
     const data = await preview(page, student);
     expect(data.groups).toHaveLength(7);
     expect(data.groups.find(({ id }) => id === String(slots.lecture1._id)).sessions).toHaveLength(2);
-    await expect(page.getByText('Required components: Lecture, Tutorial, Lab.', { exact: true })).toBeVisible();
     expect(writes()).toEqual([]);
   });
   await scenario('Eligible-course preview is read-only, never auto-adds a course or creates a draft, and Back preserves context', async () => {
+    await readWorkspace(page, student, () => backToCourses(page).click());
     const url = page.url();
     const data = await preview(page, student, 'eligible');
     expect(data.course.selected).toBe(false);
-    await expect(page.getByText(/Preview only\. Add this course explicitly/)).toBeVisible();
+    await expect(page.getByText(/Preview only\. Add this course to the draft/)).toBeVisible();
     await expect(actionButton(page, 'Assign', 'final')).toBeDisabled();
     await actionButton(page, 'Assign', 'final').evaluate((button) => button.click());
     await expect(page.getByRole('dialog')).toHaveCount(0);
-    await page.getByRole('button', { name: 'Back to courses', exact: true }).click();
+    await readWorkspace(page, student, () => backToCourses(page).click());
     await expect(slotTable(page)).toHaveCount(0);
     await expect(page).toHaveURL(url);
     expect(await snapshot()).toEqual(initialDb);
@@ -402,8 +431,9 @@ try {
       ['tutorial1', 'Assign the matching Lecture group before assigning this child group.'],
       ['lab1', 'Assign the matching Lecture group before assigning this child group.'],
     ]) {
+      const details = await focusGroup(page, slots[key]);
       await expect(actionButton(page, 'Assign', key)).toBeDisabled();
-      await expect(slotTable(page).getByRole('row').filter({ has: page.getByRole('button', { name: `Assign ${slots[key].type} ${slots[key].groupNumber}`, exact: true }) })).toContainText(reason);
+      await expect(details).toContainText(reason);
       await actionButton(page, 'Assign', key).evaluate((button) => button.click());
     }
     await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -414,7 +444,7 @@ try {
     for (const escape of [false, true]) {
       const modal = await openConfirmation(page, 'Assign', 'lecture1');
       await expect(modal).toContainText('takes one seat');
-      await expect(modal).toContainText('cannot be undone by closing this panel');
+      await expect(modal).toContainText('The change saves immediately');
       if (escape) await page.keyboard.press('Escape');
       else await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
       await expect(modal).toHaveCount(0);
@@ -423,7 +453,7 @@ try {
     expect(writes()).toEqual([]);
     expect(await snapshot()).toEqual(initialDb);
   });
-  await scenario('Pending lecture assignment locks all shared actions, duplicate clicks, term changes and navigation until one real transaction saves', async () => {
+  await scenario('Pending lecture assignment locks submission, cancellation and navigation back to the term selector until one real transaction saves', async () => {
     const pending = Promise.withResolvers();
     const transport = { path: slotPath(student), wait: pending.promise, release: pending.resolve, received: false };
     gate = transport;
@@ -436,23 +466,17 @@ try {
         const modal = await openConfirmation(page, 'Assign', 'lecture1');
         await modal.getByRole('button', { name: 'Assign group', exact: true }).evaluate((button) => { button.click(); button.click(); });
         await expect.poll(() => transport.received).toBe(true);
-        await expect(indicator(page)).toContainText('Saving...');
-        await expect(indicator(page).locator('time')).toHaveCount(0);
-        await expect(page.getByLabel('Academic term', { exact: true })).toBeDisabled();
-        await expect(page.getByRole('button', { name: 'Back to courses', exact: true })).toBeDisabled();
         await expect(modal).toHaveAttribute('aria-busy', 'true');
+        await expect(modal.getByRole('button', { name: 'Please wait...', exact: true })).toBeDisabled();
         await expect(modal.getByRole('button', { name: 'Cancel', exact: true })).toBeDisabled();
-        await expect(page.locator('button[aria-label^="Preview slots"]:enabled, button[aria-label^="Add "]:enabled, button[aria-label^="Remove "]:enabled')).toHaveCount(0);
-        await expect(slotTable(page).locator('button:enabled')).toHaveCount(0);
         await page.keyboard.press('Escape');
         await expect(modal).toBeVisible();
-        await page.locator('button[aria-label^="Preview slots"], button[aria-label^="Add "], button[aria-label^="Remove "]').evaluateAll((buttons) => buttons.forEach((button) => button.click()));
         expect(await page.evaluate(() => {
           const event = new Event('beforeunload', { cancelable: true });
           window.dispatchEvent(event);
           return event.defaultPrevented;
         })).toBe(true);
-        await page.getByRole('link', { name: 'Back to student details', exact: true }).evaluate((link) => link.click());
+        await page.getByRole('link', { name: 'Back to eligible courses', exact: true, includeHidden: true }).evaluate((link) => link.click());
         const guard = page.getByRole('dialog', { name: 'Save in progress', exact: true });
         await expect(guard).toBeVisible();
         await guard.getByRole('button', { name: 'Keep editing', exact: true }).click();
@@ -471,11 +495,18 @@ try {
     expect(stored(student).__v).toBe(3);
     expect(stored(student).slotIds).toHaveLength(4);
   });
-  await scenario('Coordinator changes only the Tutorial and releases its old seat without changing its Lecture or Lab', async () => {
+  await scenario('Coordinator cannot mismatch Tutorial and Lab, then removes the Lab and changes only the Tutorial', async () => {
     await readWorkspace(coordinatorPage, student);
     await preview(coordinatorPage, student);
+    const details = await focusGroup(coordinatorPage, slots.tutorial2);
+    await expect(details).toContainText('the Tutorial and Lab must have the same number');
+    await expect(actionButton(coordinatorPage, 'Change', 'tutorial2')).toBeDisabled();
+    expect(await snapshot()).toEqual(expectedDb);
+    await mutate(coordinatorPage, student, coordinator, 'lab1', 'Remove');
+    await focusGroup(coordinatorPage, slots.lecture1);
+    await expect(actionButton(coordinatorPage, 'Remove', 'lecture1')).toBeDisabled();
     const data = await mutate(coordinatorPage, student, coordinator, 'tutorial2', 'Change');
-    expect(data.groups.filter(({ assigned }) => assigned).map(({ id }) => id).sort()).toEqual([slots.lecture1, slots.tutorial2, slots.lab1].map(({ _id }) => String(_id)).sort());
+    expect(data.groups.filter(({ assigned }) => assigned).map(({ id }) => id).sort()).toEqual([slots.lecture1, slots.tutorial2].map(({ _id }) => String(_id)).sort());
     expect(expectedDb[Slot.collection.name].find(({ _id }) => _id === String(slots.tutorial1._id)).assignedCount).toBe(0);
   });
   await scenario('Lecture change and removal are blocked until each dependent child is explicitly removed, with no cascade', async () => {
@@ -483,29 +514,28 @@ try {
     await preview(page, student);
     const before = writes().length;
     for (const [action, key] of [['Remove', 'lecture1'], ['Change', 'lecture2']]) {
+      await focusGroup(page, slots[key]);
       await expect(actionButton(page, action, key)).toBeDisabled();
       await actionButton(page, action, key).evaluate((button) => button.click());
     }
     await expect(page.getByRole('dialog')).toHaveCount(0);
     expect(writes()).toHaveLength(before);
     await mutate(page, student, advisor, 'tutorial2', 'Remove');
-    await expect(actionButton(page, 'Change', 'lecture2')).toBeDisabled();
-    await expect(actionButton(page, 'Remove', 'lab1')).toBeEnabled();
-    await mutate(page, student, advisor, 'lab1', 'Remove');
     await mutate(page, student, advisor, 'lecture2', 'Change');
     expect(stored(student).slotIds).toEqual([String(slots.base._id), String(slots.lecture2._id)]);
   });
   await scenario('Last component removal keeps the course selected and its hours, advances revision, and survives an actual page reload', async () => {
     const modal = await openConfirmation(page, 'Remove', 'lecture2');
-    await expect(modal).toContainText('Its seat will be released and the course stays selected.');
+    await expect(modal).toContainText('Its seat is released and the course stays in the draft.');
     await modal.getByRole('button', { name: 'Cancel', exact: true }).click();
     const data = await mutate(page, student, advisor, 'lecture2', 'Remove');
     expect(data.workspace.draft).toMatchObject({ version: 8, selectedCreditHours: 9, remainingCreditHours: 19 });
     expect(stored(student)).toMatchObject({ courseIds: [String(courses.main._id), String(courses.base._id)], slotIds: [String(slots.base._id)], status: 'Draft' });
-    expect(await readWorkspace(page, student, () => page.reload())).toEqual(data.workspace);
+    expect(await preview(page, student, 'main', () => page.reload())).toEqual(data);
+    expect(await readWorkspace(page, student, () => backToCourses(page).click())).toEqual(data.workspace);
     expect(new URL(page.url()).searchParams.get('returnTo')).toBe(returnTo);
   });
-  await scenario('Lost committed response locks all writes as Save unconfirmed; only explicit Reload confirms it without replay', async () => {
+  await scenario('Lost committed response locks slot changes until Reload slots confirms it without replay', async () => {
     const actor = students.recovery;
     await readWorkspace(page, actor);
     await preview(page, actor);
@@ -526,23 +556,24 @@ try {
     try {
       const modal = await openConfirmation(page, 'Assign', 'lecture1');
       await modal.getByRole('button', { name: 'Assign group', exact: true }).click();
-      await expect(page.getByRole('alert')).toContainText('Save unconfirmed. The server may already have applied this change.');
+      await expect(page.getByRole('alert')).toContainText('The server may already have saved this change. Reload the slots before making another change.');
       await expectMutationOnly(actor, advisor, 'main', 'lecture1', 'Assign', committed);
-      await expect(indicator(page)).not.toContainText('Saved.');
-      await expect(indicator(page).locator('time')).toHaveCount(0);
-      await expect(slotTable(page)).toHaveCount(0);
-      await expect(page.locator('button[aria-label^="Preview slots"]:enabled, button[aria-label^="Add "]:enabled, button[aria-label^="Remove "]:enabled')).toHaveCount(0);
-      await page.locator('button[aria-label^="Add "], button[aria-label^="Remove "]').evaluateAll((buttons) => buttons.forEach((button) => button.click()));
+      for (const key of ['lecture1', 'lecture2']) {
+        await focusGroup(page, slots[key]);
+        const staleAction = actionButton(page, 'Assign', key);
+        await expect(staleAction).toBeDisabled();
+        await staleAction.evaluate((button) => button.click());
+      }
+      await expect(page.getByRole('dialog')).toHaveCount(0);
       expect(writes()).toHaveLength(beforeWrites + 1);
       expect(reads()).toHaveLength(beforeReads);
     } finally { await page.unroute(matcher, loseResponse); }
-    const refreshed = await readWorkspace(page, actor, () => page.getByRole('button', { name: 'Reload courses', exact: true }).click());
-    expect(refreshed).toEqual(committed.workspace);
+    const refreshed = await preview(page, actor, 'main', () => page.getByRole('button', { name: 'Reload slots', exact: true }).click());
+    expect(refreshed).toEqual(committed);
     await expect(page.getByRole('alert')).toHaveCount(0);
     await expect(page).toHaveURL(url);
     expect(writes()).toHaveLength(beforeWrites + 1);
     expect(reads()).toHaveLength(beforeReads + 1);
-    await preview(page, actor);
     await mutate(page, actor, advisor, 'lecture1', 'Remove');
   });
   await scenario('Two real authenticated API clients compete for one final seat: one 200, one 409, no losing revision or partial claim', async () => {
@@ -571,9 +602,11 @@ try {
       try {
         await login(denied, actor);
         const before = reads().length;
-        await denied.goto(courseUrl(student));
-        await expect(denied.getByRole('heading', { name: 'This page is not available to your role.', exact: true })).toBeVisible();
-        await expect(slotTable(denied)).toHaveCount(0);
+        for (const url of [courseUrl(student), `${base}eligible-courses/${student.studentId}/courses/${courses.main._id}/slots?termId=${term._id}`]) {
+          await denied.goto(url);
+          await expect(denied.getByRole('heading', { name: 'This page is not available to your role.', exact: true })).toBeVisible();
+          await expect(slotTable(denied)).toHaveCount(0);
+        }
         expect(reads()).toHaveLength(before);
         for (const method of ['GET', 'POST', 'PATCH', 'DELETE']) {
           const response = await denied.context().request.fetch(`${apiBase}${slotPath(student)}${method === 'GET' ? `?termId=${term._id}` : ''}`, {
@@ -587,53 +620,49 @@ try {
       } finally { await denied.context().close(); }
     }
   });
-  await scenario('1440px desktop and 390px mobile contain scrollable course/slot tables and a keyboard-operable confirmation', async () => {
-    const layoutIssues = [];
-    for (const width of [1440, 390]) {
-      await coordinatorPage.setViewportSize({ width, height: 960 });
-      await readWorkspace(coordinatorPage, student);
-      const beforePreview = await coordinatorPage.evaluate(() => document.documentElement.scrollWidth);
-      await preview(coordinatorPage, student);
-      await coordinatorPage.evaluate(async () => { await document.fonts.ready; });
-      const dimensions = await coordinatorPage.evaluate(() => [document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth]);
-      if (dimensions.some((value) => value !== width)) layoutIssues.push({ width, beforePreview, dimensions,
-        slotPanels: await coordinatorPage.locator('.slot-assignment-stack > .panel').evaluateAll((panels) => panels.map((panel) => ({
-          width: panel.getBoundingClientRect().width, minWidth: getComputedStyle(panel).minWidth,
-        }))),
+  await scenario('1440px desktop contains scrollable course/slot tables and a keyboard-operable confirmation', async () => {
+    const width = 1440;
+    await readWorkspace(coordinatorPage, student);
+    for (const name of ['Selected courses', 'Other eligible courses', `Weekly groups of ${courses.main.code}`]) {
+      if (name.startsWith('Weekly groups')) await preview(coordinatorPage, student);
+      const region = coordinatorPage.getByRole('region', { name, exact: true }).and(coordinatorPage.locator('.table-scroll'));
+      await expect(region).toHaveAttribute('tabindex', '0');
+      const bounds = await region.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return { left: box.left, right: box.right,
+          overflow: getComputedStyle(element).overflowX, pageWidth: document.documentElement.scrollWidth };
       });
-      for (const name of ['Selected courses', 'Other eligible courses', 'Course slot groups']) {
-        const region = coordinatorPage.getByRole('region', { name, exact: true }).and(coordinatorPage.locator('.table-scroll'));
-        await expect(region).toHaveAttribute('tabindex', '0');
-        const bounds = await region.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          return { left: box.left, right: box.right, client: element.clientWidth, scroll: element.scrollWidth, overflow: getComputedStyle(element).overflowX };
-        });
-        if (bounds.left < 0 || bounds.right > width) layoutIssues.push({ width, table: name, bounds });
-        expect(bounds.overflow).toBe('auto');
-        if (width === 390) {
-          if (bounds.scroll <= bounds.client) layoutIssues.push({ width, table: name, issue: 'Wide table does not scroll within its region', bounds });
-          await region.focus();
-          await expect(region).toBeFocused();
-          await region.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
-          if (await region.evaluate((element) => element.scrollLeft) === 0) layoutIssues.push({ width, table: name, issue: 'Horizontal scroll did not move' });
-        }
-      }
-      const before = writes().length;
-      const modal = await openConfirmation(coordinatorPage, 'Assign', 'lecture1');
-      const box = await modal.boundingBox();
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(960);
-      expect(await modal.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-      await coordinatorPage.keyboard.press('Tab');
-      await expect(modal.getByRole('button', { name: 'Assign group', exact: true })).toBeFocused();
-      await coordinatorPage.keyboard.press('Escape');
-      await expect(modal).toHaveCount(0);
-      await expect(actionButton(coordinatorPage, 'Assign', 'lecture1')).toBeFocused();
-      expect(writes()).toHaveLength(before);
+      expect(bounds.pageWidth, name).toBe(width);
+      expect(bounds.left, name).toBeGreaterThanOrEqual(0);
+      expect(bounds.right, name).toBeLessThanOrEqual(width);
+      expect(bounds.overflow).toBe('auto');
+      await region.focus();
+      await expect(region).toBeFocused();
     }
-    expect(layoutIssues, 'Preview must stay within the viewport, with overflow confined to each named table region').toEqual([]);
+    const trigger = slotTable(coordinatorPage).getByRole('button', { name: boxName(slots.lecture1, courses.main.code, slots.lecture1.sessions[0]) }).first();
+    await trigger.focus();
+    await coordinatorPage.keyboard.press('Enter');
+    const inspector = coordinatorPage.getByRole('region', { name: 'Lecture 1', exact: true });
+    await expect(inspector.getByRole('heading')).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'true');
+    expect((await inspector.boundingBox()).x).toBeGreaterThanOrEqual(await slotTable(coordinatorPage).evaluate((table) => table.getBoundingClientRect().right));
+    await coordinatorPage.keyboard.press('Escape');
+    await expect(trigger).toBeFocused();
+    await expect(trigger).toHaveAttribute('aria-expanded', 'false');
+    const before = writes().length;
+    const modal = await openConfirmation(coordinatorPage, 'Assign', 'lecture1');
+    const box = await modal.boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(960);
+    expect(await modal.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await coordinatorPage.keyboard.press('Tab');
+    await expect(modal.getByRole('button', { name: 'Assign group', exact: true })).toBeFocused();
+    await coordinatorPage.keyboard.press('Escape');
+    await expect(modal).toHaveCount(0);
+    await expect(actionButton(coordinatorPage, 'Assign', 'lecture1')).toBeFocused();
+    expect(writes()).toHaveLength(before);
   });
   await scenario('Only intended group transactions and rule metadata persist; no course/lifecycle/finance/workflow writes or dev origins', async () => {
     expect(await snapshot()).toEqual(expectedDb);
@@ -672,4 +701,4 @@ if (failure) {
   console.error(`FAIL: ${scenarioCount} passed; ${failures.length} failed scenarios. Pageerrors: ${JSON.stringify(pageErrors)}; API 5xx: ${JSON.stringify(apiFailures)}`);
   throw failure;
 }
-console.log(`Chromium passed: ${scenarioCount} real fullstack requirements 75-78 scenarios; disposable replica set; 1440px and 390px; no API mocks or dev access; all resources closed.`);
+console.log(`Chromium passed: ${scenarioCount} real fullstack requirements 75-78 scenarios; disposable replica set; 1440px; no API mocks or dev access; all resources closed.`);

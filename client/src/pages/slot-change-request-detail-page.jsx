@@ -1,12 +1,14 @@
 import { useState } from 'react';
 import { CircleCheck, CircleX } from 'lucide-react';
 import { useParams } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { useAuth } from '../context/auth-context.jsx';
+import { usePendingWorkBackLink } from '../hooks/use-pending-work-back-link.js';
 import { useResource } from '../hooks/use-resource.js';
 import { decideSlotChangeRequest, getSlotChangeWorkspace } from '../services/slot-change-request-service.js';
 import { formatDateTime } from '../utils/format.js';
@@ -69,6 +71,7 @@ function comparisonBoxes(request, chosen, schedule) {
 }
 
 export default function SlotChangeRequestDetailPage() {
+  const pendingWorkBack = usePendingWorkBackLink();
   const { requestId } = useParams();
   const { user } = useAuth();
   const { data, status, error, retry } = useResource(getSlotChangeWorkspace, [requestId]);
@@ -113,7 +116,7 @@ export default function SlotChangeRequestDetailPage() {
         title={request ? `Request from ${request.student.fullName}` : 'Slot-change request'}
         description="Compare the lecture, tutorial or lab group the student wants changed with the other groups: their seats left and any timetable clashes."
         backTo="/slot-change-requests"
-        backLabel="Back to slot-change requests"
+        backLabel="Back to slot-change requests" {...pendingWorkBack}
         actions={request?.status === 'Pending' && data.canReject ? (
           <button type="button" className="button button-secondary" onClick={() => openDecision('Rejected')}><CircleX size={16} aria-hidden="true" />Reject request</button>
         ) : null}
@@ -206,10 +209,13 @@ export default function SlotChangeRequestDetailPage() {
         onCancel={() => setDecision(null)}
         onConfirm={confirmDecision}
       >
-        <div className="slot-change-request-field">
-          <label htmlFor="staff-response-note">Response note (optional)</label>
-          <textarea id="staff-response-note" maxLength={500} value={responseNote} onChange={(event) => setResponseNote(event.target.value)} />
-        </div>
+        <NoteField
+          id="staff-response-note"
+          label="Response note (optional)"
+          placeholder="Add context for the student about this decision."
+          value={responseNote}
+          onChange={(event) => setResponseNote(event.target.value)}
+        />
         {decision === 'Approved' ? (
           <dl className="slot-change-confirm">
             <div>

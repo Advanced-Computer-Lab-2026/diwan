@@ -48,3 +48,12 @@ export async function exportFinancialRecords(user, filters) {
   link.click();
   URL.revokeObjectURL(url);
 }
+
+export function financialRecordStatus(record) {
+  if (!record.canReverse) return record.status;
+  return record.kind === 'Payment' ? 'Refund requested' : 'Cancellation requested';
+}
+
+export function financialRecordsReturnPath(value) {
+  return typeof value === 'string' && value.startsWith('/financial-records?') ? value : '/financial-records';
+}

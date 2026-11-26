@@ -14,7 +14,7 @@ import { releaseSeats, takeSeats } from '../utils/seats.js';
 import { getSlotAssignmentPolicy, slotAssignmentId as idOf } from '../utils/slot-assignment-policy.js';
 import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
-const unavailable = () => new AppError(503, 'Group changes require a replica-set MongoDB deployment. No assignments were changed.');
+const unavailable = () => new AppError(503, 'Slot changes are unavailable.');
 const changed = () => new AppError(409, 'The schedule or assignment rules changed. Reload groups before trying again.');
 const reference = (id) => ({ $in: [new mongoose.Types.ObjectId(id), new RegExp(`^${id}$`, 'i')] });
 const observed = (doc, fields) => Object.fromEntries(fields.map((field) => [field,

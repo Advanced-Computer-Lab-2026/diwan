@@ -1,5 +1,7 @@
 import { useState } from 'react';
 import { Send, Undo2 } from 'lucide-react';
+import { Link } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -42,12 +44,13 @@ export default function SlotChangeRequestsPage() {
 
   const schedule = scheduleResource.data;
   const ready = schedule?.status === 'Ready for Student Review';
+  const canRequest = ready && schedule.canRequestSlotChange !== false;
   const courses = schedule?.courses ?? [];
   const chosen = groupFor(currentSlotId, courses);
 
   async function handleSubmit(event) {
     event.preventDefault();
-    if (submitting || !currentSlotId) return;
+    if (submitting || !currentSlotId || !canRequest) return;
     setFormError('');
     setSubmitting(true);
     try {
@@ -75,17 +78,21 @@ export default function SlotChangeRequestsPage() {
       <PageHeading
         eyebrow="Requests"
         title="Slot-change requests"
-        description="Choose the lecture, tutorial or lab group you want changed, and add a note if you have a preference. Your advisor or the coordinator chooses the new group."
-        backTo="/schedule"
-        backLabel="Back to my schedule"
+        description="Request a different lecture, tutorial or lab group before the advising deadline. Your advisor or coordinator reviews the request and chooses the replacement."
+        backTo="/my-requests"
+        backLabel="Back to my requests"
+        actions={<Link className="button button-secondary" to="/schedule">View my schedule</Link>}
       />
-      <UnsavedChangesGuard dirty={Boolean(currentSlotId) || note !== ''} busy={submitting} />
+      <UnsavedChangesGuard dirty={note !== ''} busy={submitting} />
       {message && <div className="notice" role="status">{message}</div>}
       <WeekPanel
         resource={scheduleResource}
         ready={ready}
+        canRequest={canRequest}
         currentSlotId={currentSlotId}
-        onSelect={setCurrentSlotId}
+        onSelect={(slotId) => {
+          if (!submitting) { setCurrentSlotId((selected) => selected === slotId ? '' : slotId); setFormError(''); }
+        }}
         chosen={chosen}
         note={note}
         onNote={setNote}
@@ -148,7 +155,7 @@ export default function SlotChangeRequestsPage() {
   );
 }
 
-function WeekPanel({ resource, ready, currentSlotId, onSelect, chosen, note, onNote, formError, submitting, onSubmit }) {
+function WeekPanel({ resource, ready, canRequest, currentSlotId, onSelect, chosen, note, onNote, formError, submitting, onSubmit }) {
   if (resource.status === 'loading') return <ResourceState status="loading" />;
   if (resource.status === 'error') {
     return (
@@ -171,7 +178,7 @@ function WeekPanel({ resource, ready, currentSlotId, onSelect, chosen, note, onN
       course: entry.code,
       room: entry.room,
       state: selected ? 'selected' : entry.type.toLowerCase(),
-      onClick: ready && slotId ? () => onSelect(slotId) : undefined,
+      onClick: canRequest && slotId ? () => onSelect(slotId) : undefined,
     };
   });
 
@@ -179,21 +186,28 @@ function WeekPanel({ resource, ready, currentSlotId, onSelect, chosen, note, onN
     <section className="panel">
       <div className="panel-header">
         <div>
-          <h2>Weekly schedule</h2>
-          <p className="muted">{ready ? 'Select the lecture, tutorial or lab group you want changed.' : 'A slot change can be requested only while your schedule is ready for review.'}</p>
+          <h2>{canRequest ? 'Choose a slot to change' : 'Weekly schedule'}</h2>
+          <p className="muted">{canRequest
+            ? 'Select a class below, add an optional preference, then submit your request. Select the same class again to clear it.'
+            : ready ? 'The advising deadline has passed. You can still see earlier requests below.'
+              : 'You can request a slot change only while your schedule is Ready for Student Review.'}</p>
         </div>
       </div>
       {boxes.length > 0 && <WeeklyGrid boxes={boxes} caption="Your weekly schedule" />}
-      {ready && chosen && (
+      {canRequest && chosen && (
         <form className="slot-change-request-form" onSubmit={onSubmit} noValidate>
           {formError && <div className="form-error" role="alert">{formError}</div>}
           <p>
             Original slot: <span className="course-code">{chosen.course.code}</span> {chosen.group.type} {chosen.group.groupNumber}{chosen.group.sessions?.length > 0 ? `, ${chosen.group.sessions.map(sessionText).join('; ')}` : ''}.
           </p>
-          <div className="slot-change-request-field">
-            <label htmlFor="preference-note">Preference note (optional)</label>
-            <textarea id="preference-note" value={note} maxLength={500} onChange={(event) => onNote(event.target.value)} disabled={submitting} />
-          </div>
+          <NoteField
+            id="preference-note"
+            label="Preference note (optional)"
+            placeholder="For example, a preferred day or group."
+            value={note}
+            disabled={submitting}
+            onChange={(event) => onNote(event.target.value)}
+          />
           <button className="button button-primary" type="submit" disabled={submitting || !currentSlotId}>
             <Send size={16} aria-hidden="true" />
             {submitting ? 'Submitting...' : 'Submit request'}

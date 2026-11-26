@@ -1,0 +1,6 @@
+/* Shared workspace navigation (components/app-shell.jsx) */
+.app-shell .app-shell-toggle { flex-shrink: 0; }
+.app-shell .app-shell-notifications[aria-current='page'] { color: var(--teal); background: var(--teal-light); }
+.app-shell .app-shell-profile { display: inline-flex; align-items: center; gap: var(--space-2); border-radius: 7px; padding: var(--space-1); text-decoration: none; }
+.app-shell .app-shell-profile:hover, .app-shell .app-shell-profile[aria-current='page'] { background: var(--teal-light); }
+.app-shell .app-shell-role { display: inline-block; padding: 0 var(--space-2); border-radius: 5px; background: var(--teal-light); color: var(--teal); font-size: 10px; font-weight: 600; white-space: nowrap; }

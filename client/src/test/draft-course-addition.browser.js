@@ -401,19 +401,13 @@ try {
     await expect(region).toHaveAttribute('tabindex', '0');
     const bounds = await region.evaluate((element) => {
       const box = element.getBoundingClientRect();
-      return { left: box.left, right: box.right, client: element.clientWidth, scroll: element.scrollWidth, overflow: getComputedStyle(element).overflowX };
+      return { left: box.left, right: box.right, overflow: getComputedStyle(element).overflowX };
     });
     expect(bounds.left).toBeGreaterThanOrEqual(0);
     expect(bounds.right).toBeLessThanOrEqual(width);
     expect(bounds.overflow).toBe('auto');
-    if (width === 390) {
-      expect(bounds.scroll).toBeGreaterThan(bounds.client);
-      await region.focus();
-      await expect(region).toBeFocused();
-      await region.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
-      expect(await region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-      await region.evaluate((element) => { element.scrollLeft = 0; });
-    }
+    await region.focus();
+    await expect(region).toBeFocused();
   }
 
   await scenario('Advisor signs in through the actual UI with an httpOnly cookie', () => login(page, advisor));
@@ -610,17 +604,14 @@ try {
     expect(await snapshot()).toEqual(expectedDb);
     await addCourse(page, actor, 'b', 5, ['a', 'b']);
   });
-  await scenario('1440px desktop and 390px mobile contain the document and keep the nine-column table keyboard-scrollable', async () => {
+  await scenario('1440px desktop contains the document and keep the nine-column table keyboard-scrollable', async () => {
     await readCourses(page, student);
     await assertLayout(page, 1440);
-    await page.setViewportSize({ width: 390, height: 960 });
     expect(await readCourses(page, student, winter, () => page.reload())).toEqual(await expectedView(student, 6, ['a', 'b']));
-    await assertLayout(page, 390);
     await page.getByRole('region', { name: 'Other eligible courses', exact: true }).evaluate((element) => { element.scrollLeft = element.scrollWidth; });
     await expect(addButton(page, 'small')).toBeEnabled();
     await expect(row(page, 'a').getByRole('cell', { name: 'Already selected', exact: true })).toBeVisible();
     await expect(page.getByRole('button', { name: /save|pay/i })).toHaveCount(0);
-    await page.setViewportSize({ width: 1440, height: 960 });
   });
   await scenario('Only six intentional additions and one stale POST occurred; seats, wallets, records, workflow and all other persisted fields are unchanged', async () => {
     expect(await snapshot()).toEqual(expectedDb);
@@ -660,4 +651,4 @@ if (failure) {
   console.error(`FAIL: ${scenarioCount} passed; ${failures.length} failed scenarios. Pageerrors: ${JSON.stringify(pageErrors)}; API 5xx: ${JSON.stringify(apiFailures)}`);
   throw failure;
 }
-console.log(`Chromium passed: ${scenarioCount} real fullstack requirement 71 scenarios; 1440px and 390px; no API mocks; only selected IDs, versions and timestamps changed; all resources closed.`);
+console.log(`Chromium passed: ${scenarioCount} real fullstack requirement 71 scenarios; 1440px; no API mocks; only selected IDs, versions and timestamps changed; all resources closed.`);

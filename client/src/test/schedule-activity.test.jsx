@@ -39,10 +39,9 @@ const mount = (path) => render(
 beforeEach(() => {
   vi.stubGlobal('scrollTo', vi.fn());
   vi.spyOn(HTMLAnchorElement.prototype, 'click').mockImplementation(() => {});
-  vi.stubGlobal('URL', {
-    ...URL,
-    createObjectURL: vi.fn(() => 'blob:schedule-activity'),
-    revokeObjectURL: vi.fn(),
+  vi.stubGlobal('URL', class extends URL {
+    static createObjectURL = vi.fn(() => 'blob:schedule-activity');
+    static revokeObjectURL = vi.fn();
   });
 });
 
@@ -95,11 +94,25 @@ describe('schedule activity history', () => {
         pageSize: 25,
         filterOptions: { actions: ['Processed', 'Reopened'] },
       }),
+      'GET /api/schedule-activity?q=64-12345&action=Reopened&to=2026-11-30&page=1': () => response({
+        items: [entry], total: 1, page: 1, pageSize: 25, filterOptions: { actions: ['Processed', 'Reopened'] },
+      }),
     });
     mount('/schedule-activity?q=64-12345&action=Reopened&from=2026-11-01&to=2026-11-30&page=1');
     expect(await screen.findByText('Sara Ali')).toBeInTheDocument();
     expect(fetch).toHaveBeenCalledWith(
       '/api/schedule-activity?q=64-12345&action=Reopened&from=2026-11-01&to=2026-11-30&page=1',
+      expect.objectContaining({ credentials: 'include' }),
+    );
+    const more = screen.getByRole('button', { name: /More filters.*2/ });
+    expect(screen.getByLabelText('From date')).not.toBeVisible();
+    fireEvent.click(more);
+    expect(within(screen.getByRole('group', { name: 'Date range' })).getByLabelText('From date')).toHaveAttribute('max', '2026-11-30');
+    fireEvent.click(more);
+    fireEvent.click(screen.getByRole('button', { name: 'Remove From date filter: 1 Nov 2026' }));
+    expect(await screen.findByText('Sara Ali')).toBeInTheDocument();
+    expect(fetch).toHaveBeenCalledWith(
+      '/api/schedule-activity?q=64-12345&action=Reopened&to=2026-11-30&page=1',
       expect.objectContaining({ credentials: 'include' }),
     );
   });

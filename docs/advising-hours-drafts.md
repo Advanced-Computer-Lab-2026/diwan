@@ -141,5 +141,5 @@ The browser check starts real Express/Vite/login on temporary ports and uses
 an isolated MongoDB with test-only examples of persisted upstream draft output.
 It verifies hours, automatic persistence, empty/incomplete resumption,
 closed-term identity, stale-response recovery, student Draft hiding, and
-desktop/mobile layouts. It does not implement or execute Group 3's creation
+desktop layouts. It does not implement or execute Group 3's creation
 or mandatory workflows and never changes development data.

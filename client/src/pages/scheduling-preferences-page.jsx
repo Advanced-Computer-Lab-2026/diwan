@@ -1,5 +1,6 @@
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, GripVertical, Plus, Save, Trash2 } from 'lucide-react';
+import { useLayoutEffect, useState } from 'react';
+import { NoteField } from '../components/note-field.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { SlotTimePicker } from '../components/slot-time-picker.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -99,8 +100,11 @@ export default function SchedulingPreferencesPage() {
   const [formError, setFormError] = useState('');
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [draggedPriority, setDraggedPriority] = useState(null);
+  const [dropPriority, setDropPriority] = useState(null);
 
-  useEffect(() => {
+  // Populate the controls before the first edit can reach them.
+  useLayoutEffect(() => {
     if (data?.preferences) setPreferences({ ...EMPTY_PREFERENCES, ...data.preferences });
   }, [data]);
 
@@ -125,15 +129,23 @@ export default function SchedulingPreferencesPage() {
     }
   }
 
-  function movePriority(category, direction) {
+  function movePriority(category, targetCategory) {
+    if (category === targetCategory || !targetCategory || !data.canEdit || saving) return;
+    setSaved(false);
     setPreferences((current) => {
       const order = [...current.priorityOrder];
       const index = order.indexOf(category);
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= order.length) return current;
-      [order[index], order[target]] = [order[target], order[index]];
+      const target = order.indexOf(targetCategory);
+      if (index < 0 || target < 0) return current;
+      order.splice(index, 1);
+      order.splice(target, 0, category);
       return { ...current, priorityOrder: order };
     });
+  }
+
+  function endPriorityDrag() {
+    setDraggedPriority(null);
+    setDropPriority(null);
   }
 
   async function save(event) {
@@ -184,19 +196,42 @@ export default function SchedulingPreferencesPage() {
           </fieldset>
         </section>
         <section className="panel">
-          <div className="panel-header"><div><h2>Priority order</h2><p className="muted">Put the preferences that matter most at the top.</p></div></div>
+          <div className="panel-header"><div><h2>Priority order</h2><p className="muted">{data.canEdit ? 'Drag a preference using its handle, or use the arrow buttons to move it.' : 'Preferences are listed from highest to lowest priority.'}</p></div></div>
           {preferences.priorityOrder.length === 0 ? <p className="muted">Add preferences to create a priority order.</p> : <ol className="priority-list">
-            {preferences.priorityOrder.map((category, index) => <li key={category}><span>{index + 1}. {CATEGORY_LABELS[category]}</span>
-              <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} up`} disabled={!data.canEdit || index === 0} onClick={() => movePriority(category, -1)}><ArrowUp size={16} /></button>
-              <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} down`} disabled={!data.canEdit || index === preferences.priorityOrder.length - 1} onClick={() => movePriority(category, 1)}><ArrowDown size={16} /></button>
+            {preferences.priorityOrder.map((category, index) => <li key={category} className={dropPriority === category && draggedPriority !== category ? 'preference-priority-target' : undefined}
+              onDragOver={(event) => {
+                if (!draggedPriority || !data.canEdit || saving) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                setDropPriority(category);
+              }}
+              onDrop={(event) => {
+                if (!draggedPriority) return;
+                event.preventDefault();
+                movePriority(draggedPriority, category);
+                endPriorityDrag();
+              }}>
+              {data.canEdit && <span className="preference-priority-handle" aria-hidden="true" draggable={!saving && preferences.priorityOrder.length > 1} onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', category);
+                setDraggedPriority(category);
+              }} onDragEnd={endPriorityDrag}><GripVertical size={16} /></span>}
+              <span>{index + 1}. {CATEGORY_LABELS[category]}</span>
+              <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} up`} disabled={!data.canEdit || saving || index === 0} onClick={() => movePriority(category, preferences.priorityOrder[index - 1])}><ArrowUp size={16} aria-hidden="true" /></button>
+              <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} down`} disabled={!data.canEdit || saving || index === preferences.priorityOrder.length - 1} onClick={() => movePriority(category, preferences.priorityOrder[index + 1])}><ArrowDown size={16} aria-hidden="true" /></button>
             </li>)}
           </ol>}
         </section>
         <section className="panel">
-          <label htmlFor="preference-note"><h2>Note</h2></label>
-          <textarea id="preference-note" rows="4" maxLength="500" value={preferences.note} disabled={!data.canEdit}
-            onChange={(event) => { setSaved(false); setPreferences((current) => ({ ...current, note: event.target.value })); }} />
-          <p className="muted preference-counter">{preferences.note.length}/500</p>
+          <NoteField
+            id="preference-note"
+            label="Note"
+            placeholder="Add any scheduling details your advisor should consider."
+            heading
+            value={preferences.note}
+            disabled={!data.canEdit}
+            onChange={(event) => { setSaved(false); setPreferences((current) => ({ ...current, note: event.target.value })); }}
+          />
         </section>
         <div className="preference-footer">
           <p className="muted">Last updated: {cairoTimestamp(data.preferences.updatedAt)}</p>

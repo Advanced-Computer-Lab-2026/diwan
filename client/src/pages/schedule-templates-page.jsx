@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
+import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
@@ -67,28 +68,14 @@ export default function ScheduleTemplatesPage() {
         {terms && terms.length > 0 && (
           <>
             <section className="panel" aria-label="Choose a semester">
-              <div className="filter-bar">
-                <div className="filter-select">
-                  <label htmlFor="template-term">Term</label>
-                  <select id="template-term" value={termId} onChange={(event) => change('termId', event.target.value)}>
-                    {terms.map((term) => (
-                      <option key={term.id} value={term.id}>{term.name}</option>
-                    ))}
-                  </select>
-                </div>
-                <div className="filter-select">
-                  <label htmlFor="template-major">Major</label>
-                  <select id="template-major" value={choice.major} onChange={(event) => change('major', event.target.value)}>
-                    {MAJORS.map((major) => <option key={major} value={major}>{major}</option>)}
-                  </select>
-                </div>
-                <div className="filter-select">
-                  <label htmlFor="template-semester">Semester</label>
-                  <select id="template-semester" value={choice.semester} onChange={(event) => change('semester', Number(event.target.value))}>
-                    {SEMESTERS.map((semester) => <option key={semester} value={semester}>Semester {semester}</option>)}
-                  </select>
-                </div>
-              </div>
+              <FilterBar
+                filters={[
+                  { key: 'termId', label: 'Term', value: termId, options: terms.map((term) => ({ value: term.id, label: term.name })), removable: false },
+                  { key: 'major', label: 'Major', value: choice.major, options: MAJORS.map((major) => ({ value: major, label: major })), removable: false },
+                  { key: 'semester', label: 'Semester', value: choice.semester, options: SEMESTERS.map((semester) => ({ value: semester, label: `Semester ${semester}` })), removable: false },
+                ]}
+                onFilterChange={(key, value) => change(key, key === 'semester' ? Number(value) : value)}
+              />
               {message && (
                 <div className="notice" role="status">
                   <p>{message.text}</p>
@@ -142,28 +129,22 @@ function SemesterTemplates({ termId, major, semester, picked, onPick, onSaved })
       {groups && groups.length > 0 && (
         <>
           <section className="panel" aria-label="Group">
-            <div className="filter-bar">
-              <div className="filter-select template-group-input">
-                <label htmlFor="template-lecture-group">Group</label>
-                <select id="template-lecture-group" value={current?.lectureGroup ?? ''} onChange={(event) => pickLectureGroup(event.target.value)}>
-                  {lectureGroups.map((lectureGroup) => (
-                    <option key={lectureGroup ?? 'unknown'} value={lectureGroup ?? ''}>
-                      {lectureGroup ? `Group ${lectureGroup}` : 'Unknown lecture group'}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="filter-select template-group-input">
-                <label htmlFor="template-tutorial-group">Tutorial</label>
-                <select id="template-tutorial-group" value={tutorialGroup} onChange={(event) => onPick(Number(event.target.value))}>
-                  {tutorials.map((group) => (
-                    <option key={group.tutorialGroup} value={group.tutorialGroup}>
-                      Tutorial {group.tutorialGroup}{group.hasTemplate ? (group.isPublished ? ' (published)' : ' (draft)') : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-            </div>
+            <FilterBar
+              filters={[
+                {
+                  key: 'lectureGroup', label: 'Group', value: current?.lectureGroup ?? '', removable: false,
+                  options: lectureGroups.map((lectureGroup) => ({ value: lectureGroup ?? '', label: lectureGroup ? `Group ${lectureGroup}` : 'Unknown lecture group' })),
+                },
+                {
+                  key: 'tutorial', label: 'Tutorial', value: tutorialGroup, removable: false,
+                  options: tutorials.map((group) => ({
+                    value: group.tutorialGroup,
+                    label: `Tutorial ${group.tutorialGroup}${group.hasTemplate ? (group.isPublished ? ' (published)' : ' (draft)') : ''}`,
+                  })),
+                },
+              ]}
+              onFilterChange={(key, value) => key === 'lectureGroup' ? pickLectureGroup(value) : onPick(Number(value))}
+            />
           </section>
           <GroupPreview
             key={tutorialGroup}

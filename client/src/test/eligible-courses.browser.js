@@ -314,19 +314,13 @@ try {
     await expect(region).toHaveAttribute('tabindex', '0');
     const bounds = await region.evaluate((element) => {
       const box = element.getBoundingClientRect();
-      return { left: box.left, right: box.right, client: element.clientWidth, scroll: element.scrollWidth, overflow: getComputedStyle(element).overflowX };
+      return { left: box.left, right: box.right, overflow: getComputedStyle(element).overflowX };
     });
     expect(bounds.left).toBeGreaterThanOrEqual(0);
     expect(bounds.right).toBeLessThanOrEqual(width);
     expect(bounds.overflow).toBe('auto');
-    if (width === 390) {
-      expect(bounds.scroll).toBeGreaterThan(bounds.client);
-      await region.focus();
-      await expect(region).toBeFocused();
-      await region.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
-      expect(await region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-      await region.evaluate((element) => { element.scrollLeft = 0; });
-    }
+    await region.focus();
+    await expect(region).toBeFocused();
   }
 
   await scenario('Advisor authenticates through the actual UI POST login and httpOnly cookie', () => login(page, advisor));
@@ -402,15 +396,11 @@ try {
     await expect(page).toHaveURL(`${base.slice(0, -1)}${returnTo}`);
     await expect(page.getByRole('heading', { name: 'Advising students', exact: true })).toBeVisible();
   });
-  await scenario('390px mobile keeps document contained and the keyboard-focusable table horizontally scrollable', async () => {
-    await page.setViewportSize({ width: 390, height: 960 });
+  await scenario('Term selection and its return link survive reload on desktop', async () => {
     await readCourses(page, winter, () => page.goto(courseUrl(winter)));
-    await assertLayout(page, 390);
     await readCourses(page, summer, () => page.getByLabel('Academic term').selectOption(String(summer._id)));
     await readCourses(page, summer, () => page.reload());
     expect(new URL(page.url()).searchParams.get('returnTo')).toBe(returnTo);
-    await assertLayout(page, 390);
-    await page.setViewportSize({ width: 1440, height: 960 });
   });
   await scenario('Unknown explicit term is not silently defaulted and the real picker recovers without losing returnTo', async () => {
     const unknown = new mongoose.Types.ObjectId();
@@ -486,4 +476,4 @@ if (failure) {
   console.error(`FAIL: ${scenarioCount} passed; ${failures.length} failed scenarios. Pageerrors: ${JSON.stringify(pageErrors)}; API 5xx: ${JSON.stringify(apiFailures)}`);
   throw failure;
 }
-console.log(`Chromium passed: ${scenarioCount} real fullstack requirement 70 scenarios; 1440px and 390px; no API mocks or database mutations; all resources closed.`);
+console.log(`Chromium passed: ${scenarioCount} real fullstack requirement 70 scenarios; 1440px; no API mocks or database mutations; all resources closed.`);

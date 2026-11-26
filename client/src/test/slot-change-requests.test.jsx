@@ -82,13 +82,32 @@ describe('slot-change requests (Reqs 40–42)', () => {
     mount('/slot-change-requests');
 
     await screen.findByRole('heading', { name: 'Slot-change requests' });
-    fireEvent.click(await screen.findByRole('button', { name: 'Tutorial 1 CSEN 501 C7.01' }));
+    const slot = await screen.findByRole('button', { name: 'Tutorial 1 CSEN 501 C7.01' });
+    fireEvent.click(slot);
+    expect(slot).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(slot);
+    expect(slot).toHaveAttribute('aria-pressed', 'false');
+    expect(screen.queryByRole('button', { name: 'Submit request' })).not.toBeInTheDocument();
+    fireEvent.click(slot);
     fireEvent.change(screen.getByLabelText('Preference note (optional)'), { target: { value: 'Sunday is preferred.' } });
     fireEvent.click(screen.getByRole('button', { name: 'Submit request' }));
 
     expect(await screen.findByRole('status')).toHaveTextContent('Your slot-change request was submitted');
     const submission = fetch.mock.calls.find(([path, options]) => path === '/api/slot-change-requests/me' && options.method === 'POST');
     expect(JSON.parse(submission[1].body)).toEqual({ currentSlotId: 'slot-1', note: 'Sunday is preferred.' });
+  });
+
+  it('keeps the calendar and request history visible without offering new requests after the deadline', async () => {
+    mockApi(advisingStudent, {
+      'GET /api/schedules/me': () => response({ ...schedule, canRequestSlotChange: false }),
+      'GET /api/slot-change-requests/me': () => response({ items: [pending] }),
+    });
+    mount('/slot-change-requests');
+    expect(await screen.findByText(/The advising deadline has passed/)).toBeInTheDocument();
+    expect(await screen.findByRole('region', { name: 'Your weekly schedule' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Your requests' })).toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Tutorial 1 CSEN 501 C7.01' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to my requests' })).toHaveAttribute('href', '/my-requests');
   });
 
   it('Req 40 does not offer a slot while the schedule is not review-ready', async () => {
@@ -98,7 +117,7 @@ describe('slot-change requests (Reqs 40–42)', () => {
     });
     mount('/slot-change-requests');
 
-    expect(await screen.findByText('A slot change can be requested only while your schedule is ready for review.')).toBeInTheDocument();
+    expect(await screen.findByText('You can request a slot change only while your schedule is Ready for Student Review.')).toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Submit request' })).not.toBeInTheDocument();
     expect(screen.queryByRole('button', { name: 'Tutorial 1 CSEN 501 C7.01' })).not.toBeInTheDocument();
   });

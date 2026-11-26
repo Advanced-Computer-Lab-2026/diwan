@@ -39,6 +39,9 @@ export default function GraduationPlanFormPage() {
   const current = Object.fromEntries(Object.entries(assignments).filter(([courseId, termId]) => remainingIds.has(courseId) && termIds.has(termId)));
   const dirty = !sameAssignments(current, saved);
   const editable = options && (!plan || plan.status === 'Draft');
+  const unassignedCount = (options?.remaining ?? []).filter(({ id }) => !current[id] && id !== options.exitExamCourseId).length;
+  const issues = options?.issues ?? [];
+  const generalIssues = issues.filter((issue) => !remainingIds.has(issue.courseId));
   const backTo = `/students/${encodeURIComponent(studentId)}`;
   // History is newest first; the latest return/accept is the first decision entry
   const lastDecision = plan?.history.find((entry) => entry.action === 'Rejected' || entry.action === 'Accepted');
@@ -92,16 +95,24 @@ export default function GraduationPlanFormPage() {
     {
       key: 'term',
       label: 'Term',
-      render: (row) => (
-        <>
-          <label className="sr-only" htmlFor={`graduation-plan-term-${row.id}`}>Term for {row.code}</label>
-          <select id={`graduation-plan-term-${row.id}`} value={assignments[row.id] ?? ''} disabled={!editable || saving} onChange={(event) => assign(row.id, event.target.value)}>
+      render: (row) => {
+        const inputId = `graduation-plan-term-${row.id}`;
+        const rowIssues = assignments[row.id] === saved[row.id] ? issues.filter((issue) => issue.courseId === row.id) : [];
+        return <>
+          <label className="sr-only" htmlFor={inputId}>Term for {row.code}</label>
+          <select id={inputId} value={current[row.id] ?? ''} disabled={!editable || saving}
+            aria-describedby={rowIssues.length ? `${inputId}-issues` : undefined}
+            onChange={(event) => assign(row.id, event.target.value)}>
             <option value="">Not assigned</option>
             {options.terms.map((term) => <option key={term.id} value={term.id}>{termName(term)}</option>)}
           </select>
           {row.id === options.exitExamCourseId && <div className="muted">Covered by an approved exit exam</div>}
-        </>
-      ),
+          {rowIssues.length > 0 && <div className="graduation-plan-course-issues" id={`${inputId}-issues`}>
+            {dirty && plan && <span>At last save</span>}
+            {rowIssues.map((issue) => <p key={issue.message}>{issue.message}</p>)}
+          </div>}
+        </>;
+      },
     },
   ];
 
@@ -138,7 +149,10 @@ export default function GraduationPlanFormPage() {
               {options.terms.length === 0 && <p className="muted">The next Winter, Spring and Summer terms have not been created yet.</p>}
             </section>
             <section className="panel">
-              <div className="panel-header"><h2>Remaining courses</h2></div>
+              <div className="panel-header graduation-plan-progress">
+                <h2>Remaining courses</h2>
+                <span className="muted" role="status">{unassignedCount === 0 ? 'All required courses have a term' : `${unassignedCount} ${unassignedCount === 1 ? 'course needs' : 'courses need'} a term`}</span>
+              </div>
               {formError && <div className="form-error" role="alert">{formError}</div>}
               <DataTable
                 caption="Remaining courses and their planned terms"
@@ -147,10 +161,10 @@ export default function GraduationPlanFormPage() {
                 emptyTitle="No remaining courses"
                 emptyDescription="This student has passed or is taking every course in their study plan."
               />
-              {plan?.status === 'Draft' && options.issues.length > 0 && (
+              {plan?.status === 'Draft' && generalIssues.length > 0 && (
                 <div className="graduation-plan-issues">
-                  <h3>Before you can submit</h3>
-                  <ul>{options.issues.map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>
+                  <h3>{dirty ? 'Issues at last save' : 'Before you can submit'}</h3>
+                  <ul>{generalIssues.map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>
                 </div>
               )}
               {editable && (
@@ -160,7 +174,7 @@ export default function GraduationPlanFormPage() {
                   <button className="button button-primary" type="button" disabled={!plan || dirty || saving || options.issues.length > 0} onClick={() => setConfirming('submit')}><Send size={16} aria-hidden="true" />Submit plan</button>
                 </div>
               )}
-              {editable && dirty && <p className="muted">Save the draft before submitting it.</p>}
+              {editable && dirty && <p className="muted">Save the draft to check the updated course assignments before submitting.</p>}
             </section>
           </>
         )}

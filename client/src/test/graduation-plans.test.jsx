@@ -70,6 +70,22 @@ describe('graduation plan planner', () => {
     expect(screen.getByRole('button', { name: 'Submit plan' })).toBeDisabled();
   });
 
+  it('links a saved issue to its course and excludes approved exit exams from the live count', async () => {
+    const problem = 'CSEN 601 is not offered in Spring.';
+    const data = options({ ...draft, entries: [{ course, term: spring }] }, [{ courseId: course.id, termId: spring.id, message: problem }]);
+    data.options.remaining.push({ ...course, id: 'exit-course', code: 'CSEN 602' });
+    data.options.exitExamCourseId = 'exit-course';
+    mockApi(advisor, { [OPTIONS]: () => response(data) });
+    mount(PLANNER);
+    const picker = await screen.findByLabelText('Term for CSEN 601');
+    expect(picker).toHaveAccessibleDescription(problem);
+    expect(screen.getByText('All required courses have a term')).toBeVisible();
+    fireEvent.change(picker, { target: { value: '' } });
+    expect(screen.getByText('1 course needs a term')).toBeVisible();
+    expect(picker).not.toHaveAccessibleDescription(problem);
+    expect(screen.getByRole('button', { name: 'Submit plan' })).toBeDisabled();
+  });
+
   it('drops a saved course that is no longer remaining when the draft is saved', async () => {
     const passedCourse = { id: 'course-old', code: 'CSEN 501', name: 'Passed since', creditHours: 4 };
     const stale = { ...draft, entries: [...draft.entries, { course: passedCourse, term: winter }] };
@@ -128,7 +144,9 @@ describe('submitted graduation plans', () => {
     expect(within(screen.getByRole('table')).getAllByText('Submitted').length).toBeGreaterThan(1);
     expect(within(screen.getByRole('table')).getByText('sherif.galal@guc.edu.eg')).toBeInTheDocument();
     expect(screen.getByLabelText('Advisor')).toBeInTheDocument();
-    expect(screen.getByLabelText('Submitted from')).toBeInTheDocument();
+    expect(screen.getByLabelText('Submitted from')).not.toBeVisible();
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
+    expect(within(screen.getByRole('group', { name: 'Submission dates' })).getByLabelText('Submitted from')).toBeVisible();
   });
 
   it('accepts a submitted plan with a note', async () => {

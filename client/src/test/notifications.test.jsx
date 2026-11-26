@@ -112,6 +112,27 @@ describe('notifications page', () => {
     expect(within(read).queryByRole('link')).not.toBeInTheDocument();
   });
 
+  it('keeps focus on the next unread action and restores read history through All', async () => {
+    mockApi(advisor, {
+      'GET /api/notifications': () => response({ notifications: [unreadSlotChange, readAssignment, unreadReminder] }),
+      'PATCH /api/notifications/n-1/read': () => response({}),
+      'PATCH /api/notifications/n-4/read': () => response({}),
+    });
+    mount('/notifications?view=unread');
+    expect(await screen.findByRole('button', { name: 'Unread (2)' })).toHaveAttribute('aria-pressed', 'true');
+    expect(screen.queryByText(readAssignment.message)).toBeNull();
+    const first = within(itemFor(unreadSlotChange.message)).getByRole('button', { name: 'Mark as read' });
+    first.focus();
+    fireEvent.click(first);
+    await screen.findByRole('button', { name: 'Unread (1)' });
+    const next = within(itemFor(unreadReminder.message)).getByRole('button', { name: 'Mark as read' });
+    expect(next).toHaveFocus();
+    fireEvent.click(next);
+    expect(await screen.findByRole('heading', { name: 'All caught up' })).toHaveFocus();
+    fireEvent.click(screen.getByRole('button', { name: 'All', exact: true }));
+    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+  });
+
   it('shows the plural unread count for several new items', async () => {
     mockApi(advisor, {
       'GET /api/notifications': () => response({

@@ -29,8 +29,59 @@ const mount = () => render(<MemoryRouter initialEntries={['/scheduling-preferenc
 beforeEach(() => vi.stubGlobal('scrollTo', vi.fn()));
 afterEach(() => vi.unstubAllGlobals());
 
+describe('scheduling preference notes', () => {
+  it('counts the loaded note and subsequent edits against the input limit', async () => {
+    mockApi({
+      'GET /api/scheduling-preferences/me': () => response({ preferences: { ...empty, note: 'Monday' }, canEdit: true, term: null }),
+    });
+    mount();
+    const note = await screen.findByDisplayValue('Monday');
+    expect(note).toHaveAccessibleName('Note');
+    expect(note).toHaveAttribute('maxlength', '500');
+    expect(note).toHaveAccessibleDescription('6 / 500 characters');
+    fireEvent.change(note, { target: { value: 'A'.repeat(500) } });
+    expect(note).toHaveAccessibleDescription('500 / 500 characters');
+    fireEvent.change(note, { target: { value: '' } });
+    expect(note).toHaveAccessibleDescription('0 / 500 characters');
+  });
+
+  it('keeps a saved note readable when the advising period is closed', async () => {
+    mockApi({
+      'GET /api/scheduling-preferences/me': () => response({ preferences: { ...empty, note: 'Monday' }, canEdit: false, term: null }),
+    });
+    mount();
+    const note = await screen.findByDisplayValue('Monday');
+    expect(note).toBeDisabled();
+    expect(note).toHaveValue('Monday');
+    expect(note).toHaveAccessibleDescription('6 / 500 characters');
+  });
+});
+
 // Sprint 1 feedback: preference times use the standard GUC slots, with a Custom option
 describe('scheduling preference times', () => {
+  it('reorders preferences by drag or arrow and saves the displayed order', async () => {
+    const preferences = { ...empty, preferredDays: ['Saturday'], avoidedDays: ['Sunday'], daysOff: ['Monday'], priorityOrder: ['preferredDays', 'avoidedDays', 'daysOff'] };
+    const fetch = mockApi({
+      'GET /api/scheduling-preferences/me': () => response({ preferences, canEdit: true, term: null }),
+      'PUT /api/scheduling-preferences/me': (options) => response({ preferences: { ...empty, ...JSON.parse(options.body) } }),
+    });
+    mount();
+    const first = (await screen.findByRole('button', { name: 'Move Preferred days down' })).closest('li');
+    const last = screen.getByRole('button', { name: 'Move Days off up' }).closest('li');
+    const dataTransfer = { setData: vi.fn() };
+    fireEvent.dragStart(first.querySelector('[draggable="true"]'), { dataTransfer });
+    fireEvent.dragOver(last, { dataTransfer });
+    fireEvent.drop(last, { dataTransfer });
+    expect(last).toHaveTextContent('2. Days off');
+    expect(first).toHaveTextContent('3. Preferred days');
+    fireEvent.click(screen.getByRole('button', { name: 'Move Preferred days up' }));
+    expect(first).toHaveTextContent('2. Preferred days');
+    fireEvent.click(screen.getByRole('button', { name: 'Save preferences' }));
+    await screen.findByText('Scheduling preferences saved.');
+    const [, options] = fetch.mock.calls.find(([, request]) => request?.method === 'PUT');
+    expect(JSON.parse(options.body).priorityOrder).toEqual(['avoidedDays', 'preferredDays', 'daysOff']);
+  });
+
   it('saves a chosen slot and a custom range as plain start and end times', async () => {
     const fetch = mockApi({
       'GET /api/scheduling-preferences/me': () => response({ preferences: empty, canEdit: true, term: { season: 'Winter', academicYear: '2026/2027' } }),

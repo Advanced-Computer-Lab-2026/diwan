@@ -4,6 +4,7 @@ import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import { getScheduleAccess } from '../utils/schedule-visibility.js';
 import { buildScheduleView, pickCurrentTerm } from '../utils/schedule-view.js';
+import { isDeadlineOpen } from '../validators/catalogue-validators.js';
 
 const findTerm = async (termId) =>
   termId ? AcademicTerm.findById(termId).lean() : pickCurrentTerm(await AcademicTerm.find().lean());
@@ -36,7 +37,13 @@ const sendSchedule = async (req, res, student) => {
     })
     .lean();
 
-  return res.json(buildScheduleView({ student, term, schedule, slots }));
+  const view = buildScheduleView({ student, term, schedule, slots });
+  if (req.user.role === 'student' && student.studentType === 'Advising') {
+    const openForReview = schedule.status === 'Ready for Student Review' && Boolean(term.advisingDeadline) && isDeadlineOpen(term.advisingDeadline);
+    // Req 40: the request endpoint operates on the current term, including when opened from a notification.
+    view.canRequestSlotChange = openForReview && (!req.validated?.termId || term._id.equals((await findTerm())?._id));
+  }
+  return res.json(view);
 };
 
 // GET /api/schedules/me (reqs 31-33): the logged-in student's own schedule

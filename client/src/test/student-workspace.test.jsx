@@ -125,10 +125,40 @@ describe('real session UI', () => {
 });
 
 describe('student directory and general details', () => {
-  it('renders eight AND filters and sends their URL values, resetting pagination', async () => {
+  it('uses role badges and moves pagination above the compact administrator results', async () => {
+    mockApi({ ...account, role: 'admin' });
+    mount('/students');
+    const link = await screen.findByRole('link', { name: 'Test Advising' });
+    const table = screen.getByRole('table');
+    const pagination = screen.getByRole('navigation', { name: 'Student result pages' });
+    const about = screen.getByText('About these results');
+    const explanation = screen.getByText(/Results are sorted by full name/);
+    expect(explanation).not.toBeVisible();
+    fireEvent.click(about);
+    expect(explanation).toBeVisible();
+    expect(explanation).toHaveTextContent('Timestamps use Africa/Cairo');
+    fireEvent.click(about);
+    expect(explanation).not.toBeVisible();
+    expect(pagination.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Student', 'Academics', 'Assigned advisor', 'Workflow']);
+    expect(within(link.closest('td')).getByText('Advising')).toBeInTheDocument();
+    expect(within(link.closest('td')).getByText('Inactive')).toBeInTheDocument();
+    fireEvent.click(link);
+    await screen.findByRole('heading', { name: 'Test Advising' });
+    expect(screen.getByText('Last updated')).toBeInTheDocument();
+  });
+
+  it('keeps two filters visible and combines all ten in the URL, resetting pagination', async () => {
     const fetch = mockApi();
     mount('/students?page=2');
     await screen.findByRole('link', { name: 'Test Advising' });
+    const more = screen.getByRole('button', { name: 'More filters' });
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
+    fireEvent.click(more);
+    expect(more).toHaveAttribute('aria-expanded', 'true');
+    expect(within(screen.getByRole('group', { name: 'Academic' })).getByRole('combobox', { name: 'Major' })).toBeVisible();
     expect(screen.getAllByRole('combobox')).toHaveLength(10);
     for (const [key, label] of Object.entries(STUDENT_FILTERS)) {
       fireEvent.change(screen.getByLabelText(label), { target: { value: selectedOptions[key][0] } });
@@ -145,13 +175,28 @@ describe('student directory and general details', () => {
     expect(screen.getByTestId('location')).toHaveTextContent('/students?page=1');
   });
 
+  it('removes one advanced filter from a collapsed, bookmarked search', async () => {
+    mockApi();
+    mount('/students?q=Test&major=undeclared&accountStatus=inactive&page=2');
+    await screen.findByRole('link', { name: 'Test Advising' });
+    const more = screen.getByRole('button', { name: /More filters.*2/ });
+    expect(more).toHaveAttribute('aria-expanded', 'false');
+    expect(screen.queryByRole('combobox', { name: 'Major' })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Remove Major filter: Undeclared' }));
+    await screen.findByRole('link', { name: 'Test Advising' });
+    expect(screen.getByTestId('location')).toHaveTextContent('/students?q=Test&accountStatus=inactive&page=1');
+    expect(more).toHaveFocus();
+    expect(more).toHaveAccessibleName(/More filters.*1/);
+    expect(screen.getByRole('button', { name: 'Remove Account status filter: Inactive' })).toBeVisible();
+  });
+
   it('restores filters and page across details, academic history and transcript navigation', async () => {
     mockApi();
     const results = '/students?q=Test&major=undeclared&accountStatus=inactive&page=2';
     mount(results);
     await screen.findByRole('link', { name: 'Test Advising' });
-    expect(screen.getByLabelText('Major')).toHaveValue('undeclared');
-    expect(screen.getByLabelText('Account status')).toHaveValue('inactive');
+    expect(screen.getByRole('button', { name: 'Remove Major filter: Undeclared' })).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Remove Account status filter: Inactive' })).toBeVisible();
     expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
     fireEvent.click(screen.getByRole('link', { name: 'Test Advising' }));
     await screen.findByRole('heading', { name: 'Student details' });
@@ -168,7 +213,7 @@ describe('student directory and general details', () => {
     fireEvent.click(screen.getByRole('link', { name: 'Back to student results' }));
     await screen.findByRole('link', { name: 'Test Advising' });
     expect(screen.getByLabelText('Search students')).toHaveValue('Test');
-    expect(screen.getByLabelText('Major')).toHaveValue('undeclared');
+    expect(screen.getByRole('button', { name: 'Remove Major filter: Undeclared' })).toBeVisible();
     expect(screen.getByText('Page 2 of 3')).toBeInTheDocument();
   });
 
@@ -325,11 +370,23 @@ describe('student directory and general details', () => {
     mockApi(account, { '/api/students?q=missing&page=1': async () => response({ students: [], total: 0, page: 1, pageSize: 25, filterOptions, term: null }) });
     mount('/students?q=missing');
     await screen.findByRole('heading', { name: 'No students match these filters' });
-    expect(screen.getAllByRole('combobox')).toHaveLength(10);
+    expect(screen.getAllByRole('combobox')).toHaveLength(2);
     expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Clear filters' })).toBeEnabled();
     expect(screen.queryByRole('note', { name: 'Workflow coverage' })).not.toBeInTheDocument();
     expect(screen.getByRole('note', { name: 'Source term unavailable' })).toHaveTextContent('No source term is available. Workflow status and blocking step are not available.');
+  });
+
+  it('opens the last available directory page when a filtered bookmark is out of range', async () => {
+    const result = { students: [], total: 1, pageSize: 25, filterOptions, term: null };
+    mockApi(account, {
+      '/api/students?major=undeclared&page=3': () => response({ ...result, page: 3 }),
+      '/api/students?major=undeclared&page=1': () => response({ ...result, students: [advising], page: 1 }),
+    });
+    mount('/students?major=undeclared&page=3');
+    await screen.findByRole('link', { name: 'Test Advising' });
+    expect(screen.getByTestId('location')).toHaveTextContent('/students?major=undeclared&page=1');
+    expect(screen.getByText('Page 1 of 1')).toBeVisible();
   });
 
   it('Req 6: shows derived workflow and blocking step with server-provided workflow options', async () => {
@@ -351,6 +408,7 @@ describe('student directory and general details', () => {
     const row = screen.getByRole('link', { name: 'Test Advising' }).closest('tr');
     expect(within(row).getByText('Change Request Pending')).toBeInTheDocument();
     expect(within(row).getByText('Slot-change decision')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
     expect(within(screen.getByLabelText('Workflow status')).getAllByRole('option').map((option) => option.value)).toEqual(workflowOptions.map((option) => option.value));
   });
 
@@ -373,6 +431,40 @@ describe('student directory and general details', () => {
     expect(oldSignal.aborted).toBe(true);
     await act(async () => resolveOld(response({ students: [{ ...advising, fullName: 'Stale Target' }], total: 1, page: 1, pageSize: 25, filterOptions, term: null })));
     expect(screen.queryByText('Stale Target')).not.toBeInTheDocument();
+  });
+});
+
+describe('advising student navigation', () => {
+  const student = { ...advising, _id: advising.id, role: 'student', advisorRemoved: true, advisorId: null };
+
+  it('keeps profile and notifications in the header and groups the three student request types', async () => {
+    mockApi(student);
+    mount('/');
+    await screen.findByRole('heading', { name: 'Welcome, Test.' });
+    const nav = within(screen.getByRole('navigation', { name: 'Main navigation' }));
+    expect(nav.queryByRole('link', { name: 'My profile' })).not.toBeInTheDocument();
+    expect(nav.queryByRole('link', { name: 'Notifications' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'My profile' })).toHaveAccessibleDescription('Advising Student');
+    expect(screen.getByRole('link', { name: 'Notifications' })).toHaveAttribute('href', '/notifications');
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(nav.getByRole('link', { name: 'My requests' }));
+    await screen.findByRole('heading', { name: 'My requests' });
+    expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveAttribute('aria-expanded', 'true');
+    for (const [name, path] of [['Slot-change', '/slot-change-requests'], ['Extra-hours', '/my-extra-hours-requests'], ['Exit-exam', '/my-exit-exam-requests']]) {
+      expect(screen.getByRole('link', { name: new RegExp(`^${name} requests`) })).toHaveAttribute('href', path);
+    }
+    fireEvent.click(screen.getByRole('button', { name: 'Collapse sidebar' }));
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('link', { name: 'My profile' }));
+    await screen.findByRole('heading', { name: 'My advisor' });
+    expect(screen.getByText('Your advisor is being changed. Your coordinator will assign a new advisor.')).toBeInTheDocument();
+  });
+
+  it('redirects the previous advisor bookmark to the profile', async () => {
+    mockApi(student);
+    mount('/my-advisor');
+    expect(await screen.findByRole('heading', { name: 'My profile' })).toBeInTheDocument();
+    expect(screen.getByTestId('location')).toHaveTextContent('/profile');
   });
 });
 
@@ -401,6 +493,7 @@ describe('academic authorization and unavailable data', () => {
     const fetch = mockApi({ ...account, role: 'advisor' });
     mount('/students');
     await screen.findByRole('link', { name: 'Test Advising' });
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
     expect(screen.getByLabelText('Schedule status')).toBeInTheDocument();
     expect(screen.getByLabelText('Advising reason')).toBeInTheDocument();
     expect(screen.getByLabelText('Pending request type')).toBeInTheDocument();

@@ -178,14 +178,14 @@ test('workflow dashboard API', async (t) => {
     status: 'Pending',
   });
   await event(draft, 'approval', 'Pending', removal._id);
-  await ExitExamRequest.create({
+  const exitExam = await ExitExamRequest.create({
     studentId: draft._id,
     courseId: course._id,
     requestedBy: advisor._id,
     reason: 'Course is only offered in an unsuitable term',
     status: 'Pending',
   });
-  await GraduationPlan.create({
+  const gradPlan = await GraduationPlan.create({
     studentId: draft._id,
     createdBy: advisor._id,
     entries: [],
@@ -216,9 +216,13 @@ test('workflow dashboard API', async (t) => {
     assert.equal(byId.get(ready.studentId).workflowStatus, 'Ready for Student Review');
     assert.equal(byId.get(reopened.studentId).workflowStatus, 'Reopened');
     assert.equal(byId.get(processed.studentId).workflowStatus, 'Processed');
-    assert.ok(byId.get(normalAssigned.studentId).awaiting.some((item) => item.type === 'Swap'));
-    assert.ok(byId.get(student.studentId).awaiting.some((item) => item.type === 'Slot change'));
-    assert.ok(byId.get(draft.studentId).awaiting.some((item) => item.type === 'Graduation plan'));
+    assert.equal(byId.get(normalAssigned.studentId).awaiting.find((item) => item.type === 'Swap').id, undefined);
+    for (const [owner, type, record] of [
+      [student, 'Slot change', slotChange], [student, 'Extra-hours approval', extraHours],
+      [draft, 'Mandatory-course removal', removal], [draft, 'Exit exam', exitExam], [draft, 'Graduation plan', gradPlan],
+    ]) {
+      assert.equal(byId.get(owner.studentId).awaiting.find((item) => item.type === type).id, String(record._id));
+    }
     assert.ok(result.body.groups.studentType.some((group) => group.key === 'Normal'));
     assert.ok(result.body.groups.requestType.some((group) => group.key === 'Swap'));
     assert.ok(result.body.groups.advisor.some((group) => group.key === 'Rania Fouad'));
@@ -226,7 +230,7 @@ test('workflow dashboard API', async (t) => {
   });
 
   await t.test('payment choice and pagination are represented', async () => {
-    await ExtraHoursRequest.create({
+    const paymentChoice = await ExtraHoursRequest.create({
       studentId: ready._id,
       termId: term._id,
       requestedBy: advisor._id,
@@ -245,7 +249,7 @@ test('workflow dashboard API', async (t) => {
     const result = await call('/api/workflow-dashboard?q=Ready%20Student&page=1', coordinator);
     const readyRow = result.body.items.find((row) => row.studentId === ready.studentId);
     assert.equal(readyRow.workflowStatus, 'Awaiting Payment Choice');
-    assert.ok(readyRow.awaiting.some((item) => item.type === 'Extra-hours payment'));
+    assert.equal(readyRow.awaiting.find((item) => item.type === 'Extra-hours payment').id, String(paymentChoice._id));
   });
 
   await t.test('search and filters apply to every computed row before paging and grouping', async () => {

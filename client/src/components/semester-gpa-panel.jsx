@@ -105,7 +105,7 @@ export default function SemesterGpaPanel({ studentId, onSaved }) {
           </div>
           <div>
             <label htmlFor="semester-gpa-value">Cumulative GPA</label>
-            <input id="semester-gpa-value" name="gpa" type="number" inputMode="decimal" step="0.01" min="0.7" max="5" value={values.gpa} onChange={change} placeholder="3.70" disabled={saving} />
+            <input id="semester-gpa-value" name="gpa" type="number" step="0.01" min="0.7" max="5" value={values.gpa} onChange={change} placeholder="3.70" disabled={saving} />
           </div>
           <button type="submit" className="button button-primary" disabled={saving}>
             <Save size={16} aria-hidden="true" />{saving ? 'Saving...' : 'Save semester GPA'}

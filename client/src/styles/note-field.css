@@ -1,0 +1,15 @@
+/* Editable notes and written reasons in forms and confirmation dialogs */
+.note-field { display: grid; gap: var(--space-2); width: 100%; min-width: 0; }
+.note-field-header { display: flex; align-items: baseline; justify-content: space-between; gap: var(--space-3); }
+.note-field-header label { margin: 0; color: var(--navy); font-size: 13px; font-weight: 600; line-height: 1.5; }
+.note-field-header h2 { margin: 0; line-height: 1; }
+.note-field-header h2 label { font: inherit; }
+.note-field-count { flex: none; color: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.note-field textarea { display: block; box-sizing: border-box; width: 100%; min-width: 0; max-width: 100%; min-height: 5em; padding: var(--space-3) var(--space-4); border: 1px solid var(--border); border-radius: 7px; background: var(--surface); color: var(--text); font: inherit; font-size: 13px; line-height: 1.6; resize: vertical; }
+.note-field textarea::placeholder { color: var(--muted); opacity: 1; }
+.note-field textarea:enabled:hover { border-color: var(--muted); }
+.note-field textarea:focus { border-color: var(--teal); outline: 2px solid var(--teal); outline-offset: 2px; }
+.note-field textarea:disabled { background: color-mix(in srgb, var(--border) 30%, var(--surface)); color: var(--muted); cursor: not-allowed; }
+.note-field-hint { margin: 0; color: var(--muted); font-size: 12px; line-height: 1.5; }
+.confirmation-dialog-body > * + .note-field { margin-top: var(--space-4); }
+.confirmation-dialog-body > .note-field + p { margin-top: var(--space-3); }

@@ -141,7 +141,10 @@ export default function CoursesPage() {
           onSearch={(search) => changeFilters({ search })}
           searchLabel="Search courses"
           placeholder="Code or name, e.g. CSEN 301"
-          filters={Object.entries(FILTER_OPTIONS).map(([key, options]) => ({ key, label: key[0].toUpperCase() + key.slice(1), value: filters[key], options }))}
+          filters={Object.entries(FILTER_OPTIONS).map(([key, options]) => ({
+            key, label: key[0].toUpperCase() + key.slice(1), value: filters[key], defaultValue: 'all', options,
+            group: key === 'type' || key === 'season' ? 'Course details' : undefined,
+          }))}
           onFilterChange={(key, value) => changeFilters({ [key]: value })}
           onClear={() => changeFilters(EMPTY_FILTERS)}
         />

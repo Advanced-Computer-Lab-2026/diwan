@@ -92,15 +92,13 @@ export default function SlotChangeRequestsStaffPage() {
           filters={[
             { key: 'status', label: 'Status', value: filters.status, options: statusOptions },
             { key: 'advisor', label: 'Advisor', value: filters.advisor, options: advisorOptions },
-            { key: 'course', label: 'Course', value: filters.course, options: courseOptions },
+            { key: 'course', label: 'Course', value: filters.course, options: courseOptions, group: 'Course' },
+            { key: 'from', label: 'Submitted from', value: filters.from, type: 'date', group: 'Submission dates' },
+            { key: 'to', label: 'Submitted to', value: filters.to, type: 'date', group: 'Submission dates' },
           ]}
           onFilterChange={change}
           onClear={hasFilters ? clearFilters : undefined}
         />
-        <div className="slot-change-request-date-filters">
-          <div><label htmlFor="request-from">Submitted from</label><input id="request-from" type="date" value={filters.from} onChange={(event) => change('from', event.target.value)} /></div>
-          <div><label htmlFor="request-to">Submitted to</label><input id="request-to" type="date" value={filters.to} onChange={(event) => change('to', event.target.value)} /></div>
-        </div>
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && <>
             <p className="muted" role="status">Showing {data.items.length} of {data.total} requests.</p>

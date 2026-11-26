@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CircleCheck, CircleX, Undo2 } from 'lucide-react';
 import { useParams } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import ExtraHoursRequestDetails from '../components/extra-hours-request-details.jsx';
 import ExtraHoursSettlementPanel from '../components/extra-hours-settlement-panel.jsx';
@@ -8,6 +9,7 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
+import { usePendingWorkBackLink } from '../hooks/use-pending-work-back-link.js';
 import { useResource } from '../hooks/use-resource.js';
 import { decideExtraHoursRequest, getExtraHoursRequest, withdrawExtraHoursRequest } from '../services/extra-hours-service.js';
 import { formatCreditHours, formatDateTime } from '../utils/format.js';
@@ -15,6 +17,7 @@ import '../styles/extra-hours-requests.css';
 
 // /extra-hours-requests/:requestId (req 84, 87, 95, 96)
 export default function ExtraHoursRequestDetailPage() {
+  const pendingWorkBack = usePendingWorkBackLink();
   const { requestId } = useParams();
   const { user } = useAuth();
   const { data, status, error, retry } = useResource(getExtraHoursRequest, [requestId]);
@@ -52,7 +55,7 @@ export default function ExtraHoursRequestDetailPage() {
         title={request ? `Extra hours for ${request.student.fullName}` : 'Extra-hours request'}
         description="Approval confirms the rules and the cost; it does not activate the hours or add the courses."
         backTo="/extra-hours-requests"
-        backLabel="Back to extra-hours requests"
+        backLabel="Back to extra-hours requests" {...pendingWorkBack}
         actions={(canDecide && (
           <>
             <button type="button" className="button button-secondary" onClick={() => setDecision('Rejected')}><CircleX size={16} aria-hidden="true" />Reject request</button>
@@ -99,8 +102,14 @@ export default function ExtraHoursRequestDetailPage() {
         onConfirm={confirmDecision}
       >
         <p>{decision === 'Approved' ? 'The student can then settle the cost. No hours or courses activate until they do.' : 'The student will not receive these hours.'} A decided request cannot be changed.</p>
-        <label htmlFor="response-note">Response note</label>
-        <textarea id="response-note" className="extra-hours-request-note" value={responseNote} maxLength={500} onChange={(event) => setResponseNote(event.target.value)} />
+        <NoteField
+          id="response-note"
+          label="Response note"
+          placeholder="Explain your decision on the extra hours."
+          required
+          value={responseNote}
+          onChange={(event) => setResponseNote(event.target.value)}
+        />
       </ConfirmationDialog>
       <ConfirmationDialog
         open={withdrawing}

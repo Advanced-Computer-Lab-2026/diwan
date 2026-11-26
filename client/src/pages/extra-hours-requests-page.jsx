@@ -85,8 +85,8 @@ export default function ExtraHoursRequestsPage() {
           filters={[
             { key: 'status', label: 'Coordinator decision', value: filters.status, options: STATUS_OPTIONS },
             { key: 'advisor', label: 'Requesting Advisor', value: filters.advisor, options: advisorOptions },
-            { key: 'settlementOption', label: 'Settlement option', value: filters.settlementOption, options: SETTLEMENT_OPTION_OPTIONS },
-            { key: 'settlementStatus', label: 'Settlement status', value: filters.settlementStatus, options: SETTLEMENT_STATUS_OPTIONS },
+            { key: 'settlementOption', label: 'Settlement option', value: filters.settlementOption, options: SETTLEMENT_OPTION_OPTIONS, group: 'Settlement' },
+            { key: 'settlementStatus', label: 'Settlement status', value: filters.settlementStatus, options: SETTLEMENT_STATUS_OPTIONS, group: 'Settlement' },
           ]}
           onFilterChange={(key, value) => change({ [key]: value })}
           onClear={() => change(EMPTY_FILTERS)}

@@ -103,4 +103,4 @@ disposable MongoDB fixtures. They do not mock APIs, read development `.env`
 secrets, run the application seeder, or modify the development database. The
 eligible-course scenarios cover both staff roles, Winter/Spring/Summer and two
 academic years, academic filters, selection labels, read-only persistence,
-navigation, and desktop/mobile layouts.
+navigation, and desktop layouts.
