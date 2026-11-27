@@ -109,6 +109,7 @@ export default function FinancialRecordsPage() {
               <DataTable
                 columns={columns}
                 rows={data.items}
+                rowTo={(row) => `/financial-records/${encodeURIComponent(row.id)}?${new URLSearchParams({ returnTo: `/financial-records?${params}` })}`}
                 caption="Extra-hours financial records"
                 emptyTitle={isFiltered ? 'No records match these filters' : 'No financial records yet'}
                 emptyDescription={isFiltered ? 'Try a different search or clear the filters.' : 'A record appears when a student pays or defers approved extra hours.'}

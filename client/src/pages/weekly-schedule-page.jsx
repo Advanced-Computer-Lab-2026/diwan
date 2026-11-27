@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { CalendarSync, Download, Printer, Search } from 'lucide-react';
+import { ArrowRight, CalendarSync, Download, Printer, Search } from 'lucide-react';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
@@ -7,8 +7,12 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
+import { FilterBar } from '../components/filter-bar.jsx';
+import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
+import { useBackLink, useLinkFromHere } from '../hooks/use-back-link.js';
+import { getStudents } from '../services/student-service.js';
 import { connectGoogleCalendar } from '../services/calendar-service.js';
 import { downloadSchedule } from '../services/schedule-pdf.js';
 import { getMySchedule, getMyTermSchedule, getStudentSchedule } from '../services/schedule-service.js';
@@ -62,6 +66,7 @@ function StudentLookup() {
   const inputId = useId();
   const [value, setValue] = useState('');
   const [error, setError] = useState('');
+  const fromHere = useLinkFromHere();
 
   function handleSubmit(event) {
     event.preventDefault();
@@ -70,7 +75,7 @@ function StudentLookup() {
       setError('Enter a student ID like 64-12345.');
       return;
     }
-    navigate(`/students/${encodeURIComponent(studentId)}/schedule`);
+    navigate(fromHere(`/students/${encodeURIComponent(studentId)}/schedule`));
   }
 
   return (
@@ -98,6 +103,64 @@ function StudentLookup() {
         <button className="button button-primary" type="submit"><Search size={16} aria-hidden="true" />Open schedule</button>
         {error && <p id={`${inputId}-error`} className="form-error" role="alert">{error}</p>}
       </form>
+      <StudentPicker fromHere={fromHere} />
+    </section>
+  );
+}
+
+// The students the staff member can see, so a schedule opens without knowing the student ID.
+// Search and page live in the URL.
+function StudentPicker({ fromHere }) {
+  const { user } = useAuth();
+  const [params, setParams] = useSearchParams();
+  const query = new URLSearchParams();
+  if (params.get('q')) query.set('q', params.get('q'));
+  query.set('page', /^[1-9]\d*$/.test(params.get('page') ?? '') ? params.get('page') : '1');
+  const { data, status, error, retry } = useResource(getStudents, [query.toString()]);
+  const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
+  const scheduleUrl = (student) => fromHere(`/students/${encodeURIComponent(student.studentId)}/schedule`);
+
+  function change(key, value) {
+    const next = new URLSearchParams(query);
+    if (value) next.set(key, value); else next.delete(key);
+    if (key !== 'page') next.set('page', '1');
+    setParams(next, { replace: key === 'q' });
+  }
+
+  const columns = [
+    { key: 'student', label: 'Student', render: (student) => <>
+      <Link className="inline-link" to={scheduleUrl(student)}>{student.fullName}</Link>
+      <div className="schedule-picker-secondary">{student.studentId} <span>{student.email}</span></div>
+    </> },
+    { key: 'academics', label: 'Academics', render: (student) => <>
+      <span>{student.major ?? 'Undeclared'}</span>
+      <div className="schedule-picker-secondary">Semester {student.currentSemester ?? 'not available'}</div>
+    </> },
+    ...(user.role === 'advisor' ? [] : [{ key: 'studentType', label: 'Student type', render: (student) => <Badge>{student.studentType}</Badge> }]),
+    { key: 'workflowStatus', label: user.role === 'advisor' ? 'Schedule status' : 'Workflow', render: (student) => <StatusBadge status={student.workflowStatus} /> },
+    { key: 'open', label: <span className="sr-only">Open</span>, render: (student) => (
+      <Link className="button button-quiet" to={scheduleUrl(student)} aria-label={`Open ${student.fullName}'s schedule`}>Open schedule<ArrowRight size={15} aria-hidden="true" /></Link>
+    ) },
+  ];
+
+  return (
+    <section className="panel" aria-labelledby="schedule-picker-heading">
+      <h2 id="schedule-picker-heading">{user.role === 'advisor' ? 'Advising students' : 'Students'}</h2>
+      <p className="muted">Or pick a student from the list to open their schedule.</p>
+      <FilterBar search={params.get('q') ?? ''} onSearch={(value) => change('q', value)} searchLabel="Search students" placeholder="Name, student ID or GUC email" onClear={params.get('q') ? () => setParams({ page: '1' }) : undefined} />
+      <ResourceState status={status} error={error} onRetry={retry}>
+        {data && <>
+          <div className="schedule-picker-summary">
+            <p className="muted" role="status">Showing {data.students.length} of {data.total} students.</p>
+            <nav className="pagination" aria-label="Student pages">
+              <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
+              <span>Page {data.page} of {pageCount}</span>
+              <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
+            </nav>
+          </div>
+          <DataTable columns={columns} rows={data.students} rowTo={scheduleUrl} caption="Students whose schedule can be opened" emptyTitle={params.get('q') ? 'No students match this search' : 'No students yet'} emptyDescription={params.get('q') ? 'Try a different search or clear it.' : 'Students appear here once their accounts exist.'} />
+        </>}
+      </ResourceState>
     </section>
   );
 }
@@ -106,6 +169,7 @@ const OBJECT_ID = /^[a-f\d]{24}$/i;
 
 function ScheduleView({ studentId }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const back = useBackLink(studentId ? '/schedule' : '/', studentId ? 'Back to student lookup' : 'Back to overview');
   // A notification can link to another term's schedule, e.g. next term's advising schedule
   const termId = !studentId && OBJECT_ID.test(searchParams.get('termId') ?? '') ? searchParams.get('termId') : null;
   const { data: view, status, error, retry } = useResource(
@@ -190,8 +254,8 @@ function ScheduleView({ studentId }) {
         description={studentId
           ? `Student ${studentId}'s schedule for the current term. View only.`
           : `Your lectures, tutorials and labs for ${termId && loaded ? `${view.term.season} ${view.term.academicYear}` : 'the current term'}, with your registered courses and days off.`}
-        backTo={studentId ? '/schedule' : '/'}
-        backLabel={studentId ? 'Back to student lookup' : 'Back to overview'}
+        backTo={back.backTo}
+        backLabel={back.backLabel}
         actions={loaded && view.canDownload && (
           <>
             <button type="button" className="button button-secondary" onClick={() => window.print()}>

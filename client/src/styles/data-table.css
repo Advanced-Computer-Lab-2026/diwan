@@ -1,0 +1,9 @@
+/* Data table rows that open a page (components/data-table.jsx, rowTo) */
+.data-table-link-row { cursor: pointer; }
+.data-table-link-row:focus-within { background: var(--teal-light); }
+
+/* Result count with the page buttons beside it, above the table */
+.data-table-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); }
+.data-table-summary > p { margin: 0; }
+.data-table-summary .pagination { margin: 0 0 0 auto; gap: var(--space-2); }
+@media (max-width: 600px) { .data-table-summary .pagination { margin-left: 0; } }

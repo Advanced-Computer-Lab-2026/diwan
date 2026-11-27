@@ -48,7 +48,7 @@ export default function MyExtraHoursRequestsPage() {
       />
       <ResourceState status={status} error={error} onRetry={retry} empty={items.length === 0} emptyTitle="No extra-hours requests yet" emptyDescription="A request appears here when your Advisor sends one for you.">
         <section className="panel">
-          <DataTable caption="My extra-hours requests" columns={COLUMNS} rows={items} />
+          <DataTable caption="My extra-hours requests" columns={COLUMNS} rows={items} rowTo={(row) => `/my-extra-hours-requests/${row.id}`} />
         </section>
       </ResourceState>
     </section>

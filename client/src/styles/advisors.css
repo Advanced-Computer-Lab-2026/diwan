@@ -17,3 +17,5 @@
 .assignment-history { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
 .assignment-history li { padding: 12px 14px; border: 1px solid var(--border); border-radius: 7px; display: flex; flex-direction: column; gap: 4px; align-items: flex-start; }
 .flagged-row-note { color: var(--warning); font-size: 13px; margin-top: 4px; }
+/* Assign and Reassign buttons share the column width, so they line up from row to row */
+.advisor-row-button { width: 100%; }

@@ -9,7 +9,7 @@ import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { canViewStudentDetails } from '../services/access.js';
-import { advisorLabel, cairoTimestamp, getStudents, STUDENT_FILTERS, studentQuery, withResultsUrl } from '../services/student-service.js';
+import { advisorLabel, getStudents, STUDENT_FILTERS, studentQuery, withResultsUrl } from '../services/student-service.js';
 import '../styles/student-directory.css';
 
 const FILTER_GROUPS = {
@@ -31,7 +31,8 @@ export default function StudentDirectoryPage() {
   const returnTo = `/students?${query}`;
   const generalDetails = canViewStudentDetails(user);
   const title = user.role === 'advisor' ? 'Advising students' : 'Students';
-  const filters = Object.entries(STUDENT_FILTERS).map(([key, label]) => ({
+  // Advisors only ever see advising students, so a student-type filter would have one choice
+  const filters = Object.entries(STUDENT_FILTERS).filter(([key]) => !(key === 'studentType' && user.role === 'advisor')).map(([key, label]) => ({
     key, label: key === 'workflowStatus' && user.role === 'advisor' ? 'Schedule status' : label,
     group: FILTER_GROUPS[key],
     value: query.get(key) ?? '', options: data?.filterOptions[key] ?? [
@@ -67,7 +68,6 @@ export default function StudentDirectoryPage() {
     { key: 'workflowStatus', label: 'Workflow', render: (student) => <>
       <StatusBadge status={student.workflowStatus} />
       <div className="student-directory-secondary">Blocking step <span>{student.blockingStep ?? 'Not available'}</span></div>
-      {user.role !== 'administrator' && <div className="student-directory-secondary">Updated {student.lastUpdated ? <time dateTime={student.lastUpdated}>{cairoTimestamp(student.lastUpdated)}</time> : 'not available'}</div>}
     </> },
   ];
   if (user.role === 'coordinator') columns.push({ key: 'academic', label: 'Academic record', render: (student) => student.studentType === 'Advising'
@@ -82,7 +82,7 @@ export default function StudentDirectoryPage() {
 
   return (
     <section className="page-stack" aria-label="Student directory">
-      <PageHeading eyebrow="Workspace" title={title} description="Search student ID, name or email and combine filters to find a student." backTo="/" backLabel="Back to overview" />
+      <PageHeading eyebrow="Workspace" title={title} description={user.role === 'advisor' ? 'Search student ID, name or email to find any advising student, not only those assigned to you.' : 'Search student ID, name or email and combine filters to find a student.'} backTo="/" backLabel="Back to overview" />
       <section className="panel student-directory-results" aria-label="Student search and results">
         <FilterBar search={query.get('q') ?? ''} onSearch={(value) => change('q', value)} searchLabel="Search students" placeholder="Name, student ID or GUC email" filters={filters} onFilterChange={change} onClear={[...query.keys()].some((key) => key !== 'page') ? () => setParams({ page: '1' }) : undefined} />
         <ResourceState status={status} error={error} onRetry={retry}>
@@ -96,12 +96,8 @@ export default function StudentDirectoryPage() {
                 <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
               </nav>
             </div>
-            <details className="student-directory-about">
-              <summary>About these results</summary>
-              <p className="muted">{user.role === 'advisor' ? 'All advising students are included, not only those assigned to you.' : 'Normal and advising students, including inactive accounts, are included.'} Results are sorted by full name, then student ID. Workflow status is calculated from completed schedule, swap, request, approval and payment actions and cannot be edited. Timestamps use Africa/Cairo.</p>
-            </details>
             {!data.term && <p className="notice notice-warning" role="note" aria-label="Source term unavailable">No source term is available. Workflow status and blocking step are not available.</p>}
-            <DataTable columns={columns} rows={data.students} rowClassName={() => 'student-directory-row'} caption="Students and their current scheduling workflow" emptyTitle="No students match these filters" emptyDescription="Try a different search or clear the filters." />
+            <DataTable columns={columns} rows={data.students} rowClassName={() => 'student-directory-row'} rowTo={(student) => withResultsUrl(`/${generalDetails ? 'students' : 'academic-history'}/${encodeURIComponent(student.studentId)}`, returnTo)} caption="Students and their current scheduling workflow" emptyTitle="No students match these filters" emptyDescription="Try a different search or clear the filters." />
           </>}
         </ResourceState>
       </section>

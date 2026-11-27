@@ -3,6 +3,7 @@ import { Plus, Save } from 'lucide-react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
+import { useBackLink, useLinkFromHere } from '../hooks/use-back-link.js';
 import { ResourceState } from '../components/resource-state.jsx';
 import ScheduleLifecyclePanel from '../components/schedule-lifecycle-panel.jsx';
 import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
@@ -19,6 +20,8 @@ const REASON_LABELS = { failed: 'Failed', unattended: 'Unattended' };
 export default function AdvisingSchedulePage() {
   const { studentId } = useParams();
   const [params] = useSearchParams();
+  const fromHere = useLinkFromHere();
+  const back = useBackLink(withResultsUrl(`/students/${encodeURIComponent(studentId)}`, params.get('returnTo')), 'Back to student details');
   const { user } = useAuth();
   const { data, status, error, retry } = useResource(getAdvisingSchedule, [studentId]);
   const [selection, setSelection] = useState(null);
@@ -91,11 +94,10 @@ export default function AdvisingSchedulePage() {
         eyebrow="Advising system"
         title={draft ? `Draft schedule for ${draft.student.fullName}` : 'Draft schedule'}
         description="Mandatory courses are selected first and use the student's allowed credit hours."
-        backTo={withResultsUrl(`/students/${encodeURIComponent(studentId)}`, params.get('returnTo'))}
-        backLabel="Back to student details"
+        {...back}
         actions={draft?.term && (
           <>
-            {user.role === 'advisor' && <Link className="button button-secondary" to={`/students/${encodeURIComponent(studentId)}/extra-hours-requests/new`}>Request extra hours</Link>}
+            {user.role === 'advisor' && <Link className="button button-secondary" to={fromHere(`/students/${encodeURIComponent(studentId)}/extra-hours-requests/new`)}>Request extra hours</Link>}
             {canCreate && (
               <button type="button" className="button button-primary" disabled={saving} onClick={() => run(() => createAdvisingSchedule(user, studentId), 'The draft schedule was created. Select the mandatory courses next.')}>
                 <Plus size={16} aria-hidden="true" />{saving ? 'Creating...' : 'Create draft schedule'}

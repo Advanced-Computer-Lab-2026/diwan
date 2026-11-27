@@ -131,19 +131,14 @@ describe('student directory and general details', () => {
     const link = await screen.findByRole('link', { name: 'Test Advising' });
     const table = screen.getByRole('table');
     const pagination = screen.getByRole('navigation', { name: 'Student result pages' });
-    const about = screen.getByText('About these results');
-    const explanation = screen.getByText(/Results are sorted by full name/);
-    expect(explanation).not.toBeVisible();
-    fireEvent.click(about);
-    expect(explanation).toBeVisible();
-    expect(explanation).toHaveTextContent('Timestamps use Africa/Cairo');
-    fireEvent.click(about);
-    expect(explanation).not.toBeVisible();
+    expect(screen.queryByText('About these results')).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Updated/)).not.toBeInTheDocument();
     expect(pagination.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(within(table).getAllByRole('columnheader').map((header) => header.textContent)).toEqual(['Student', 'Academics', 'Assigned advisor', 'Workflow']);
     expect(within(link.closest('td')).getByText('Advising')).toBeInTheDocument();
     expect(within(link.closest('td')).getByText('Inactive')).toBeInTheDocument();
-    fireEvent.click(link);
+    // The whole row opens the student, not only the name link
+    fireEvent.click(within(link.closest('tr')).getByText('PUBLIC-A', { exact: false }));
     await screen.findByRole('heading', { name: 'Test Advising' });
     expect(screen.getByText('Last updated')).toBeInTheDocument();
   });
@@ -210,6 +205,10 @@ describe('student directory and general details', () => {
     await screen.findByRole('heading', { name: 'Winter 2024/2025' });
     fireEvent.click(screen.getByRole('link', { name: 'Back to academic history' }));
     await screen.findByRole('heading', { name: 'Academic history' });
+    // One level up at a time: academic history goes back to the details page it was opened from
+    fireEvent.click(screen.getByRole('link', { name: 'Back to student details' }));
+    await screen.findByRole('heading', { name: 'Test Advising' });
+    expect(screen.getByRole('navigation', { name: 'Breadcrumb' })).toHaveTextContent('Overview/Students/Student details');
     fireEvent.click(screen.getByRole('link', { name: 'Back to student results' }));
     await screen.findByRole('link', { name: 'Test Advising' });
     expect(screen.getByLabelText('Search students')).toHaveValue('Test');

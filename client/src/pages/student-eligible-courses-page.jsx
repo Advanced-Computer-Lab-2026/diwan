@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import { PageHeading } from '../components/page-heading.jsx';
+import { useBackLink } from '../hooks/use-back-link.js';
 import { ResourceState } from '../components/resource-state.jsx';
 import EligibleCoursesPanel from '../components/eligible-courses-panel.jsx';
 import UnsavedChangesGuard from '../components/unsaved-changes-guard.jsx';
@@ -30,6 +31,7 @@ export default function StudentEligibleCoursesPage() {
   const { studentId } = useParams();
   const [params, setParams] = useSearchParams();
   const returnTo = safeResultsUrl(params.get('returnTo'));
+  const back = useBackLink(withResultsUrl(`/students/${encodeURIComponent(studentId)}`, returnTo), 'Back to student details');
   const { data: terms, status, error, retry } = useResource(getEligibleTerms);
   const [now] = useState(() => Date.now());
   const [saving, setSaving] = useState(false);
@@ -57,7 +59,7 @@ export default function StudentEligibleCoursesPage() {
     <UnsavedChangesGuard dirty={false} busy={saving} />
     <PageHeading eyebrow="Workspace" title="Eligible courses"
       description="Review selected and eligible courses and preview their weekly slot groups in any term; permitted course and slot changes save immediately in an existing Draft."
-      backTo={withResultsUrl(`/students/${encodeURIComponent(studentId)}`, returnTo)} backLabel="Back to student details" />
+      backTo={back.backTo} backLabel={back.backLabel} />
     <div className="notice">
       <p>Completed courses, mandatory courses and courses with unmet prerequisites are excluded. Prerequisites are checked against passed academic results.</p>
       <p>Eligibility uses published offerings in the selected season and the student's exact recorded major and semester cohort. No promotion to a future cohort is assumed. Closed advising deadlines do not hide this read-only list.</p>

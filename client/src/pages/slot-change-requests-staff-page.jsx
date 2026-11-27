@@ -101,19 +101,22 @@ export default function SlotChangeRequestsStaffPage() {
         />
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && <>
-            <p className="muted" role="status">Showing {data.items.length} of {data.total} requests.</p>
+            <div className="data-table-summary">
+              <p className="muted" role="status">Showing {data.items.length} of {data.total} requests.</p>
+              <nav className="pagination" aria-label="Slot-change request pages">
+                <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
+                <span>Page {data.page} of {pageCount}</span>
+                <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
+              </nav>
+            </div>
             <DataTable
               columns={columns}
               rows={data.items}
+              rowTo={(row) => `/slot-change-requests/${encodeURIComponent(row.id)}`}
               caption="Slot-change requests"
               emptyTitle={hasFilters ? 'No requests match these filters' : 'No slot-change requests yet'}
               emptyDescription={hasFilters ? 'Try a different search or clear the filters.' : 'Requests appear here after advising students submit them.'}
             />
-            <nav className="pagination" aria-label="Slot-change request pages">
-              <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
-              <span>Page {data.page} of {pageCount}</span>
-              <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
-            </nav>
           </>}
         </ResourceState>
       </section>

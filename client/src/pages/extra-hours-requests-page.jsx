@@ -94,19 +94,22 @@ export default function ExtraHoursRequestsPage() {
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && (
             <>
-              <p className="muted" role="status">{data.total} {data.total === 1 ? 'request' : 'requests'}</p>
+              <div className="data-table-summary">
+                <p className="muted" role="status">{data.total} {data.total === 1 ? 'request' : 'requests'}</p>
+                <nav className="pagination" aria-label="Request pages">
+                  <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change({ page: String(data.page - 1) })}>Previous page</button>
+                  <span>Page {data.page} of {pageCount}</span>
+                  <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change({ page: String(data.page + 1) })}>Next page</button>
+                </nav>
+              </div>
               <DataTable
                 columns={COLUMNS}
                 rows={data.items}
+                rowTo={(row) => `/extra-hours-requests/${row.id}`}
                 caption="Extra-hours requests"
                 emptyTitle="No requests match these filters"
                 emptyDescription="Try a different search or clear the filters."
               />
-              <nav className="pagination" aria-label="Request pages">
-                <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change({ page: String(data.page - 1) })}>Previous page</button>
-                <span>Page {data.page} of {pageCount}</span>
-                <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change({ page: String(data.page + 1) })}>Next page</button>
-              </nav>
             </>
           )}
         </ResourceState>

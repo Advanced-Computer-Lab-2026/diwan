@@ -5,6 +5,8 @@ import { useAuth } from '../context/auth-context.jsx';
 import { getNavigation } from '../config/navigation.js';
 import { ROLE_LABELS } from '../services/access.js';
 import { Brand } from './brand.jsx';
+import { PageHeadingContext } from '../context/page-heading-context.jsx';
+import { pageTrail } from '../utils/page-trail.js';
 import '../styles/app-shell.css';
 
 const HEADER_TITLES = {
@@ -24,14 +26,23 @@ export default function AppShell() {
   const [peeking, setPeeking] = useState(false);
   const compact = collapsed && !peeking;
   const main = useRef(null);
+  // Pointing at the collapsed sidebar opens it after a short pause, so passing over it does not
+  const peekTimer = useRef(null);
+  const [heading, setHeading] = useState(null);
+  function startPeek() { clearTimeout(peekTimer.current); peekTimer.current = setTimeout(() => setPeeking(true), 150); }
+  function stopPeek() { clearTimeout(peekTimer.current); setPeeking(false); }
+  useEffect(() => () => clearTimeout(peekTimer.current), []);
   const navigation = getNavigation(user);
   const activeItem = navigation.find((item) => item.to === location.pathname);
   const pageTitle = activeItem?.title || HEADER_TITLES[location.pathname] || (location.pathname.endsWith('/transcript') ? 'Transcript' : location.pathname.startsWith('/academic-history/') ? 'Academic history' : location.pathname.startsWith('/course-offerings/') ? 'Course offerings' : 'Workspace');
+  // The breadcrumb follows the page's back link up to the overview
+  const currentTitle = heading?.title || pageTitle;
+  const crumbs = heading ? pageTrail(heading.backTo, heading.backLabel, user) : [];
   useEffect(() => {
     document.title = `${pageTitle} | Diwan`;
     main.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
-    setPeeking(false); // picking a page closes the sidebar that was opened by pointing at it
+    clearTimeout(peekTimer.current); setPeeking(false); // picking a page closes the sidebar that was opened by pointing at it
   }, [location.pathname, pageTitle]);
 
   return (
@@ -41,10 +52,10 @@ export default function AppShell() {
         className="sidebar"
         id="workspace-sidebar"
         aria-label="Workspace sidebar"
-        onMouseEnter={() => setPeeking(true)}
-        onMouseLeave={() => setPeeking(false)}
-        onFocus={() => setPeeking(true)}
-        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPeeking(false); }}
+        onMouseEnter={startPeek}
+        onMouseLeave={stopPeek}
+        onFocus={() => { clearTimeout(peekTimer.current); setPeeking(true); }}
+        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) stopPeek(); }}
       >
         <Link className="brand-link" to="/" aria-label="Diwan overview"><Brand compact={compact} /></Link>
         <nav className="primary-navigation" aria-label="Main navigation">
@@ -68,7 +79,12 @@ export default function AppShell() {
             <button className="icon-button app-shell-toggle" type="button" aria-label={collapsed ? 'Expand sidebar' : 'Collapse sidebar'} aria-expanded={!collapsed} aria-controls="workspace-sidebar" onClick={() => setCollapsed(!collapsed)}>
               {collapsed ? <PanelLeftOpen size={18} aria-hidden="true" /> : <PanelLeftClose size={18} aria-hidden="true" />}
             </button>
-            <span>Workspace</span><span className="topbar-slash">/</span><strong>{pageTitle}</strong>
+            <nav className="app-shell-breadcrumb" aria-label="Breadcrumb">
+              <ol>
+                {crumbs.map((crumb) => <li key={crumb.to}><Link to={crumb.to}>{crumb.label}</Link><span className="topbar-slash" aria-hidden="true">/</span></li>)}
+                <li><strong aria-current="page">{currentTitle}</strong></li>
+              </ol>
+            </nav>
           </div>
           <div className="topbar-account">
             <NavLink className="icon-button app-shell-notifications" to="/notifications" aria-label="Notifications" title="Notifications"><Bell size={18} aria-hidden="true" /></NavLink>
@@ -79,7 +95,7 @@ export default function AppShell() {
             <button className="icon-button" type="button" aria-label="Log out" title="Log out" onClick={logout}><LogOut size={18} aria-hidden="true" /></button>
           </div>
         </header>
-        <main id="main-content" className="main-content" ref={main} tabIndex={-1}><Outlet /></main>
+        <main id="main-content" className="main-content" ref={main} tabIndex={-1}><PageHeadingContext.Provider value={setHeading}><Outlet /></PageHeadingContext.Provider></main>
         <footer className="workspace-footer"><span>Diwan / Academic workspace</span><span>Africa/Cairo</span></footer>
       </div>
     </div>

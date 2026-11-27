@@ -419,7 +419,9 @@ describe('requirement 70 read-only eligible courses', () => {
       const fetch = mockApi({ role });
       const view = mount(withResultsUrl('/students/PUBLIC-A', returnTo));
       const link = await screen.findByRole('link', { name: 'Eligible courses', exact: true });
-      expect(link).toHaveAttribute('href', withResultsUrl('/eligible-courses/PUBLIC-A', returnTo));
+      // The link also remembers the details page, so its back link returns there
+      const detailsUrl = withResultsUrl('/students/PUBLIC-A', returnTo);
+      expect(link).toHaveAttribute('href', `${withResultsUrl('/eligible-courses/PUBLIC-A', returnTo)}&${new URLSearchParams({ back: detailsUrl })}`);
       await screen.findByRole('heading', { name: 'No bachelor-project terms available' });
       fireEvent.click(link);
       await screen.findByRole('table', { name: 'Other eligible courses' });

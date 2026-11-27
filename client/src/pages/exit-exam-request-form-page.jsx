@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
+import { useBackLink } from '../hooks/use-back-link.js';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import UnsavedChangesGuard from '../components/unsaved-changes-guard.jsx';
@@ -33,7 +34,7 @@ export default function ExitExamRequestFormPage() {
   }, [formError]);
 
   const options = data?.options;
-  const backTo = `/students/${encodeURIComponent(studentId)}`;
+  const { backTo, backLabel } = useBackLink(`/students/${encodeURIComponent(studentId)}`, 'Back to student');
   const latest = options?.latestRequest;
   // Req 109: a new request is allowed when there is none yet or the last one was rejected
   const canRequest = !latest || latest.status === 'Rejected';
@@ -71,7 +72,7 @@ export default function ExitExamRequestFormPage() {
         title={options ? `Request an exit exam for ${options.student.fullName}` : 'Request an exit exam'}
         description="Only for a student with exactly one remaining failed course that cannot be repeated before graduation."
         backTo={backTo}
-        backLabel="Back to student"
+        backLabel={backLabel}
       />
       <ResourceState status={status} error={error} onRetry={retry}>
         {latest && (

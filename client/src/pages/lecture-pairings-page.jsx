@@ -54,6 +54,7 @@ function TermOfferings({ termId }) {
         <DataTable
           columns={columns(termId)}
           rows={data}
+          rowTo={(offering) => `/lecture-pairings/${idOf(offering)}?${new URLSearchParams({ term: termId })}`}
           rowKey="_id"
           caption="Course offerings and their lecture pairing"
           emptyTitle="No course offerings yet"

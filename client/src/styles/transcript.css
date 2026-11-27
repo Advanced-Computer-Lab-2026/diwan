@@ -13,3 +13,7 @@
 .transcript-failed td { color: var(--danger); }
 .transcript-failed .course-code { color: var(--danger); }
 .transcript-summary { margin-bottom: var(--space-3); }
+/* Academic history: each long course list scrolls inside its own section */
+.academic-history-scroll { max-height: 420px; overflow-y: auto; border: 1px solid var(--border); border-radius: 6px; }
+.academic-history-scroll thead th { position: sticky; top: 0; z-index: 1; }
+@media (max-width: 600px) { .academic-history-scroll { max-height: 360px; } }

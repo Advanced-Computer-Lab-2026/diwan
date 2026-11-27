@@ -84,19 +84,22 @@ export default function GraduationPlansPage() {
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && (
             <>
-              <p className="muted" role="status">{data.total} {data.total === 1 ? 'plan' : 'plans'}</p>
+              <div className="data-table-summary">
+                <p className="muted" role="status">{data.total} {data.total === 1 ? 'plan' : 'plans'}</p>
+                <nav className="pagination" aria-label="Plan pages">
+                  <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change({ page: String(data.page - 1) })}>Previous page</button>
+                  <span>Page {data.page} of {pageCount}</span>
+                  <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change({ page: String(data.page + 1) })}>Next page</button>
+                </nav>
+              </div>
               <DataTable
                 columns={columns(isCoordinator)}
                 rows={data.items}
+                rowTo={(row) => `/graduation-plans/${row.id}`}
                 caption="Graduation plans"
                 emptyTitle="No plans match these filters"
                 emptyDescription="Try a different search or clear the filters."
               />
-              <nav className="pagination" aria-label="Plan pages">
-                <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change({ page: String(data.page - 1) })}>Previous page</button>
-                <span>Page {data.page} of {pageCount}</span>
-                <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change({ page: String(data.page + 1) })}>Next page</button>
-              </nav>
             </>
           )}
         </ResourceState>
