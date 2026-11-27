@@ -103,7 +103,7 @@ export const offerings = [
       tutorial(22, [at('Thursday', 5, 'C6.306')], 2),
     ],
   },
-].map((offering) => ({ ...offering, eligibleGroups: [{ major: 'CS', semester: 5 }] }));
+];
 
 // Templates are chosen by tutorial; the lecture group is worked out from it (Tutorial 22 -> Group 2).
 // Tutorial 2 (Group 1) is left without a template, so the Coordinator can still create one (req 28)

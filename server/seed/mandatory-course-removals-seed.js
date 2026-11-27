@@ -1,4 +1,4 @@
-import AcademicTerm from '../models/academic-term.js';
+import { currentSeedTerms } from './current-terms.js';
 import Course from '../models/course.js';
 import MandatoryCourseRemoval from '../models/mandatory-course-removal.js';
 import Student from '../models/student.js';
@@ -7,10 +7,10 @@ import { mandatoryCourseRemovals } from './data/mandatory-course-removals.js';
 
 // Req 64-69: sample requests in the term open for advising. Returns a one-line summary for the seed log.
 export const seedMandatoryCourseRemovals = async ({ coordinatorId }) => {
-  const term = await AcademicTerm.findOne({ season: 'Spring' }).sort({ termStart: -1 }).lean();
-  if (!term) throw new Error('Mandatory-course removals: no Spring term');
+  const terms = await currentSeedTerms();
 
-  for (const { studentId, courseCode, status, responseNote = '', ...request } of mandatoryCourseRemovals) {
+  for (const { studentId, courseCode, status, responseNote = '', season = 'Spring', ...request } of mandatoryCourseRemovals) {
+    const term = terms[season];
     const student = await Student.findOne({ studentId, studentType: 'Advising' }).select('advisorId').lean();
     if (!student?.advisorId) throw new Error(`Mandatory-course removals: no assigned advising student ${studentId}`);
     const course = await Course.findOne({ code: courseCode }).select('_id').lean();

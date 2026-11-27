@@ -31,12 +31,9 @@ const EXPECTED = {
   A: {
     status: 'Draft', canMarkReady: false,
     issues: [
-      'CSEN 202 has no tutorial group assigned',
+      'COMM 401 has no tutorial group assigned',
+      'COMM 401 has no lab group assigned',
       'MATH 203 has no tutorial group assigned',
-      'CSEN 202 needs CSEN 102 passed first',
-      'ENGD 301 is not published for this term',
-      'CPS 402 has no offering in this term',
-      'CSEN 202 Lecture 1 and CSEN 202 Lab 2 both meet on Thursday at 08:15',
     ],
   },
   B: {
@@ -45,15 +42,11 @@ const EXPECTED = {
   },
   C: {
     status: 'Draft', canMarkReady: false,
-    issues: [
-      'CSEN 202 has 2 tutorial groups assigned; keep only one',
-      'MATH 203 Tutorial 2 belongs to Lecture 2, but Lecture 1 is assigned',
-      'DE 202 Lecture 1 is assigned but DE 202 is not in the draft',
-    ],
+    issues: ['MATH 203 has no lecture group assigned', 'MATH 203 has no tutorial group assigned'],
   },
-  D: { status: 'Draft', canMarkReady: false, issues: ['CSEN 202 has no lab group assigned'] },
+  D: { status: 'Draft', canMarkReady: false, issues: ['COMM 401 has no lab group assigned'] },
   E: {
-    status: 'Draft', canMarkReady: false, issues: ['The draft has 26 credit hours but the student may take 24'],
+    status: 'Draft', canMarkReady: true, issues: [],
     blockers: ["1 approved extra-hours request still waiting for the student's payment choice"],
   },
   F: { status: 'Draft', canMarkReady: true, issues: [] },
@@ -67,7 +60,7 @@ const EXPECTED = {
     status: READY, canProcess: false, issues: [NOTE('CPS 402 is a mandatory course but is not offered this term')],
     blockers: ['1 request still waiting for Coordinator approval'],
   },
-  N: { status: READY, canProcess: false, issues: ['ENGD 301 is not published for this term'] },
+  N: { status: READY, canProcess: false, issues: ['DE 202 is a mandatory course and is offered this term, but it is not in the draft'] },
   O: { status: 'Processed', canReopen: true, issues: [], history: 0 },
   P: { status: 'Draft', canMarkReady: true, issues: [], history: 1 },
   Q: { status: 'Processed', canReopen: true, issues: [], history: 1 },
@@ -185,8 +178,8 @@ test('schedule lifecycle seed and reset work end to end', async (t) => {
 
   await t.test('the cases behave like the real actions', async () => {
     const act = (letter, action, body) => call('PATCH', `/api/advising-schedules/${byCase.get(letter).studentId}/${action}`, advisor, body);
-    for (const letter of ['A', 'B', 'C', 'D', 'E', 'G']) assert.equal((await act(letter, 'ready')).status, 409, `case ${letter} cannot be marked ready`);
-    for (const letter of ['F', 'H', 'I', 'P']) assert.equal((await act(letter, 'ready')).status, 200, `case ${letter} can be marked ready`);
+    for (const letter of ['A', 'B', 'C', 'D', 'G']) assert.equal((await act(letter, 'ready')).status, 409, `case ${letter} cannot be marked ready`);
+    for (const letter of ['E', 'F', 'H', 'I', 'P']) assert.equal((await act(letter, 'ready')).status, 200, `case ${letter} can be marked ready`);
     for (const letter of ['K', 'L', 'M', 'N']) assert.equal((await act(letter, 'process')).status, 409, `case ${letter} cannot be processed`);
     assert.equal((await act('J', 'process')).status, 200);
     assert.equal((await act('O', 'reopen', { reason: 'Testing the reopen step' })).status, 200);

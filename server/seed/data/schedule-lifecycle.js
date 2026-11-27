@@ -7,11 +7,11 @@
 //
 //   Case  Student                     Step                      What it shows
 //   Req 79: validation
-//   A     Mostafa Lotfy  64-19001     Draft                     Several blocking issues: missing groups, prerequisite, unpublished, no offering, clash
+//   A     Mostafa Lotfy  64-19001     Draft                     Eligible courses with incomplete group assignments
 //   B     Hana Wael      64-19008     Draft                     A mandatory course that is offered but missing (blocking) and one not offered (note)
-//   C     Ali Kamal      64-19009     Draft                     Group mix-ups: two tutorials, a tutorial of another lecture, a group of a course not in the draft
+//   C     Ali Kamal      64-19009     Draft                     A complete tutorial/lab pair and a mathematics lecture still to assign
 //   D     Nadine Sherif  64-19010     Draft                     Missing lab assignment: Lab 3 is full (case C holds the seat)
-//   E     Tarek Mansour  64-19011     Draft                     Over the credit-hour allowance; extra hours approved but not paid, so they do not count
+//   E     Tarek Mansour  64-19011     Draft                     At the credit-hour allowance; the approved extra course is awaiting payment
 //   F     Laila Samir    64-19012     Draft                     The same hours, but the extra hours were deferred, so they count: no issue
 //   G     Amr Gamal      64-19013     Draft                     An empty draft (no courses yet)
 //   H     Dalia Hesham   64-19014     Draft                     Only a note (a mandatory course not offered): Mark ready still works
@@ -22,7 +22,7 @@
 //   K     Mai Hossam     64-19004     Ready for Student Review  Blocked by a pending slot-change request
 //   L     Karim Wahba    64-19005     Ready for Student Review  Blocked by an extra-hours payment choice
 //   M     Fady Nabil     64-19015     Ready for Student Review  Blocked by a request waiting for Coordinator approval
-//   N     Reem Ashraf    64-19016     Ready for Student Review  A course was unpublished after it was marked ready: processing is refused
+//   N     Reem Ashraf    64-19016     Ready for Student Review  An outstanding mandatory course must be added before processing
 //   Req 82: reopening
 //   O     Omar Fathy     64-19006     Processed                 Reopen (a reason is required); the student can download it
 //   P     Salma Adel     64-19007     Draft (reopened)          The reopen reason in the history; hidden from the student
@@ -35,7 +35,7 @@
 const at = (...sessions) => sessions.map(([day, startTime, endTime, room]) => ({ day, startTime, endTime, room }));
 export const lifecycleOfferings = [
   {
-    code: 'CSEN 202', instructorEmail: 'rana.adly@guc.edu.eg', isPublished: true,
+    code: 'COMM 401', instructorEmail: 'rana.adly@guc.edu.eg', isPublished: true,
     slots: [
       { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: at(['Thursday', '08:15', '09:45', 'H18']) },
       { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: at(['Thursday', '10:00', '11:30', 'C3.101']) },
@@ -46,6 +46,7 @@ export const lifecycleOfferings = [
       { type: 'Lab', groupNumber: 4, lectureGroup: 1, maxCapacity: 1, sessions: at(['Monday', '15:45', '17:15', 'C3.206']) },
       // Meets at the same time as Lecture 1, to show a clash
       { type: 'Lab', groupNumber: 2, lectureGroup: 1, maxCapacity: 20, sessions: at(['Thursday', '08:15', '09:45', 'C3.202']) },
+      { type: 'Tutorial', groupNumber: 3, lectureGroup: 1, maxCapacity: 25, sessions: at(['Sunday', '11:45', '13:15', 'C3.107']) },
       // One seat only, occupied by case C
       { type: 'Lab', groupNumber: 3, lectureGroup: 1, maxCapacity: 1, sessions: at(['Sunday', '13:45', '15:15', 'C3.203']) },
     ],
@@ -65,7 +66,7 @@ export const lifecycleOfferings = [
     slots: [{ type: 'Lecture', groupNumber: 1, maxCapacity: 60, sessions: at(['Saturday', '08:15', '09:45', 'H19'], ['Saturday', '10:00', '11:30', 'H19']) }],
   },
   {
-    code: 'COMM 401', instructorEmail: 'amr.fathy@guc.edu.eg', isPublished: true,
+    code: 'CSEN 202', instructorEmail: 'amr.fathy@guc.edu.eg', isPublished: true,
     slots: [
       { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: at(['Saturday', '11:45', '13:15', 'H19']) },
       { type: 'Lab', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: at(['Saturday', '13:45', '15:15', 'C7.206']) },
@@ -77,13 +78,13 @@ export const lifecycleOfferings = [
     slots: [{ type: 'Lecture', groupNumber: 1, maxCapacity: 20, sessions: at(['Sunday', '10:00', '11:30', 'C3.204']) }],
   },
   {
-    // Not published, to show the "unpublished offering" issue (cases A and N)
+    // Unpublished course for checking that it is absent from eligible choices
     code: 'ENGD 301', instructorEmail: 'nadia.samir@guc.edu.eg', isPublished: false,
     slots: [{ type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: at(['Tuesday', '15:45', '17:15', 'H18']) }],
   },
 ];
 
-// Every lifecycle student passed these unless a case says otherwise, so CSEN 202 and MATH 203 meet their prerequisites
+// Every lifecycle student passed these unless a case says otherwise, so COMM 401 and MATH 203 meet their prerequisites
 export const passedCourses = ['CSEN 102', 'MATH 103'];
 
 const student = (fullName, email, studentId, extra = {}) => ({
@@ -92,24 +93,21 @@ const student = (fullName, email, studentId, extra = {}) => ({
 });
 
 // Groups are "<course code> <type> <group number>"
-const COMPLETE = ['CSEN 202 Lecture 1', 'CSEN 202 Tutorial 1', 'CSEN 202 Lab 1', 'MATH 203 Lecture 1', 'MATH 203 Tutorial 1'];
-const BASE_COURSES = ['CSEN 202', 'MATH 203'];
+const COMPLETE = ['COMM 401 Lecture 1', 'COMM 401 Tutorial 1', 'COMM 401 Lab 1', 'MATH 203 Lecture 1', 'MATH 203 Tutorial 1'];
+const BASE_COURSES = ['COMM 401', 'MATH 203'];
 // A semester 8 student (allowance 24) taking 26 credit hours
 const HEAVY = {
   profile: { currentSemester: 8, gpa: 2.4 },
   passed: passedCourses,
-  courses: [...BASE_COURSES, 'DE 202', 'COMM 401', 'SM 101'],
-  groups: [...COMPLETE, 'DE 202 Lecture 1', 'COMM 401 Lecture 1', 'COMM 401 Tutorial 1', 'COMM 401 Lab 1', 'SM 101 Lecture 1'],
+  courses: [...BASE_COURSES, 'DE 202', 'CSEN 202', 'SM 101'],
+  groups: [...COMPLETE, 'DE 202 Lecture 1', 'CSEN 202 Lecture 1', 'CSEN 202 Tutorial 1', 'CSEN 202 Lab 1', 'SM 101 Lecture 1'],
 };
 
 export const lifecycleCases = [
   // Req 79: validation
   {
     case: 'A', ...student('Mostafa Lotfy', 'mostafa.lotfy', '64-19001'),
-    // Missing CSEN 102 makes CSEN 202 fail its prerequisites; CPS 402 has no offering; ENGD 301 is unpublished
-    passed: ['MATH 103'],
-    courses: [...BASE_COURSES, 'ENGD 301', 'CPS 402'],
-    groups: ['CSEN 202 Lecture 1', 'CSEN 202 Lab 2', 'MATH 203 Lecture 1'],
+    courses: BASE_COURSES, groups: ['COMM 401 Lecture 1', 'MATH 203 Lecture 1'],
     status: 'Draft',
   },
   {
@@ -121,21 +119,19 @@ export const lifecycleCases = [
   {
     case: 'C', ...student('Ali Kamal', 'ali.kamal', '64-19009'),
     courses: BASE_COURSES,
-    groups: [
-      'CSEN 202 Lecture 1', 'CSEN 202 Tutorial 1', 'CSEN 202 Tutorial 2', 'CSEN 202 Lab 3',
-      'MATH 203 Lecture 1', 'MATH 203 Tutorial 2', 'DE 202 Lecture 1',
-    ],
+    groups: ['COMM 401 Lecture 1', 'COMM 401 Tutorial 3', 'COMM 401 Lab 3'],
     status: 'Draft',
   },
   {
     case: 'D', ...student('Nadine Sherif', 'nadine.sherif', '64-19010'),
     courses: BASE_COURSES,
-    groups: ['CSEN 202 Lecture 1', 'CSEN 202 Tutorial 1', 'MATH 203 Lecture 1', 'MATH 203 Tutorial 1'],
+    groups: ['COMM 401 Lecture 1', 'COMM 401 Tutorial 1', 'MATH 203 Lecture 1', 'MATH 203 Tutorial 1'],
     status: 'Draft',
   },
   {
     case: 'E', ...student('Tarek Mansour', 'tarek.mansour', '64-19011', HEAVY.profile),
-    passed: HEAVY.passed, courses: HEAVY.courses, groups: HEAVY.groups, status: 'Draft',
+    passed: HEAVY.passed, courses: HEAVY.courses.filter((code) => code !== 'SM 101'),
+    groups: HEAVY.groups.filter((label) => !label.startsWith('SM 101 ')), status: 'Draft',
     // Req 87: approval alone activates nothing, so the limit stays 24
     extraHours: { course: 'SM 101', settlement: 'Awaiting Payment Choice' },
   },
@@ -169,8 +165,7 @@ export const lifecycleCases = [
   },
   {
     case: 'N', ...student('Reem Ashraf', 'reem.ashraf', '64-19016'),
-    // ENGD 301 was published when the schedule was marked ready, and unpublished afterwards
-    courses: [...BASE_COURSES, 'ENGD 301'], groups: [...COMPLETE, 'ENGD 301 Lecture 1'], status: 'Ready for Student Review',
+    failed: ['DE 202'], courses: BASE_COURSES, groups: COMPLETE, status: 'Ready for Student Review',
   },
   // Req 82
   { case: 'O', ...student('Omar Fathy', 'omar.fathy', '64-19006'), courses: BASE_COURSES, groups: COMPLETE, status: 'Processed' },

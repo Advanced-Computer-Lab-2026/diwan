@@ -1,15 +1,18 @@
 import mongoose from 'mongoose';
-import AcademicRecord from '../models/academic-record.js';
-import AcademicTerm from '../models/academic-term.js';
+import { currentSeedTerms } from './current-terms.js';
 import Course from '../models/course.js';
 import DeferredCharge from '../models/deferred-charge.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
+import CourseOffering from '../models/course-offering.js';
+import Slot from '../models/slot.js';
+import { releaseSeats, takeSeats } from '../utils/seats.js';
+import { settledDraftGroups } from './data/advising-schedules.js';
 import Payment from '../models/payment.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
 import WalletTransaction from '../models/wallet-transaction.js';
-import { pricePerHour } from '../utils/extra-hours-pricing.js';
+import { extraHoursCourse } from './extra-hours-course.js';
 import { makeReference, nextInstallment } from '../utils/financial-records.js';
 import { settledExtraHoursRequests } from './data/payments.js';
 
@@ -27,29 +30,20 @@ const moveWallet = async (studentId, type, amount, reference, at) => {
   await WalletTransaction.create({ studentId, type, amount, reference, balanceAfter: student.walletBalance, createdAt: at });
 };
 
-// Req 91-92: mirror live settlement — put activated courses on an unprocessed Spring draft
-const ensureDraftWithCourses = async (studentId, termId, courseIds) => {
-  await StudentSchedule.findOneAndUpdate(
-    { studentId, termId },
-    { $setOnInsert: { status: 'Draft', slotIds: [] }, $addToSet: { courseIds: { $each: courseIds } } },
-    { upsert: true },
-  );
-};
-
 const pullCourses = async (studentId, termId, courseIds) => {
   await StudentSchedule.updateOne(
     { studentId, termId, status: { $ne: 'Processed' } },
-    { $pull: { courseIds: { $in: courseIds } } },
+    { $pull: { courseIds: { $in: courseIds } }, $inc: { __v: 1 } },
   );
 };
 
 // Req 90-102, 127: sample payments and deferred charges in every status. Returns a one-line summary for the seed log.
 export const seedPayments = async ({ coordinatorId }) => {
-  const term = await AcademicTerm.findOne({ season: 'Spring' }).sort({ termStart: -1 }).lean();
-  if (!term) throw new Error('Payments: no Spring term');
+  const terms = await currentSeedTerms();
 
   const timeline = [...settledExtraHoursRequests].sort((a, b) => b.daysAgo - a.daysAgo);
-  for (const { studentId, courseCode, settlement, reversal, daysAgo = 0 } of timeline) {
+  for (const { studentId, courseCode, settlement, reversal, daysAgo = 0, season = 'Spring' } of timeline) {
+    const term = terms[season];
     const when = new Date(Date.now() - daysAgo * 86400000 - 4 * MINUTE);
     const submittedAt = new Date(when.getTime() - 2 * MINUTE);
     const approvedAt = new Date(when.getTime() - MINUTE);
@@ -57,14 +51,14 @@ export const seedPayments = async ({ coordinatorId }) => {
     const reversedAt = new Date(when.getTime() + 2 * MINUTE);
     const student = await Student.findOne({ studentId, studentType: 'Advising' }).select('advisorId advisorHistory').lean();
     if (!student?.advisorId) throw new Error(`Payments: no assigned advising student ${studentId}`);
+    const draft = await StudentSchedule.findOne({ studentId: student._id, termId: term._id, status: 'Draft' }).orFail();
     const advisor = student.advisorHistory.find(({ assignedAt, endedAt }) =>
       assignedAt <= submittedAt && (!endedAt || submittedAt < endedAt))?.advisorId;
     if (!advisor) throw new Error(`Payments: no assigned advisor for ${studentId} on ${submittedAt.toISOString()}`);
     const course = await Course.findOne({ code: courseCode }).select('creditHours').lean();
     if (!course) throw new Error(`Payments: no course ${courseCode}`);
-    const isRepeated = Boolean(await AcademicRecord.exists({ studentId: student._id, courseId: course._id, result: { $in: ['failed', 'unattended'] } }));
-    const price = pricePerHour(isRepeated);
-    const amount = course.creditHours * price;
+    const line = await extraHoursCourse(student._id, course._id, course.creditHours);
+    const amount = course.creditHours * line.pricePerHour;
 
     const isDeferred = settlement === 'deferred';
     const isGatewayPending = settlement === 'gateway-pending';
@@ -80,7 +74,7 @@ export const seedPayments = async ({ coordinatorId }) => {
       studentId: student._id,
       termId: term._id,
       requestedBy: advisor,
-      courses: [{ courseId: course._id, creditHours: course.creditHours, isRepeated, pricePerHour: price }],
+      courses: [line],
       note: 'The student needs one more course this term.',
       status: 'Approved',
       decidedBy: coordinatorId,
@@ -109,7 +103,9 @@ export const seedPayments = async ({ coordinatorId }) => {
     const shared = { _id, studentId: student._id, termId: term._id, requestId: request._id, amount, reference };
     const requestedReversal = reversal && { requestedBy: advisor, requestedAt: reversalRequestedAt, note: reversal.note };
     const activates = settlementStatus === 'Paid' || settlementStatus === 'Deferred to Next Installment';
-    if (activates) await ensureDraftWithCourses(student._id, term._id, [course._id]);
+    if (activates) {
+      await StudentSchedule.updateOne({ _id: draft._id }, { $addToSet: { courseIds: course._id }, $inc: { __v: 1 } });
+    }
 
     if (isDeferred) {
       await DeferredCharge.create({ ...shared, installment: nextInstallment(term), confirmedAt: when, reversal: requestedReversal });
@@ -156,6 +152,25 @@ export const seedPayments = async ({ coordinatorId }) => {
       await event('Resolved', reversedAt);
       // Req 102: reversed charges revoke the courses again
       await pullCourses(student._id, term._id, [course._id]);
+    }
+  }
+  for (const { studentId, season, groups } of settledDraftGroups) {
+    const student = await Student.findOne({ studentId }).orFail();
+    const draft = await StudentSchedule.findOne({ studentId: student._id, termId: terms[season]._id, status: 'Draft' }).orFail();
+    const slotIds = [];
+    for (const [code, type, groupNumber] of groups) {
+      const course = await Course.findOne({ code, _id: { $in: draft.courseIds } }).orFail();
+      const offering = await CourseOffering.findOne({ courseId: course._id, termId: draft.termId, isPublished: true }).orFail();
+      const slot = await Slot.findOne({ offeringId: offering._id, type, groupNumber }).orFail();
+      slotIds.push(slot._id);
+    }
+    if (await takeSeats(slotIds)) throw new Error(`Payments: no seat for ${studentId} in ${season}`);
+    try {
+      draft.slotIds.push(...slotIds);
+      await draft.save();
+    } catch (error) {
+      await releaseSeats(slotIds);
+      throw error;
     }
   }
   return `Seeded ${settledExtraHoursRequests.length} settled extra-hours requests with their payments and deferred charges`;

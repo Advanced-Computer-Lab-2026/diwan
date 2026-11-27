@@ -1,3 +1,4 @@
+import { eligibleGroupsOf } from './eligible-groups.js';
 import mongoose from 'mongoose';
 import AcademicRecord from '../models/academic-record.js';
 import AcademicTerm from '../models/academic-term.js';
@@ -18,7 +19,7 @@ import SlotChangeRequest from '../models/slot-change-request.js';
 import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
-import { pricePerHour } from '../utils/extra-hours-pricing.js';
+import { extraHoursCourse } from './extra-hours-course.js';
 import { makeReference, nextInstallment } from '../utils/financial-records.js';
 import { advisingTerm } from '../utils/scheduling-preferences.js';
 import { releaseSeats, takeSeats } from '../utils/seats.js';
@@ -48,14 +49,16 @@ const ensureOfferings = async (term, adminId, courseIds) => {
     const instructor = await Instructor.findOne({ email: instructorEmail }).select('_id').lean();
     if (!instructor) throw new Error(`Schedule lifecycle: no instructor ${instructorEmail}`);
     const courseId = courseIds.get(code);
+    const course = await Course.findById(courseId).select('code studyPlan offeringSeasons').orFail().lean();
+    const eligibleGroups = eligibleGroupsOf(course, term.season);
     let offering = await CourseOffering.findOne({ termId: term._id, courseId }).select('_id').lean();
     if (!offering) {
       offering = await CourseOffering.create({
         courseId, termId: term._id, instructorIds: [instructor._id], isPublished, createdBy: adminId,
-        eligibleGroups: [{ major: 'CS', semester: 4 }, { major: 'CS', semester: 8 }],
+        eligibleGroups,
       });
     } else {
-      await CourseOffering.updateOne({ _id: offering._id }, { $set: { isPublished } });
+      await CourseOffering.updateOne({ _id: offering._id }, { $set: { isPublished, eligibleGroups } });
     }
     for (const slot of slots) {
       if (!(await Slot.exists({ offeringId: offering._id, type: slot.type, groupNumber: slot.groupNumber }))) {
@@ -110,15 +113,14 @@ const record = (studentId, course, term, result) => {
 
 // Req 87, 91-92: an approved extra-hours request, either still waiting for the payment choice or deferred
 const createExtraHours = async ({ student, term, advisor, coordinatorId, courseId, creditHours, settlement }) => {
-  const isRepeated = Boolean(await AcademicRecord.exists({ studentId: student._id, courseId, result: { $in: ['failed', 'unattended'] } }));
-  const price = pricePerHour(isRepeated);
+  const line = await extraHoursCourse(student._id, courseId, creditHours);
   const deferred = settlement === 'Deferred to Next Installment';
   const submittedAt = new Date(Date.now() - 3 * DAY);
   const approvedAt = new Date(Date.now() - 2 * DAY);
   const confirmedAt = new Date(Date.now() - DAY);
   const [request] = await ExtraHoursRequest.insertMany([{
     studentId: student._id, termId: term._id, requestedBy: advisor._id,
-    courses: [{ courseId, creditHours, isRepeated, pricePerHour: price }],
+    courses: [line],
     note: 'The student needs one more course this term.',
     status: 'Approved', decidedBy: coordinatorId, decidedAt: approvedAt, responseNote: 'Eligibility and cost confirmed.',
     settlementOption: deferred ? 'Next Installment' : null,
@@ -141,7 +143,7 @@ const createExtraHours = async ({ student, term, advisor, coordinatorId, courseI
   if (deferred) {
     const _id = new mongoose.Types.ObjectId();
     await DeferredCharge.insertMany([{
-      _id, studentId: student._id, termId: term._id, requestId: request._id, amount: creditHours * price,
+      _id, studentId: student._id, termId: term._id, requestId: request._id, amount: creditHours * line.pricePerHour,
       reference: makeReference('DEF', _id), installment: nextInstallment(term), confirmedAt, createdAt: confirmedAt, updatedAt: confirmedAt,
     }], { timestamps: false });
   }
@@ -163,7 +165,7 @@ const seedLifecycleCases = async ({ adminId, coordinatorId }) => {
 
   const existingStudents = await Student.find({ studentId: { $in: lifecycleCases.map((item) => item.studentId) } });
   for (const student of existingStudents) await clearStudent(student, term);
-  const oneSeatLab = slotsByLabel.get('CSEN 202 Lab 3');
+  const oneSeatLab = slotsByLabel.get('COMM 401 Lab 3');
   const holders = await StudentSchedule.countDocuments({ termId: term._id, slotIds: oneSeatLab._id });
   await Slot.updateOne({ _id: oneSeatLab._id }, { $set: { assignedCount: holders } });
 
@@ -230,7 +232,6 @@ const seedLifecycleCases = async ({ adminId, coordinatorId }) => {
     }
   }
 
-  // Case N: the course was unpublished after its schedule was marked ready (ensureOfferings keeps it that way)
   const counts = lifecycleCases.reduce((all, { status }) => ({ ...all, [status]: (all[status] ?? 0) + 1 }), {});
   return `${lifecycleCases.length} lifecycle cases in ${term.season} ${term.academicYear} ${JSON.stringify(counts)}`;
 };

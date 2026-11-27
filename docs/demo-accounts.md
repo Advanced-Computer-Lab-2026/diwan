@@ -32,7 +32,7 @@ These students use the same seed password. Find their login email by student ID 
 | Ali Mahmoud | `67-10112` | Normal student without an assigned group |
 | Ahmed Samir | `64-16702` | Former advisor’s schedule activity is retained after removal |
 | Ahmed Makhlouf | `58-18103` | Pending cancellation of an unpaid deferred charge |
-| Amr Gamal and Nadine Sherif | `64-19013`, `64-19010` | Editable Spring schedules that can compete for the last seat in CSEN 202 Lab 4 |
+| Amr Gamal and Nadine Sherif | `64-19013`, `64-19010` | Editable Spring schedules that can compete for the last seat in COMM 401 Lab 4 |
 
 ---
 
@@ -44,7 +44,7 @@ These students use the same seed password. Find their login email by student ID 
 | Terms | Winter teaching term, upcoming Spring advising term, and past Spring and Summer terms for duplication | Administration → Terms |
 | Catalogue | Full course set | Administration → Catalogue |
 | Course offerings / duplicate (req 24) | Duplicate past Spring → current Spring: copies CSEN 602, MATH 401; skips CSEN 401 and CSEN 403 ("Already offered") | Course offerings → Duplicate |
-| Lecture pairing conflict | CSEN 502 Tutorial 3 in Winter and CSEN 202 Lab 2 in Spring each clash with their paired lecture | Notifications → Open, or Lecture pairing in the relevant term |
+| Lecture pairing conflict | CSEN 502 Tutorial 3 in Winter and COMM 401 Lab 2 in Spring each clash with their paired lecture | Notifications → Open, or Lecture pairing in the relevant term |
 | Financial records | Paid, Failed, Cancelled, Refunded, Deferred, Pending gateway, pending refund | Finance → Financial records |
 | Schedule activity | Processed and Reopened rows | Administration → Schedule activity |
 | Notifications | Lecture-pairing time conflict with a link to the offering | Notifications |
@@ -62,15 +62,15 @@ Live only: create/edit terms, publish offerings, CSV import, activate/deactivate
 | Assignment history | Abdelrahman: Dina → Rania; Ahmed Samir: Yasmine then removed | Student → assignment history |
 | Slot-change requests | Pending / Approved / Rejected / Withdrawn (incl. Khaled's Hassan Pending) | Slot-change requests |
 | Mandatory-course removals | Pending (Nour), Approved, Rejected; First-makeup on Nour's Rejected history | Mandatory-course removals |
-| Extra-hours requests | Pending (Nour MNGT 601 + Laila), Approved, Rejected, Withdrawn | Extra-hours requests |
+| Extra-hours requests | Pending (Nour CPS 402 + Laila), Approved, Rejected, Withdrawn | Extra-hours requests |
 | Exit-exam requests | Pending (Mahmoud `58-18201` + Yara), Approved, Rejected | Exit-exam requests |
 | Graduation plans | Submitted: Dalia `58-18204` and Ahmed Makhlouf `58-18103` (both pass every rule, so Accept or Reject either) | Graduation plans |
 | Terms for plans | Next Spring 2026/2027, Summer 2026/2027 and Winter 2027/2028 with published offerings for the complete plans | Graduation plan editor |
-| Financial reversals | Pending refund (Nour CSEN 403 + Nada) and pending unpaid deferral cancellation (Ahmed Makhlouf) | Financial records |
+| Financial reversals | Pending refund (Nour MATH 501 + Nada) and pending unpaid deferral cancellation (Ahmed Makhlouf) | Financial records |
 | Templates | Create Tutorial 2 for CS semester 5 (left empty on purpose) | Schedule templates |
 | Notifications | Pending actions + advising deadline reminders (7-day reminder on a fresh seed, with the 3-day and 1-day reminders due later); Open links to real rows. Seed sends no emails | Notifications |
-| Lecture pairing | CSEN 502 Tutorial 3 time conflict with Lecture 1 (Winter); lifecycle CSEN 202 Lab 2 clash (Spring) | Lecture pairing |
-| Pending work (req 122) | Select Winter for swaps and Winter slot changes, or Spring for advising drafts, approvals and settlement choices | Pending work |
+| Lecture pairing | CSEN 502 Tutorial 3 time conflict with Lecture 1 (Winter); lifecycle COMM 401 Lab 2 clash (Spring) | Lecture pairing |
+| Pending work (req 122) | Select Winter for swaps, slot changes and Nour’s advising and payment cases. Spring includes the lifecycle and bachelor drafts. | Pending work |
 
 Live only: decide Pending rows, process/reopen schedules, add/remove advisors. Live decisions still email when SMTP is set.
 
@@ -83,18 +83,18 @@ Open **Advising students**, then the student named below.
 | Feature | Case | Student |
 | --- | --- | --- |
 | Student list / detail | Probation | Omar `64-10234` |
-| | Failed courses, money flows, Spring draft with offerings | Nour `64-11872` |
+| | Failed courses, money flows, Winter draft with one paid course awaiting groups | Nour `64-11872` |
 | | Reassigned from Dina; returned draft created by Dina | Abdelrahman `58-18101` |
 | Weekly schedule | Ready for Student Review in Winter | Omar |
 | Spring schedule builder | Draft with bachelor project and settled HUMA 1001 and CSEN 1001 companions | Dalia `58-18204` |
 | | Draft / Ready / Processed / blockers | Lifecycle `64-190xx` (cases A–Q) |
-| Slot-change requests | Pending to decide (Omar, Nour); full history | Slot-change requests |
+| Slot-change requests | Omar has pending requests and examples of all four statuses | Slot-change requests |
 | Mandatory removals | First-makeup Rejected (MATH 301) and Approved (DE 303), second-makeup Pending (MATH 301) | Nour |
-| Extra hours | Pending MNGT 601; Rejected / Withdrawn; settlements | Nour (Omar blocked by probation) |
+| Extra hours | Pending CPS 402; Rejected / Withdrawn; settlements | Nour (Omar blocked by probation) |
 | Extra-hours limit (req 83) | Accepted plan → maximum 34; plan only Submitted → 24 + 3 = 27; semester 5 → 30 + 3 = 33 | Sara `58-18202`, Dalia `58-18204`, Nour (Request extra hours form) |
 | Exit exams | Pending / Approved / Rejected | Mahmoud, Sara, Kareem |
 | Graduation plans | Draft (Mahmoud + Abdelrahman handoff) / Accepted / Submitted | Mahmoud, Sara, Dalia, Abdelrahman |
-| Payments | Repeated CSEN 401 (EGP 1,000/h); new-course rates; pending refund | Nour |
+| Payments | Repeated PHYSp 301 (EGP 1,000/h); new-course rates; pending refund | Nour |
 
 Log in as **Khaled** `khaled.zaki@guc.edu.eg` for a Pending slot-change on Hassan `58-10987`.
 
@@ -104,12 +104,13 @@ Log in as **Khaled** `khaled.zaki@guc.edu.eg` for a Pending slot-change on Hassa
 
 | Feature | Case | Where |
 | --- | --- | --- |
-| Academic history | DMET transcript through semester 4 with failures in MATH 301 and CSEN 401 and an unattended DE 303 | Academic history |
-| Schedule | Ready for Student Review (Winter) | Weekly schedule |
-| Slot-change requests | Pending, Approved, Rejected, Withdrawn | Slot-change requests |
-| Extra-hours / payments | Pending MNGT 601; Paid (new + repeated CSEN 401 at EGP 1,000/h), Deferred, Failed, Refunded, Pending gateway, Awaiting choice | Extra-hours / My payments |
+| Academic history | DMET transcript through semester 4 with failures in MATH 301 and PHYSp 301 and an unattended DE 303 | Academic history |
+| Schedule | Winter draft. Rania can assign the available DMET 501 lecture and tutorial. MATH 301, PHYSp 301, MATH 501 and CSEN 605 already have groups. | Advising schedule as Rania |
+| Slot-change companion | Omar Hassan (64-10234) has a Winter schedule ready for review and all four request statuses. | Slot-change requests as Omar |
+| Extra-hours / payments | Pending CPS 402; Paid (new + repeated PHYSp 301 at EGP 1,000/h), Deferred, Failed, Refunded, Pending gateway, Awaiting choice | Extra-hours / My payments |
+| Winter payments | MATH 501 wallet payment, PHYSp 301 and DMET 501 gateway payments, CSEN 605 deferral. AS 102 has a failed attempt, CHEMt 102 a cancelled checkout and CHEMp 102 a pending checkout. | My payments |
 | Wallet | EGP 3,200 refund followed by an EGP 3,200 wallet payment. Closing balance EGP 0. | Wallet |
-| Notifications | Every seeded action that notifies (schedule, slot-change, payments, refunds, deferrals, …); Open links to real rows. Seed does not send emails | Notifications |
+| Notifications | Payment, refund, deferral and advisor notifications open their records. Seed does not send emails | Notifications |
 
 Companions:
 

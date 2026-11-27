@@ -1,28 +1,24 @@
-import AcademicRecord from '../models/academic-record.js';
-import AcademicTerm from '../models/academic-term.js';
+import { currentSeedTerms } from './current-terms.js';
 import Course from '../models/course.js';
 import ExtraHoursRequest from '../models/extra-hours-request.js';
 import Student from '../models/student.js';
 import StudentWorkflowEvent from '../models/student-workflow-event.js';
-import { pricePerHour } from '../utils/extra-hours-pricing.js';
+import { extraHoursCourse } from './extra-hours-course.js';
 import { extraHoursRequests } from './data/extra-hours-requests.js';
 
 // Req 83-87, 95-96: sample requests in the term open for advising. Returns a one-line summary for the seed log.
 export const seedExtraHoursRequests = async ({ coordinatorId }) => {
-  const term = await AcademicTerm.findOne({ season: 'Spring' }).sort({ termStart: -1 }).lean();
-  if (!term) throw new Error('Extra-hours requests: no Spring term');
+  const terms = await currentSeedTerms();
 
-  for (const { studentId, courseCode, courseCodes = [courseCode], note, status, responseNote = '' } of extraHoursRequests) {
+  for (const { studentId, courseCode, courseCodes = [courseCode], note, status, responseNote = '', season = 'Spring' } of extraHoursRequests) {
+    const term = terms[season];
     const student = await Student.findOne({ studentId, studentType: 'Advising' }).select('advisorId').lean();
     if (!student?.advisorId) throw new Error(`Extra-hours requests: no assigned advising student ${studentId}`);
     const courses = [];
     for (const code of courseCodes) {
       const course = await Course.findOne({ code }).select('creditHours').lean();
       if (!course) throw new Error(`Extra-hours requests: no course ${code}`);
-      const isRepeated = Boolean(await AcademicRecord.exists({
-        studentId: student._id, courseId: course._id, result: { $in: ['failed', 'unattended'] },
-      }));
-      courses.push({ courseId: course._id, creditHours: course.creditHours, isRepeated, pricePerHour: pricePerHour(isRepeated) });
+      courses.push(await extraHoursCourse(student._id, course._id, course.creditHours));
     }
     const decided = ['Approved', 'Rejected'].includes(status);
     const submittedAt = new Date(Date.now() - (status === 'Pending' ? 1 : 23) * 86400000);

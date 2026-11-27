@@ -6,6 +6,9 @@ import { readFile } from 'node:fs/promises';
 import { promisify } from 'node:util';
 import mongoose from 'mongoose';
 import { MongoMemoryReplSet } from 'mongodb-memory-server';
+import { findSessionClash } from '../utils/slot-clash.js';
+import { getEligibleCourses } from '../utils/eligible-courses.js';
+import { latestCourseRecords } from '../utils/mandatory-courses.js';
 import { WORKFLOW_STATUSES } from '../services/student-workflow.js';
 
 const docs = new URL('../../docs/', import.meta.url);
@@ -54,6 +57,87 @@ test('functional requirement scenarios run from a fresh demo', { timeout: 180000
   const terms = await mongoose.model('AcademicTerm').find().sort({ termStart: 1 }).lean();
   const spring = terms.filter((term) => term.season === 'Spring').at(-1);
   const termId = String(spring._id);
+
+  await t.test('every requested and scheduled course is academically eligible in its own term', async () => {
+    const [catalogue, offerings, students, records, requests, schedules] = await Promise.all(
+      ['Course', 'CourseOffering', 'Student', 'AcademicRecord', 'ExtraHoursRequest', 'StudentSchedule']
+        .map((name) => mongoose.model(name).find().lean()),
+    );
+    for (const code of ['MATH 301', 'CSEN 401', 'CSEN 403', 'DMET 601']) {
+      const course = catalogue.find((row) => row.code === code);
+      assert.deepEqual(course.studyPlan.map(({ major }) => major).sort(), ['CS', 'DMET'], code);
+      assert.ok(offerings.some((row) => row.courseId.equals(course._id)), code);
+    }
+    const eligibleFor = (student, term, latest) => {
+      // Until the shared resolver accepts earlier cohorts and retakes directly, check each actual
+      // catalogue cohort through the student's semester. Only the latest passes satisfy prerequisites.
+      const passed = latest.filter((row) => row.result === 'passed');
+      const eligible = new Set();
+      for (let semester = 1; semester <= student.currentSemester; semester += 1) {
+        const result = getEligibleCourses({ student: { ...student, currentSemester: semester }, term,
+          courses: catalogue, offerings, records: passed });
+        for (const course of result.courses) eligible.add(course.id);
+      }
+      return eligible;
+    };
+    for (const row of [...requests, ...schedules]) {
+      const student = students.find((item) => item._id.equals(row.studentId));
+      const term = terms.find((item) => item._id.equals(row.termId));
+      const latest = latestCourseRecords(records.filter((item) => item.studentId.equals(student._id)));
+      const eligible = eligibleFor(student, term, latest);
+      const courseIds = row.courses ? row.courses.map((line) => line.courseId) : row.courseIds;
+      for (const id of courseIds) {
+        const course = catalogue.find((item) => item._id.equals(id));
+        const label = `${student.studentId} / ${term.season} ${term.academicYear} / ${course.code} / ${row._id}`;
+        assert.ok(eligible.has(String(id)), label);
+        if (!row.courses) continue;
+        const line = row.courses.find((item) => item.courseId.equals(id));
+        const result = latest.find((item) => item.courseId.equals(id))?.result;
+        const repeated = ['failed', 'unattended'].includes(result);
+        assert.equal(line.creditHours, course.creditHours, label);
+        assert.equal(line.isRepeated, repeated, label);
+        assert.equal(line.pricePerHour, repeated ? 1000 : 800, label);
+      }
+    }
+  });
+
+  await t.test("Nour's Winter draft has exactly one unassigned paid course and its groups can be assigned", async () => {
+    const studentId = '64-11872';
+    const student = await mongoose.model('Student').findOne({ studentId });
+    const winter = terms.find((term) => term.season === 'Winter' && term.academicYear === spring.academicYear);
+    const requests = await mongoose.model('ExtraHoursRequest').find({ studentId: student._id }).lean();
+    assert.ok(requests.length > 0 && requests.every((row) => row.termId.equals(winter._id)));
+    const draft = await mongoose.model('StudentSchedule').findOne({ studentId: student._id, termId: winter._id })
+      .populate('courseIds').populate({ path: 'slotIds', populate: { path: 'offeringId' } }).lean();
+    assert.equal(draft.status, 'Draft');
+    assert.ok(draft.courseIds.some(({ code }) => code === 'MATH 301'));
+    const unassigned = [];
+    for (const course of draft.courseIds) {
+      const groups = draft.slotIds.filter((slot) => slot.offeringId.courseId.equals(course._id));
+      if (!groups.length) {
+        unassigned.push(course.code);
+        continue;
+      }
+      const required = [['Lecture', course.lectureHours], ['Tutorial', course.tutorialHours], ['Lab', course.labHours]]
+        .filter(([, hours]) => hours > 0).map(([type]) => type);
+      assert.deepEqual(groups.map(({ type }) => type).sort(), required.sort(), course.code);
+    }
+    assert.deepEqual(unassigned, ['DMET 501']);
+    const manual = draft.courseIds.find(({ code }) => code === 'DMET 501');
+    assert.ok(requests.some((row) => row.settlementStatus === 'Paid' && row.courses.some((line) => line.courseId.equals(manual._id))));
+    const path = `/slot-assignments/students/${studentId}/courses/${manual._id}`;
+    let view = await call(advisor, `${path}?termId=${winter._id}`);
+    for (const type of ['Lecture', 'Tutorial']) {
+      const group = view.groups.find((row) => row.type === type && row.groupNumber === 1);
+      view = await call(advisor, path, 'POST', { termId: winter._id, version: view.workspace.draft.version,
+        slotId: group.id, definitionToken: group.definitionToken });
+    }
+    const assigned = await mongoose.model('StudentSchedule').findById(draft._id).populate('slotIds').lean();
+    for (const [index, slot] of assigned.slotIds.entries()) {
+      assert.ok(assigned.slotIds.slice(index + 1).every((other) => !findSessionClash(slot, other, false)),
+        'the completed Winter timetable must be clash-free');
+    }
+  });
 
   await t.test('every published offering passes the administrator publication checks', async () => {
     const published = await mongoose.model('CourseOffering').find({ isPublished: true }).select('_id');
@@ -188,7 +272,7 @@ test('functional requirement scenarios run from a fresh demo', { timeout: 180000
     const id = '64-19013';
     const coursePath = `/schedules/students/${id}/courses`;
     const view = await call(advisor, `/eligible-courses/students/${id}?termId=${termId}`);
-    const course = view.courses.find((item) => item.code === 'CSEN 202');
+    const course = view.courses.find((item) => item.code === 'COMM 401');
     assert.ok(course?.canAdd);
     const added = await call(advisor, coursePath, 'POST', { termId, courseId: course.id, version: view.draft.version });
     assert.ok(added.selectedCourses.some((row) => row.id === course.id));
@@ -210,8 +294,8 @@ test('functional requirement scenarios run from a fresh demo', { timeout: 180000
     assert.equal(removed.selectedCourses.length, 0);
   });
 
-  await t.test('two editable drafts can compete for the final CSEN 202 lab place', async () => {
-    const course = await mongoose.model('Course').findOne({ code: 'CSEN 202' });
+  await t.test('two editable drafts can compete for the final COMM 401 lab place', async () => {
+    const course = await mongoose.model('Course').findOne({ code: 'COMM 401' });
     const newDraft = '64-19013';
     const eligible = await call(advisor, `/eligible-courses/students/${newDraft}?termId=${termId}`);
     await call(advisor, `/schedules/students/${newDraft}/courses`, 'POST',

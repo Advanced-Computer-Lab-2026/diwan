@@ -1,3 +1,4 @@
+import { eligibleGroupsOf } from './eligible-groups.js';
 import AcademicTerm from '../models/academic-term.js';
 import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
@@ -33,7 +34,7 @@ export const seedFutureTerms = async ({ adminId }) => {
     const course = await Course.findOne({ code }).orFail();
     const offering = await CourseOffering.create({
       courseId: course._id, termId: bySeason.get(season)._id, instructorIds: [instructor._id],
-      eligibleGroups: course.studyPlan.map(({ major, semester }) => ({ major, semester })),
+      eligibleGroups: eligibleGroupsOf(course, season),
       isPublished: true, createdBy: adminId,
     });
     const periods = time === 'early' ? [['08:15', '09:45'], ['10:00', '11:30']] : [['13:45', '15:15'], ['15:45', '17:15']];

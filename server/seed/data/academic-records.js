@@ -49,8 +49,8 @@ const YEAR_BEHIND = { throughSemester: 8 };
 // courses her extra-hours requests and payments are about, so her transcript is not empty.
 const NOUR_ID = '64-11872';
 const NOUR_SKIPPED = new Set([
-  'MATH 301', 'DE 303', 'CSEN 401',
-  'CSEN 403', 'MATH 401', 'DE 404', 'CSIS 402', 'ELCT 401', 'CSEN 503', 'CSEN 602', 'DMET 501', 'DMET 502', 'DMET 601', 'DMET 603', 'MNGT 601',
+  'MATH 301', 'MATH 401', 'DE 303', 'PHYSp 301', 'CSEN 301', 'CSEN 401',
+  'CPS 402', 'AS 102', 'CHEMp 102', 'CHEMt 102', 'CSEN 403', 'CSIS 402', 'ELCT 401',
 ]);
 const NOUR_GRADES = ['1.7', '2.0', '2.3', '2.7', '3.0'];
 const nourYear = (semester) => {
@@ -67,13 +67,13 @@ const nourPassedRecords = () => courses.flatMap((course, index) => {
 });
 
 const recordedAttempts = [
-  // Nour: failed in semesters 3-4 (CSEN 401 is repeated, so its extra hours cost EGP 1,000/hour).
+  // Nour: failed in semester 3 (PHYSp 301 is repeated, so its extra hours cost EGP 1,000/hour).
   // MATH 301 Makeup 1 failed backs the Rejected "First-makeup eligibility" removal (already used).
   ...nourPassedRecords(),
   { studentId: NOUR_ID, courseCode: 'MATH 301', academicYear: academicYearAgo(1), season: 'Winter', result: 'failed', grade: '5.0' },
   { studentId: NOUR_ID, courseCode: 'MATH 301', academicYear: academicYearAgo(1), season: 'Makeup 1', result: 'failed', grade: '5.0' },
   { studentId: NOUR_ID, courseCode: 'DE 303', academicYear: academicYearAgo(1), season: 'Winter', result: 'unattended' },
-  { studentId: NOUR_ID, courseCode: 'CSEN 401', academicYear: academicYearAgo(1), season: 'Spring', result: 'failed', grade: '5.0' },
+  { studentId: NOUR_ID, courseCode: 'PHYSp 301', academicYear: academicYearAgo(1), season: 'Winter', result: 'failed', grade: '5.0' },
 
   // Salma passed Chemistry on the Summer repeat.
   { studentId: '67-12045', courseCode: 'CHEMt 102', academicYear: academicYearAgo(1), season: 'Winter', result: 'failed', grade: '5.0' },
@@ -144,7 +144,7 @@ const recordedAttempts = [
   // Exactly 157 passed hours. The failed prerequisites also keep their two dependent courses out.
   ...graduatingAcademicRecords('61-19101', {
     throughSemester: 6, currentSemester: 7, passedElectives: [], failedCodes: ['CSEN 501', 'CSEN 503', 'MATH 501'],
-  }).filter((row) => !['DMET 602', 'CSEN 604', 'MNGT 601', 'CSEN 602'].includes(row.courseCode)),
+  }).filter((row) => !['DMET 602', 'CSEN 604', 'MNGT 601', 'CSEN 602', 'DMET 601'].includes(row.courseCode)),
   // The bachelor exception allows two failed non-English courses with all other evidence present.
   ...graduatingAcademicRecords('61-19102', {
     throughSemester: 6, currentSemester: 7, passedElectives: [], failedCodes: ['MATH 501', 'CSEN 605'],
@@ -188,7 +188,7 @@ export const academicRecords = advisingStudents.flatMap((student) => {
   // Req 59: a historical three-failure season explains advising even after the student has caught up.
   if (student.advisingReasons.includes('failedCourses') && studentId !== '61-19101') {
     return records.flatMap((row) => {
-      if (row.result !== 'passed' || !['CHEMp 102', 'DE 101', 'EDPT 201'].includes(row.courseCode)) return [row];
+      if (row.result !== 'passed' || ![studentId === NOUR_ID ? 'PHYS 101' : 'CHEMp 102', 'DE 101', 'EDPT 201'].includes(row.courseCode)) return [row];
       return [{ ...row, result: 'failed', grade: '5.0' }, { ...row, season: 'Makeup 1' }];
     });
   }

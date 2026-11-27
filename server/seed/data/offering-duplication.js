@@ -8,7 +8,6 @@ export const pastSpringOfferings = [
   {
     code: 'CSEN 401',
     instructorEmail: 'amr.fathy@guc.edu.eg',
-    eligibleGroups: [{ major: 'CS', semester: 4 }, { major: 'DMET', semester: 4 }],
     slots: [
       { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Sunday', '08:15', '09:45', 'H14')] },
       { type: 'Lab', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: [at('Monday', '10:00', '11:30', 'C7.301')] },
@@ -17,7 +16,6 @@ export const pastSpringOfferings = [
   {
     code: 'CSEN 403',
     instructorEmail: 'amr.fathy@guc.edu.eg',
-    eligibleGroups: [{ major: 'CS', semester: 4 }, { major: 'DMET', semester: 4 }],
     slots: [
       { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Saturday', '10:00', '11:30', 'H13')] },
       { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Monday', '08:15', '09:45', 'C6.201')] },
@@ -26,7 +24,6 @@ export const pastSpringOfferings = [
   {
     code: 'CSEN 602', reviewStudentId: '61-19101',
     instructorEmail: 'hesham.kamel@guc.edu.eg',
-    eligibleGroups: [{ major: 'CS', semester: 6 }, { major: 'DMET', semester: 6 }],
     slots: [
       { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Tuesday', '10:00', '11:30', 'H15')] },
       { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Wednesday', '10:00', '11:30', 'C6.205')] },
@@ -35,7 +32,6 @@ export const pastSpringOfferings = [
   {
     code: 'MATH 401',
     instructorEmail: 'nadia.samir@guc.edu.eg',
-    eligibleGroups: [{ major: 'CS', semester: 4 }, { major: 'DMET', semester: 4 }],
     slots: [
       { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Thursday', '08:15', '09:45', 'H13')] },
       { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Thursday', '10:00', '11:30', 'C6.210')] },
@@ -46,7 +42,6 @@ export const pastSpringOfferings = [
 export const pastSummerOfferings = [{
   code: 'CHEMt 102',
   instructorEmail: 'nadia.samir@guc.edu.eg',
-  eligibleGroups: [{ major: 'CS', semester: 1 }, { major: 'DMET', semester: 1 }],
   slots: [
     { type: 'Lecture', groupNumber: 1, maxCapacity: 50, sessions: [at('Sunday', '08:15', '09:45', 'H13')] },
     { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: [at('Monday', '10:00', '11:30', 'C6.210')] },

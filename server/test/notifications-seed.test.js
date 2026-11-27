@@ -111,9 +111,9 @@ test('seeded notifications open their records', { timeout: 180000 }, async (t) =
     assert.equal(response.status, user.isActive ? 200 : 403, user.email);
     if (user.isActive) cookies.set(user.email, response.headers.get('set-cookie').split(';')[0]);
   }
-  const get = async (email, path) => {
+  const get = async (email, path, expected = 200) => {
     const response = await fetch(base + path, { headers: { Cookie: cookies.get(email) } });
-    assert.equal(response.status, 200, `${email} ${path}`);
+    assert.equal(response.status, expected, `${email} ${path}`);
     return response.json();
   };
   for (const email of primary) {
@@ -136,6 +136,11 @@ test('seeded notifications open their records', { timeout: 180000 }, async (t) =
       assert.equal(history.student.completedHours, [...passed.values()].reduce((sum, n) => sum + n, 0), user.email);
       const schedule = await mongoose.model('StudentSchedule').findOne({ studentId: user._id, termId: winter._id }).lean();
       if (!schedule) continue;
+      if (schedule.status === 'Draft') {
+        await get(user.email, `/schedules/me?termId=${winter._id}`, 404);
+        assert.deepEqual(history.current, [], user.email);
+        continue;
+      }
       const weekly = await get(user.email, `/schedules/me?termId=${winter._id}`);
       assert.deepEqual(weekly.courses.map((row) => row.code).sort(), history.current.map((row) => row.code).sort(), user.email);
       for (const request of (await get(user.email, '/slot-change-requests/me')).items.filter((row) => row.termId === String(winter._id))) {
@@ -159,6 +164,7 @@ test('seeded notifications open their records', { timeout: 180000 }, async (t) =
       const offerings = await mongoose.model('CourseOffering').find({ termId: term._id }).populate('courseId').lean();
       const slots = await mongoose.model('Slot').find({ offeringId: { $in: offerings.map((row) => row._id) } }).lean();
       for (const row of offerings) {
+        assert.deepEqual(row.eligibleGroups, row.courseId.studyPlan.map(({ major, semester }) => ({ major, semester })), row.courseId.code);
         assert.ok(row.courseId.offeringSeasons.includes(term.season), `${row.courseId.code} in ${term.season}`);
       }
       for (const [index, slot] of slots.entries()) {

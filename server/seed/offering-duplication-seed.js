@@ -1,3 +1,4 @@
+import { eligibleGroupsOf } from './eligible-groups.js';
 import AcademicTerm from '../models/academic-term.js';
 import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
@@ -25,8 +26,8 @@ export const seedOfferingDuplication = async ({ adminId }) => {
     pastTerm('Spring', new Date(startYear, 1, 1), new Date(startYear, 6, 30)),
     pastTerm('Summer', new Date(startYear, 7, 1), new Date(startYear, 8, 30)),
   ]);
-  const createOffering = async (term, { code, instructorEmail, eligibleGroups, slots, reviewStudentId }) => {
-    const course = await Course.findOne({ code }).select('_id').lean();
+  const createOffering = async (term, { code, instructorEmail, slots, reviewStudentId }) => {
+    const course = await Course.findOne({ code }).select('code studyPlan offeringSeasons').lean();
     if (!course) throw new Error(`Offering duplication: no course ${code}`);
     const instructor = await Instructor.findOne({ email: instructorEmail }).select('_id').lean();
     if (!instructor) throw new Error(`Offering duplication: no instructor ${instructorEmail}`);
@@ -34,7 +35,7 @@ export const seedOfferingDuplication = async ({ adminId }) => {
       courseId: course._id,
       termId: term._id,
       instructorIds: [instructor._id],
-      eligibleGroups,
+      eligibleGroups: eligibleGroupsOf(course, term.season),
       isPublished: true,
       createdBy: adminId,
     });

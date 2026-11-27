@@ -1,3 +1,4 @@
+import { eligibleGroupsOf } from './eligible-groups.js';
 import AcademicTerm from '../models/academic-term.js';
 import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
@@ -44,7 +45,7 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
   const slotByLabel = new Map();
   const created = [];
 
-  for (const { code, instructors: emails, eligibleGroups, slots } of offerings) {
+  for (const { code, instructors: emails, slots } of offerings) {
     const course = courseByCode.get(code);
     if (!course) throw new Error(`Schedules: no course ${code} in the catalogue`);
 
@@ -52,7 +53,7 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
       courseId: course._id,
       termId: termDoc._id,
       instructorIds: emails.map((email) => instructorIdByEmail.get(email)),
-      eligibleGroups,
+      eligibleGroups: eligibleGroupsOf(course, termDoc.season),
       isPublished: true,
       createdBy: adminId,
     });
