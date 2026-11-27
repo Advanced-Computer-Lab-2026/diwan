@@ -32,3 +32,7 @@
   .schedule-page .panel { padding: 0 0 18px; border: 0; break-inside: avoid; }
   .schedule-columns { display: block; }
 }
+.schedule-picker-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
+.schedule-picker-summary p { margin: 0; }
+.schedule-picker-summary .pagination { margin: 0 0 0 auto; gap: var(--space-2); }
+.schedule-picker-secondary { display: flex; flex-wrap: wrap; gap: 0 var(--space-1); margin-top: var(--space-1); color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }

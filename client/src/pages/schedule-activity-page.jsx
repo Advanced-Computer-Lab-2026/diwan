@@ -97,7 +97,14 @@ export default function ScheduleActivityPage() {
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && (
             <>
-              <p className="muted" role="status">{data.total} {data.total === 1 ? 'activity' : 'activities'}.</p>
+              <div className="data-table-summary">
+                <p className="muted" role="status">{data.total} {data.total === 1 ? 'activity' : 'activities'}.</p>
+                <nav className="pagination" aria-label="Schedule activity pages">
+                  <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
+                  <span>Page {data.page} of {pageCount}</span>
+                  <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
+                </nav>
+              </div>
               <DataTable
                 columns={COLUMNS}
                 rows={data.items}
@@ -105,11 +112,6 @@ export default function ScheduleActivityPage() {
                 emptyTitle={isFiltered ? 'No schedule activity matches these filters' : 'No schedule activity yet'}
                 emptyDescription={isFiltered ? 'Try a different search or clear the filters.' : 'Schedule processing and reopening actions will appear here.'}
               />
-              <nav className="pagination" aria-label="Schedule activity pages">
-                <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
-                <span>Page {data.page} of {pageCount}</span>
-                <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
-              </nav>
             </>
           )}
         </ResourceState>

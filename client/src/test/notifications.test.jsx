@@ -130,7 +130,8 @@ describe('notifications page', () => {
     fireEvent.click(next);
     expect(await screen.findByRole('heading', { name: 'All caught up' })).toHaveFocus();
     fireEvent.click(screen.getByRole('button', { name: 'All', exact: true }));
-    expect(screen.getAllByRole('listitem')).toHaveLength(3);
+    // Only the notifications on the page, not the top-bar breadcrumb
+    expect(within(screen.getByRole('main')).getAllByRole('listitem')).toHaveLength(3);
   });
 
   it('shows the plural unread count for several new items', async () => {

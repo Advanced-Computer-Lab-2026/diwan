@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Link, useParams, useSearchParams } from 'react-router-dom';
 import { Download } from 'lucide-react';
 import { PageHeading } from '../components/page-heading.jsx';
+import { useBackLink, useLinkFromHere } from '../hooks/use-back-link.js';
 import { ResourceState } from '../components/resource-state.jsx';
 import { TranscriptYear } from '../components/transcript-year.jsx';
 import { useAuth } from '../context/auth-context.jsx';
@@ -14,10 +15,11 @@ import {
 } from '../utils/transcript.js';
 import '../styles/transcript.css';
 
-function CourseTable({ courses, columns }) {
+// Long lists scroll inside their own section, with the column headings kept in view
+function CourseTable({ courses, columns, label }) {
   if (courses.length === 0) return <p>None.</p>;
   return (
-    <div className="table-scroll" role="region" tabIndex={0}>
+    <div className="table-scroll academic-history-scroll" role="region" aria-label={label} tabIndex={0}>
       <table>
         <thead><tr>{columns.map((column) => <th key={column.key}>{column.label}</th>)}</tr></thead>
         <tbody>{courses.map((course) => <tr key={course.id + (course.season ?? '') + (course.academicYear ?? '')}>
@@ -38,6 +40,11 @@ export default function AcademicHistoryPage({ transcript = false }) {
   const [downloadError, setDownloadError] = useState('');
   const base = `/academic-history/${encodeURIComponent(studentId)}`;
   const staff = ['advisor', 'coordinator'].includes(user.role);
+  const fromHere = useLinkFromHere();
+  const back = useBackLink(
+    transcript ? withResultsUrl(base, returnTo) : staff ? returnTo : '/',
+    transcript ? 'Back to academic history' : staff ? 'Back to student results' : 'Back to overview',
+  );
   const student = data?.student;
   const selectedYear = data?.transcripts?.some((item) => item.academicYear === year)
     ? year
@@ -80,13 +87,13 @@ export default function AcademicHistoryPage({ transcript = false }) {
       description={transcript
         ? 'Every Winter, Spring, Summer and makeup result for one study year, with semester and cumulative GPA.'
         : 'Completed courses, courses being taken now, and courses still to pass.'}
-      backTo={transcript ? withResultsUrl(base, returnTo) : staff ? returnTo : '/'}
-      backLabel={transcript ? 'Back to academic history' : staff ? 'Back to student results' : 'Back to overview'}
+      backTo={back.backTo}
+      backLabel={back.backLabel}
       actions={!transcript && data ? <>
-        <Link className="button button-primary" to={withResultsUrl(`${base}/transcript`, returnTo)}>View transcript</Link>
+        <Link className="button button-primary" to={fromHere(withResultsUrl(`${base}/transcript`, returnTo))}>View transcript</Link>
         {staff && <>
-          <Link className="button button-secondary" to={withResultsUrl(`/scheduling-preferences/${encodeURIComponent(studentId)}`, returnTo)}>Scheduling preferences</Link>
-          <Link className="button button-secondary" to={withResultsUrl(`/mandatory-courses/${encodeURIComponent(studentId)}`, returnTo)}>Mandatory courses</Link>
+          <Link className="button button-secondary" to={fromHere(withResultsUrl(`/scheduling-preferences/${encodeURIComponent(studentId)}`, returnTo))}>Scheduling preferences</Link>
+          <Link className="button button-secondary" to={fromHere(withResultsUrl(`/mandatory-courses/${encodeURIComponent(studentId)}`, returnTo))}>Mandatory courses</Link>
         </>}
       </> : transcript && selectedTranscript ? <button className="button button-primary" type="button" onClick={handleDownload}><Download size={16} aria-hidden="true" />Download PDF</button> : null} />
     <ResourceState status={status} error={error} onRetry={retry}>
@@ -121,7 +128,7 @@ export default function AcademicHistoryPage({ transcript = false }) {
           <section className="panel" aria-labelledby="completed-heading">
             <h2 id="completed-heading">Completed courses</h2>
             <p className="muted">Passed and failed courses, with their grades. A failed course is also listed under remaining until it is passed.</p>
-            <CourseTable courses={data.completed} columns={[
+            <CourseTable label="Completed courses table" courses={data.completed} columns={[
               { key: 'code', label: 'Code', render: (course) => course.code },
               { key: 'name', label: 'Course', render: (course) => course.name },
               { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },
@@ -132,7 +139,7 @@ export default function AcademicHistoryPage({ transcript = false }) {
           </section>
           <section className="panel" aria-labelledby="current-heading">
             <h2 id="current-heading">Current courses</h2>
-            <CourseTable courses={data.current} columns={[
+            <CourseTable label="Current courses table" courses={data.current} columns={[
               { key: 'code', label: 'Code', render: (course) => course.code },
               { key: 'name', label: 'Course', render: (course) => course.name },
               { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },
@@ -142,7 +149,7 @@ export default function AcademicHistoryPage({ transcript = false }) {
           <section className="panel" aria-labelledby="remaining-heading">
             <h2 id="remaining-heading">Remaining courses</h2>
             <p className="muted">Catalogue courses for this major that are not passed and are not being taken now.</p>
-            <CourseTable courses={data.remaining} columns={[
+            <CourseTable label="Remaining courses table" courses={data.remaining} columns={[
               { key: 'code', label: 'Code', render: (course) => course.code },
               { key: 'name', label: 'Course', render: (course) => course.name },
               { key: 'creditHours', label: 'Credit hours', render: (course) => course.creditHours },

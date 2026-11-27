@@ -52,7 +52,7 @@ export default function TermsPage() {
       {message && <div className="notice" role="status">{message}</div>}
       <section className="panel">
         <ResourceState status={state.status} error={state.error} onRetry={loadTerms}>
-          <DataTable columns={columns} rows={state.terms} caption="Academic terms" emptyTitle="No academic terms yet" emptyDescription="Add the first academic term here." />
+          <DataTable columns={columns} rows={state.terms} rowTo={(term) => `/terms/${term.id}`} caption="Academic terms" emptyTitle="No academic terms yet" emptyDescription="Add the first academic term here." />
         </ResourceState>
       </section>
     </div>

@@ -195,6 +195,13 @@ export default function WorkflowDashboardPage() {
                   })}
                 </div>
               )}
+              <div className="data-table-summary">
+                <nav className="pagination" aria-label="Pending work pages">
+                  <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
+                  <span>Page {data.page} of {pageCount}</span>
+                  <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
+                </nav>
+              </div>
               {rows.length === 0 ? (
                 <DataTable
                   columns={columns}
@@ -211,14 +218,10 @@ export default function WorkflowDashboardPage() {
                   columns={columns}
                   rows={rows}
                   rowKey="studentId"
+                  rowTo={(row) => `/students/${encodeURIComponent(row.studentId)}?${new URLSearchParams({ returnTo: `/workflow-dashboard?${returnParams}` })}`}
                   caption="Pending work"
                 />
               )}
-              <nav className="pagination" aria-label="Pending work pages">
-                <button type="button" className="button button-secondary" disabled={data.page <= 1} onClick={() => change('page', String(data.page - 1))}>Previous page</button>
-                <span>Page {data.page} of {pageCount}</span>
-                <button type="button" className="button button-secondary" disabled={data.page >= pageCount} onClick={() => change('page', String(data.page + 1))}>Next page</button>
-              </nav>
             </>
           )}
         </ResourceState>

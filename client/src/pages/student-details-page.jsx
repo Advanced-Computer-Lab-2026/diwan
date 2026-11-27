@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Link, useParams, useSearchParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { usePendingWorkBackLink } from '../hooks/use-pending-work-back-link.js';
 import { useResource } from '../hooks/use-resource.js';
-import { advisorLabel, cairoTimestamp, getStudent, safeResultsUrl, withResultsUrl } from '../services/student-service.js';
+import { advisorLabel, cairoTimestamp, getStudent, safeResultsUrl } from '../services/student-service.js';
 import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
 import BachelorProjectPanel from '../components/bachelor-project-panel.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
@@ -14,6 +14,7 @@ import SavedDraftsPanel from '../components/saved-drafts-panel.jsx';
 import AdvisingDetailsPanel from '../components/advising-details-panel.jsx';
 import ScheduleActivityPanel from '../components/schedule-activity-panel.jsx';
 import SemesterGpaPanel from '../components/semester-gpa-panel.jsx';
+import StudentPagesPanel from '../components/student-pages-panel.jsx';
 import { formatAdvisingReasons } from '../utils/format.js';
 
 
@@ -63,12 +64,9 @@ export default function StudentDetailsPage() {
     'Source term': data.term ? `${data.term.season} ${data.term.academicYear}` : 'Not available',
   } : {};
   // Req 123: Coordinators and Administrators see the student's schedule activity at the end of the page.
-  // The Coordinator has other panels above it, so a button jumps down to it.
+  // The Coordinator has other panels above it, so the Student pages panel has a button that jumps down to it.
   const canSeeActivity = ['coordinator', 'administrator'].includes(user.role) && isAdvisingStudent;
-  const activityLink = user.role === 'coordinator' && isAdvisingStudent && <button className="button button-secondary" type="button" onClick={() => document.getElementById('schedule-activity')?.scrollIntoView({ behavior: 'smooth', block: 'start' })}>Schedule activity</button>;
-  const actions = ['advisor', 'coordinator'].includes(user.role) && isAdvisingStudent
-    ? <><Link className="button button-primary" to={withResultsUrl(`/academic-history/${encodeURIComponent(student.studentId)}`, returnTo)}>Academic history</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/schedule`, returnTo)}>Weekly schedule</Link><Link className="button button-secondary" to={withResultsUrl(`/mandatory-courses/${encodeURIComponent(student.studentId)}`, returnTo)}>Mandatory courses</Link><Link className="button button-secondary" to={withResultsUrl(`/eligible-courses/${encodeURIComponent(student.studentId)}`, returnTo)}>Eligible courses</Link><Link className="button button-secondary" to={withResultsUrl(`/students/${encodeURIComponent(student.studentId)}/advising-schedule`, returnTo)}>Draft schedule</Link>{activityLink}{user.role === 'advisor' && <Link className="button button-secondary" to={`/students/${encodeURIComponent(student.studentId)}/exit-exam-requests/new`}>Request exit exam</Link>}{user.role === 'advisor' && <Link className="button button-secondary" to={`/students/${encodeURIComponent(student.studentId)}/graduation-plan`}>Graduation plan</Link>}</>
-    : user.role === 'administrator' && student ? <button className={`button ${isActive ? 'button-danger' : 'button-secondary'}`} type="button" disabled={saving} onClick={() => { setDialogError(null); setConfirming(true); }}>{isActive ? 'Deactivate account' : 'Activate account'}</button> : null;
+  const actions = user.role === 'administrator' && student ? <button className={`button ${isActive ? 'button-danger' : 'button-secondary'}`} type="button" disabled={saving} onClick={() => { setDialogError(null); setConfirming(true); }}>{isActive ? 'Deactivate account' : 'Activate account'}</button> : null;
   return <section className="page-stack" aria-label="Student details">
     <PageHeading eyebrow="Workspace" title={user.role === 'advisor' ? 'Advising details' : 'Student details'} description={canAdvise ? 'Review academic and advising information and manage bachelor-project selection for eligible students.' : user.role === 'administrator' ? 'Student information and account access. Academic history is retained when an account is deactivated.' : 'General student information. Read-only.'} backTo={returnTo} backLabel="Back to student results" {...pendingWorkBack} actions={actions} />
     <ConfirmationDialog open={confirming && Boolean(student)} title={isActive ? 'Deactivate account?' : 'Activate account?'} confirmLabel={isActive ? 'Deactivate account' : 'Activate account'} tone={isActive ? 'danger' : 'primary'} busy={saving} error={dialogError} onCancel={() => setConfirming(false)} onConfirm={changeStatus}>
@@ -76,6 +74,7 @@ export default function StudentDetailsPage() {
     </ConfirmationDialog>
     <ResourceState status={status} error={error} onRetry={retry}>
       {student && <><section className="panel"><h2>{student.fullName}</h2><dl className="detail-grid student-details">{Object.entries(details).map(([label, value]) => <div className="detail-item" key={label}><dt className="detail-label">{label}</dt><dd className="detail-value">{value}</dd></div>)}</dl></section>
+        {canAdvise && <StudentPagesPanel user={user} studentId={student.studentId} returnTo={returnTo} />}
         {['advisor', 'coordinator'].includes(user.role) && student.studentType === 'Advising' && <SchedulingPreferencesPanel studentId={student.studentId} />}
         {canAdvise && <BachelorProjectPanel key={student.studentId} studentId={student.studentId} onSaved={() => setDraftRefresh((current) => current + 1)} />}
         {canAdvise && <SavedDraftsPanel key={`saved-drafts:${student.studentId}:${draftRefresh}`} studentId={student.studentId} returnTo={returnTo} />}

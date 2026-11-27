@@ -4,6 +4,7 @@ import { Link, useParams } from 'react-router-dom';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
+import { useBackLink } from '../hooks/use-back-link.js';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import UnsavedChangesGuard from '../components/unsaved-changes-guard.jsx';
@@ -42,7 +43,7 @@ export default function GraduationPlanFormPage() {
   const unassignedCount = (options?.remaining ?? []).filter(({ id }) => !current[id] && id !== options.exitExamCourseId).length;
   const issues = options?.issues ?? [];
   const generalIssues = issues.filter((issue) => !remainingIds.has(issue.courseId));
-  const backTo = `/students/${encodeURIComponent(studentId)}`;
+  const { backTo, backLabel } = useBackLink(`/students/${encodeURIComponent(studentId)}`, 'Back to student');
   // History is newest first; the latest return/accept is the first decision entry
   const lastDecision = plan?.history.find((entry) => entry.action === 'Rejected' || entry.action === 'Accepted');
 
@@ -124,7 +125,7 @@ export default function GraduationPlanFormPage() {
         title={options ? `Graduation plan for ${options.student.fullName}` : 'Graduation plan'}
         description="Assign every remaining course to the next Winter, Spring or Summer term, respecting offering seasons, prerequisites and each term's credit-hour limit."
         backTo={backTo}
-        backLabel="Back to student"
+        backLabel={backLabel}
         actions={plan && plan.status !== 'Draft' && (
           <Link className="button button-secondary" to={`/graduation-plans/${plan.id}`}>Open submitted plan<ArrowRight size={16} aria-hidden="true" /></Link>
         )}
@@ -136,6 +137,13 @@ export default function GraduationPlanFormPage() {
         )}
         {options && (
           <>
+            {/* Shown first, so the reason a draft cannot be submitted is seen before the plan */}
+            {plan?.status === 'Draft' && generalIssues.length > 0 && (
+              <div className="graduation-plan-issues graduation-plan-issues-top" role="note" aria-label="Submission issues">
+                <h3>{dirty ? 'Issues at last save' : 'Before you can submit'}</h3>
+                <ul>{generalIssues.map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>
+              </div>
+            )}
             <section className="panel">
               <div className="panel-header"><h2>Credit hours per term</h2>{plan ? <StatusBadge status={plan.status} /> : <StatusBadge status="Not Started" />}</div>
               <dl className="metric-grid">
@@ -161,12 +169,6 @@ export default function GraduationPlanFormPage() {
                 emptyTitle="No remaining courses"
                 emptyDescription="This student has passed or is taking every course in their study plan."
               />
-              {plan?.status === 'Draft' && generalIssues.length > 0 && (
-                <div className="graduation-plan-issues">
-                  <h3>{dirty ? 'Issues at last save' : 'Before you can submit'}</h3>
-                  <ul>{generalIssues.map((issue) => <li key={issue.message}>{issue.message}</li>)}</ul>
-                </div>
-              )}
               {editable && (
                 <div className="course-form-actions">
                   {plan && <button className="button button-secondary" type="button" disabled={saving} onClick={() => setConfirming('delete')}><Trash2 size={16} aria-hidden="true" />Delete draft</button>}
@@ -175,6 +177,7 @@ export default function GraduationPlanFormPage() {
                 </div>
               )}
               {editable && dirty && <p className="muted">Save the draft to check the updated course assignments before submitting.</p>}
+              {editable && !dirty && plan && options.issues.length > 0 && <p className="muted">Fix the issues listed at the top of the page to submit the plan.</p>}
             </section>
           </>
         )}

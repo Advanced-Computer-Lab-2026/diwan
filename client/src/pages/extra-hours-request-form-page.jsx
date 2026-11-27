@@ -5,6 +5,7 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { NoteField } from '../components/note-field.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
+import { useBackLink } from '../hooks/use-back-link.js';
 import { ResourceState } from '../components/resource-state.jsx';
 import UnsavedChangesGuard from '../components/unsaved-changes-guard.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
@@ -90,7 +91,7 @@ export default function ExtraHoursRequestFormPage() {
     { key: 'price', label: 'Price per hour', render: (course) => formatEgp(course.pricePerHour) },
   ];
 
-  const backTo = `/students/${encodeURIComponent(studentId)}/advising-schedule`;
+  const { backTo, backLabel } = useBackLink(`/students/${encodeURIComponent(studentId)}/advising-schedule`, 'Back to draft schedule');
 
   return (
     <section className="page-stack" aria-label="New extra-hours request">
@@ -100,7 +101,7 @@ export default function ExtraHoursRequestFormPage() {
         title={options ? `Request extra hours for ${options.student.fullName}` : 'Request extra hours'}
         description="Probation students cannot receive extra hours. Others may go at most 3 hours above the standard allowance, or up to 34 total hours once their graduation plan is accepted."
         backTo={backTo}
-        backLabel="Back to draft schedule"
+        backLabel={backLabel}
       />
       <ResourceState status={status} error={error} onRetry={retry}>
         {options && (

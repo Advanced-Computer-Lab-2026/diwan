@@ -10,3 +10,20 @@
 .app-shell.is-peeking .brand-link { padding: 31px 26px; }
 .app-shell.is-peeking .primary-navigation { padding: 0 15px; }
 .app-shell.is-peeking .nav-link { justify-content: flex-start; padding: 11px 13px; }
+
+/* Sidebar opens and closes with a short slide instead of jumping */
+.app-shell { transition: grid-template-columns .2s ease; }
+.app-shell .sidebar { overflow-x: hidden; transition: width .2s ease, box-shadow .2s ease; }
+.app-shell.is-collapsed:not(.is-peeking) .sidebar { width: 80px; }
+.app-shell .nav-link span, .app-shell .nav-section { white-space: nowrap; }
+
+/* Top-bar breadcrumb: every part above the current page links one level up */
+.app-shell .app-shell-breadcrumb { min-width: 0; }
+.app-shell .app-shell-breadcrumb ol { display: flex; align-items: center; gap: var(--space-1); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.app-shell .app-shell-breadcrumb li { display: flex; align-items: center; gap: var(--space-1); min-width: 0; white-space: nowrap; }
+.app-shell .app-shell-breadcrumb a { color: var(--muted); text-decoration: none; }
+.app-shell .app-shell-breadcrumb a:hover, .app-shell .app-shell-breadcrumb a:focus-visible { color: var(--teal); text-decoration: underline; }
+.app-shell .app-shell-breadcrumb li:last-child { overflow: hidden; }
+.app-shell .app-shell-breadcrumb strong { overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 850px) { .app-shell .app-shell-breadcrumb li:not(:nth-last-child(-n+2)) { display: none; } }
+@media (max-width: 600px) { .app-shell .app-shell-breadcrumb li:not(:last-child) { display: none; } }

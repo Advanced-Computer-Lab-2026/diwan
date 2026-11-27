@@ -149,7 +149,7 @@ export default function CoursesPage() {
           onClear={() => changeFilters(EMPTY_FILTERS)}
         />
         <ResourceState status={state.status} error={state.error} onRetry={loadCourses}>
-          <DataTable columns={columns} rows={state.courses} caption="Course catalogue" emptyTitle="No courses match these filters" emptyDescription="Try a different search or clear the filters." />
+          <DataTable columns={columns} rows={state.courses} rowTo={(course) => `/catalogue/${course.id}`} caption="Course catalogue" emptyTitle="No courses match these filters" emptyDescription="Try a different search or clear the filters." />
           {state.total > 0 && (
             <nav className="course-pagination" aria-label="Catalogue pages">
               <p className="muted">Showing {(page - 1) * PAGE_SIZE + 1}-{Math.min(page * PAGE_SIZE, state.total)} of {state.total}</p>

@@ -85,6 +85,7 @@ export default function MyPaymentsPage() {
                 caption="Payment and deferred-charge history"
                 columns={RECORD_COLUMNS}
                 rows={payments.data.items}
+                rowTo={(row) => `/my-payments/${row.id}`}
                 emptyTitle="No payments yet"
                 emptyDescription="A record appears here when you pay or defer approved extra hours."
               />
