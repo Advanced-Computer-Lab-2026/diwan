@@ -1,3 +1,5 @@
+import { isExtraHoursPayable } from './extra-hours-activation.js';
+
 export const awaitingRequestDto = (type, label, status, date, id) => ({
   ...(id ? { id: String(id) } : {}),
   type,
@@ -38,11 +40,11 @@ export const buildAwaitingRequests = ({
   for (const request of extraHours) {
     if (request.status === 'Pending') {
       awaiting.push(awaitingRequestDto('Extra-hours approval', 'Pending extra-hours request', 'Pending', request.createdAt, request._id));
-    } else if (request.status === 'Approved' && request.settlementStatus === 'Awaiting Payment Choice') {
+    } else if (isExtraHoursPayable(request)) {
       awaiting.push(awaitingRequestDto(
         'Extra-hours payment',
         'Extra-hours payment choice',
-        'Awaiting Payment Choice',
+        request.settlementStatus,
         request.decidedAt ?? request.updatedAt ?? request.createdAt,
         request._id,
       ));

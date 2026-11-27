@@ -59,7 +59,9 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
   const swapStudentIds = await Student.find({ studentType: 'Normal' }).distinct('_id');
   await SwapRequest.deleteMany({});
   await StudentWorkflowEvent.deleteMany({ scope: 'swap' });
+  const participants = await Student.find({ studentId: { $in: swapPlacements.flatMap(({ students }) => students) } }).distinct('_id');
   await Notification.deleteMany({ userId: { $in: swapStudentIds }, message: SWAP_MESSAGE });
+  await Notification.deleteMany({ userId: { $in: participants }, link: schedulePage(termId), message: /^You were (assigned to|moved from)/ });
 
   for (const { tutorialGroup, students } of swapPlacements) {
     const template = templateByGroup.get(tutorialGroup);
@@ -72,6 +74,16 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
   const studentsIn = async (group) => (await StudentSchedule.find({ termId, templateId: templateByGroup.get(group)._id, status: 'Processed' })
     .select('studentId').lean()).map(({ studentId }) => studentId);
 
+  const term = await AcademicTerm.findById(termId).lean();
+  const ordered = [...swapRequests].sort((a, b) => b.daysAgo - a.daysAgo);
+  for (const placement of swapPlacements) {
+    for (const studentId of placement.students) {
+      const first = ordered.find((row) => row.studentId === studentId || row.completedBy === studentId);
+      const group = first?.studentId === studentId ? first.currentGroup : first?.completedGroup ?? placement.tutorialGroup;
+      const assignedAt = new Date(Math.min(term.termStart.getTime(), Date.now() - ((first?.daysAgo ?? 0) + 1) * DAY));
+      notify((await findStudent(studentId))._id, MESSAGES.studyGroupAssigned({ group: templateByGroup.get(group) }), schedulePage(termId), assignedAt);
+    }
+  }
   for (const { studentId, currentGroup, desiredGroups, status, completedBy, completedGroup, daysAgo = 0 } of swapRequests) {
     const student = await findStudent(studentId);
     const createdAt = new Date(Date.now() - daysAgo * DAY);
@@ -94,7 +106,7 @@ const seedSwapScenarios = async ({ termId, templateByGroup }) => {
       updatedAt: closedAt ?? createdAt,
     }], { timestamps: false });
 
-    const event = { termId, scope: 'swap', referenceId: String(request._id) };
+    const event = { termId, scope: 'swap', referenceId: String(request._id), createdAt: closedAt ?? createdAt };
     await StudentWorkflowEvent.create({ ...event, studentId: student._id, state: status });
     if (completer) {
       await StudentWorkflowEvent.create({ ...event, studentId: completer._id, state: 'Completed' });

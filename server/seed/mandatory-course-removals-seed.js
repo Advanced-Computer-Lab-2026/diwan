@@ -16,7 +16,9 @@ export const seedMandatoryCourseRemovals = async ({ coordinatorId }) => {
     const course = await Course.findOne({ code: courseCode }).select('_id').lean();
     if (!course) throw new Error(`Mandatory-course removals: no course ${courseCode}`);
     const decided = status !== 'Pending';
-    const removal = await MandatoryCourseRemoval.create({
+    const createdAt = new Date(Date.now() - (decided ? 10 : 1) * 86400000);
+    const decidedAt = decided ? new Date(createdAt.getTime() + 3600000) : null;
+    const [removal] = await MandatoryCourseRemoval.insertMany([{
       ...request,
       status,
       responseNote,
@@ -25,10 +27,10 @@ export const seedMandatoryCourseRemovals = async ({ coordinatorId }) => {
       courseId: course._id,
       requestedBy: student.advisorId,
       decidedBy: decided ? coordinatorId : null,
-      decidedAt: decided ? new Date() : null,
-    });
+      createdAt, updatedAt: decidedAt ?? createdAt, decidedAt,
+    }], { timestamps: false });
     await StudentWorkflowEvent.create({
-      studentId: student._id, termId: term._id, scope: 'approval', referenceId: String(removal._id), state: decided ? 'Resolved' : 'Pending',
+      studentId: student._id, termId: term._id, scope: 'approval', referenceId: String(removal._id), state: decided ? 'Resolved' : 'Pending', createdAt: decidedAt ?? createdAt,
     });
   }
   return `Seeded ${mandatoryCourseRemovals.length} mandatory-course removal requests`;

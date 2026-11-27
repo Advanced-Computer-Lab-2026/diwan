@@ -40,6 +40,28 @@ export const offerings = [
       { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Thursday', '13:45', '15:15', 'C6.204')] },
     ],
   },
+  ...[
+    ['DE 404', 'Thursday', 'H20'],
+    ['CSIS 402', 'Wednesday', 'H21'],
+    ['ELCT 401', 'Tuesday', 'H22'],
+  ].map(([code, day, room]) => ({
+    code, instructorEmail: 'amr.fathy@guc.edu.eg',
+    eligibleGroups: [{ major: 'CS', semester: 4 }, { major: 'DMET', semester: 4 }],
+    slots: [
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 100, sessions: [at(day, '08:15', '09:45', room)] },
+      { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at(day, '10:00', '11:30', room)] },
+      ...(code === 'ELCT 401' ? [{ type: 'Lab', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: [at(day, '11:45', '13:15', room)] }] : []),
+    ],
+  })),
+  {
+    code: 'HUMA 1001',
+    instructorEmail: 'nadia.samir@guc.edu.eg',
+    eligibleGroups: [{ major: 'CS', semester: 10 }, { major: 'DMET', semester: 10 }],
+    slots: [
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: [at('Wednesday', '08:15', '09:45', 'H20')] },
+      { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Wednesday', '10:00', '11:30', 'C6.214')] },
+    ],
+  },
   // Bachelor companions for Dalia (req 60)
   {
     code: 'MNGT 601',
@@ -66,5 +88,5 @@ export const drafts = [
   { studentId: '61-13390', courses: [] },
   { studentId: '58-10654', courses: [] },
   // Dalia: bachelor project + one humanities and one core companion (req 60)
-  { studentId: '58-18204', courses: ['MNGT 601', 'CSEN 1001'], bachelorProject: true },
+  { studentId: '58-18204', courses: [], bachelorProject: true },
 ];

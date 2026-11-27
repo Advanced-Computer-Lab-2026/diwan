@@ -76,10 +76,11 @@ export const seedGraduationPlans = async ({ coordinatorId }) => {
       ...(submittedAt ? [{ action: 'Submitted', actor: createdBy, at: submittedAt }] : []),
       ...(decided ? [{ action: returned ? 'Rejected' : 'Accepted', actor: coordinatorId, note: responseNote, at: decidedAt }] : []),
     ];
-    await GraduationPlan.create({
+    await GraduationPlan.insertMany([{
       studentId: student._id, createdBy, entries, status, submittedAt, history, responseNote,
+      createdAt: daysAgo(submittedDaysAgo + 1), updatedAt: decidedAt ?? submittedAt ?? new Date(),
       decidedBy: decided ? coordinatorId : null, decidedAt,
-    });
+    }], { timestamps: false });
   }
   if (notAcceptable.length) {
     throw new Error(`Graduation plans: submitted plans fail the Accept rules: ${notAcceptable.join(', ')}`);

@@ -20,7 +20,8 @@ const findStudent = async (studentId) => {
 const createSchedule = async (schedule) => {
   const fullSlotId = await takeSeats(schedule.slotIds);
   if (fullSlotId) throw new Error(`Schedules: group ${fullSlotId} is full`);
-  await StudentSchedule.create(schedule);
+  const now = new Date();
+  await StudentSchedule.insertMany([{ createdAt: now, ...schedule, updatedAt: now }], { timestamps: false });
 };
 
 // Reqs 31-33: published offerings with their groups, a template and student schedules in the Winter term.
@@ -102,7 +103,12 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
       if (!slot) throw new Error(`Schedules: ${studentId}: no group ${label}`);
       return slot._id;
     });
-    await createSchedule({ studentId: student._id, termId: termDoc._id, slotIds, status });
+    const courseIds = created.filter(({ slotDocs }) => slotDocs.some((slot) => slotIds.some((id) => id.equals(slot._id))))
+      .map(({ course }) => course._id);
+    await createSchedule({
+      studentId: student._id, termId: termDoc._id, slotIds, courseIds, status,
+      createdAt: new Date(Date.now() - 30 * 86400000),
+    });
   }
 
   const slotCount = created.reduce((total, { slotDocs }) => total + slotDocs.length, 0);

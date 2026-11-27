@@ -4,9 +4,11 @@ import { execFile } from 'node:child_process';
 import { once } from 'node:events';
 import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import jwt from 'jsonwebtoken';
+import { readFile } from 'node:fs/promises';
 import mongoose from 'mongoose';
 import { MongoMemoryServer } from 'mongodb-memory-server';
+import { findInstructorClashes, findSessionClash } from '../utils/slot-clash.js';
+import { dueReminder } from '../utils/advising-reminders.js';
 import { MESSAGES } from '../utils/notification-messages.js';
 
 const run = promisify(execFile);
@@ -95,11 +97,115 @@ test('seeded notifications open their records', { timeout: 180000 }, async (t) =
   const missing = Object.entries(TYPE_PATTERNS).filter(([, pattern]) => !messages.some((message) => pattern.test(message))).map(([type]) => type);
   assert.deepEqual(missing, [], 'every notification type is seeded');
 
-  const demoAccounts = ['64-11872', '64-18105', 'rania.fouad@guc.edu.eg', 'tarek.hosny@guc.edu.eg'];
-  for (const account of demoAccounts) {
-    const user = await User.findOne(account.includes('@') ? { email: account } : { studentId: account }).lean();
-    assert.ok(await Notification.exists({ userId: user._id }), `${account} has seeded notifications`);
+  const accounts = await User.find().lean();
+  const guide = await readFile(new URL('../../docs/demo-accounts.md', import.meta.url), 'utf8');
+  const primary = [...guide.split('## Primary logins')[1].split('Companions')[0].matchAll(/`([^`]+@[^\s`]+)`/g)]
+    .map((match) => match[1]);
+  assert.equal(primary.length, 5);
+  const cookies = new Map();
+  for (const user of accounts) {
+    const response = await fetch(base + '/auth/login', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: user.email, password: 'Seed-test-1' }),
+    });
+    assert.equal(response.status, user.isActive ? 200 : 403, user.email);
+    if (user.isActive) cookies.set(user.email, response.headers.get('set-cookie').split(';')[0]);
   }
+  const get = async (email, path) => {
+    const response = await fetch(base + path, { headers: { Cookie: cookies.get(email) } });
+    assert.equal(response.status, 200, `${email} ${path}`);
+    return response.json();
+  };
+  for (const email of primary) {
+    assert.ok(cookies.has(email), `guide login ${email}`);
+    assert.ok((await get(email, '/notifications')).notifications.length, `inbox ${email}`);
+  }
+
+  await t.test('only due reminders are claimed and no inbox entry is future dated', async () => {
+    assert.equal(await Notification.countDocuments({ createdAt: { $gt: new Date() } }), 0);
+    for (const claim of await mongoose.model('AdvisingReminder').find().populate('termId').lean()) {
+      assert.equal(claim.daysBefore, dueReminder(claim.termId.advisingDeadline)?.daysBefore);
+    }
+  });
+
+  await t.test('transcripts, weekly schedules and completed hours agree', async () => {
+    const winter = await mongoose.model('AcademicTerm').findOne({ season: 'Winter' }).sort({ termStart: 1 }).lean();
+    for (const user of accounts.filter((item) => item.isActive && item.studentType === 'Advising')) {
+      const history = await get(user.email, `/academic-history/${user.studentId}`);
+      const passed = new Map(history.completed.filter((row) => row.result === 'passed').map((row) => [row.code, row.creditHours]));
+      assert.equal(history.student.completedHours, [...passed.values()].reduce((sum, n) => sum + n, 0), user.email);
+      const schedule = await mongoose.model('StudentSchedule').findOne({ studentId: user._id, termId: winter._id }).lean();
+      if (!schedule) continue;
+      const weekly = await get(user.email, `/schedules/me?termId=${winter._id}`);
+      assert.deepEqual(weekly.courses.map((row) => row.code).sort(), history.current.map((row) => row.code).sort(), user.email);
+      for (const request of (await get(user.email, '/slot-change-requests/me')).items.filter((row) => row.termId === String(winter._id))) {
+        if (request.status === 'Approved') {
+          assert.ok(schedule.slotIds.some((id) => id.equals(request.replacementSlotId)), request.id);
+          assert.ok(!schedule.slotIds.some((id) => id.equals(request.currentSlotId)), request.id);
+        } else if (request.status === 'Pending') {
+          assert.equal(weekly.status, 'Ready for Student Review', request.id);
+          assert.ok(schedule.slotIds.some((id) => id.equals(request.currentSlotId)), request.id);
+        }
+      }
+    }
+    for (const slot of await mongoose.model('Slot').find().lean()) {
+      assert.equal(slot.assignedCount, await mongoose.model('StudentSchedule').countDocuments({ slotIds: slot._id }));
+      assert.ok(slot.assignedCount <= slot.maxCapacity);
+    }
+  });
+
+  await t.test('offerings use catalogue seasons and rooms and lecturers are free', async () => {
+    for (const term of await mongoose.model('AcademicTerm').find().lean()) {
+      const offerings = await mongoose.model('CourseOffering').find({ termId: term._id }).populate('courseId').lean();
+      const slots = await mongoose.model('Slot').find({ offeringId: { $in: offerings.map((row) => row._id) } }).lean();
+      for (const row of offerings) {
+        assert.ok(row.courseId.offeringSeasons.includes(term.season), `${row.courseId.code} in ${term.season}`);
+      }
+      for (const [index, slot] of slots.entries()) {
+        assert.ok(slots.slice(index + 1).every((other) => !findSessionClash(slot, other)), `room clash for ${slot._id}`);
+      }
+      assert.deepEqual(findInstructorClashes(offerings.map((row) => ({
+        ...row, code: row.courseId.code, slots: slots.filter((slot) => slot.offeringId.equals(row._id)),
+      }))), []);
+    }
+  });
+
+  await t.test('student receipts, staff financial records, requests and wallet postings reconcile', async () => {
+    for (const user of accounts.filter((item) => item.isActive && item.studentType === 'Advising')) {
+      const { items: records } = await get(user.email, '/payments/me');
+      const { items: requests } = await get(user.email, '/extra-hours-requests/me');
+      const { balance, transactions } = await get(user.email, '/wallet');
+      const expectedWallet = [];
+      for (const record of records) {
+        const request = requests.find((row) => row.id === record.request.id);
+        assert.ok(request && request.totalCost === record.amount, record.reference);
+        assert.equal(record.student.studentId, user.studentId);
+        assert.equal(record.request.settlementStatus, request.settlementStatus);
+        assert.equal(request.settlementStatus, ['Pending', 'Cancelled'].includes(record.status) && record.kind === 'Payment'
+          ? 'Awaiting Payment Choice' : record.status);
+        assert.ok(request.createdAt <= request.decidedAt && request.decidedAt <= record.date, record.reference);
+        for (const email of ['mona.abdelrahman@guc.edu.eg', 'tarek.hosny@guc.edu.eg']) {
+          assert.deepEqual((await get(email, `/financial-records/${record.id}`)).record, record);
+        }
+        const draft = await mongoose.model('StudentSchedule').findOne({ studentId: user._id, termId:
+          (await mongoose.model('ExtraHoursRequest').findById(request.id)).termId }).lean();
+        if (['Paid', 'Deferred to Next Installment'].includes(record.status)) {
+          assert.ok(request.courses.every((course) => draft.courseIds.some((id) => id.equals(course.id))), record.reference);
+        }
+        if (record.method === 'Wallet') expectedWallet.push(['debit', record.amount, record.reference, record.date]);
+        if (record.status === 'Refunded') expectedWallet.push(['credit', record.amount, record.reference, record.reversal.decidedAt]);
+      }
+      assert.equal(transactions.length, expectedWallet.length, user.email);
+      let running = 0;
+      for (const row of transactions.reverse()) {
+        assert.ok(expectedWallet.some(([type, amount, ref, date]) =>
+          row.type === type && row.amount === amount && row.reference.includes(ref) && row.createdAt === date), row.reference);
+        running += row.type === 'credit' ? row.amount : -row.amount;
+        assert.equal(row.balanceAfter, running);
+      }
+      assert.equal(balance, running, user.email);
+    }
+  });
 
   // Mohamed Asser's notifications tell his story in order: first group, expired request, completed swap, open swaps
   const asser = await User.findOne({ studentId: '64-18105' }).lean();
@@ -109,16 +215,42 @@ test('seeded notifications open their records', { timeout: 180000 }, async (t) =
   assert.match(story[2], /^Your whole-schedule swap is complete\. You are now in CS semester 5, Group 2 · Tutorial 22/);
   assert.ok(story.slice(3).every((message) => /^A whole-schedule swap into your group/.test(message)), story.join(' | '));
 
-  const problems = [];
-  for (const notification of await Notification.find({ link: { $ne: null } }).populate('userId').lean()) {
-    const { api, contains, nonEmpty } = apiFor(notification);
-    const token = jwt.sign({ id: notification.userId._id }, process.env.JWT_SECRET);
-    const response = await fetch(base + api, { headers: { Cookie: `token=${token}` } });
-    const body = await response.json().catch(() => ({}));
-    // Req 82: a reopened schedule is hidden again, and the page says so
-    const hiddenReopened = response.status === 404 && /not ready yet/.test(body.message ?? '');
-    const opens = response.status === 200 && (!contains || JSON.stringify(body).includes(contains)) && (!nonEmpty || body.items?.length > 0);
-    if (!opens && !hiddenReopened) problems.push(`${notification.userId.studentId ?? notification.userId.email} ${notification.link}: ${response.status}`);
-  }
-  assert.deepEqual(problems, []);
+  const checkLinks = async () => {
+    const problems = [];
+    for (const notification of await Notification.find({ link: { $ne: null } }).populate('userId').lean()) {
+      const { api, contains, nonEmpty } = apiFor(notification);
+      const response = await fetch(base + api, { headers: { Cookie: cookies.get(notification.userId.email) } });
+      const body = await response.json().catch(() => ({}));
+      // Req 82: a reopened schedule is hidden again, and the page says so
+      const linkedTerm = notification.link.startsWith('/schedule?') && new URLSearchParams(notification.link.split('?')[1]).get('termId');
+      const hiddenReopened = response.status === 404 && linkedTerm && /not ready yet/.test(body.message ?? '')
+        && await mongoose.model('StudentSchedule').exists({ studentId: notification.userId._id, termId: linkedTerm, status: 'Draft', 'reopenHistory.0': { $exists: true } });
+      if (api === '/slot-change-requests/me') {
+        const matchesMessage = body.items?.some((request) => {
+          const courseCode = request.currentSlot.course.code;
+          if (request.status === 'Withdrawn') return notification.message === MESSAGES.slotChangeWithdrawnByStudent({ courseCode }).message;
+          const slot = request.replacementSlot;
+          return ['Approved', 'Rejected'].includes(request.status) && notification.message === MESSAGES.slotChangeDecided({
+            courseCode, decision: request.status, responseNote: request.responseNote,
+            replacement: slot && `${slot.type} group ${slot.groupNumber}`,
+          }).message;
+        });
+        assert.ok(matchesMessage, notification.message);
+      }
+      const opens = response.status === 200 && (!contains || JSON.stringify(body).includes(contains)) && (!nonEmpty || body.items?.length > 0);
+      if (!opens && !hiddenReopened) problems.push(`${notification.userId.studentId ?? notification.userId.email} ${notification.link}: ${response.status}`);
+    }
+    assert.deepEqual(problems, []);
+  };
+  await t.test('every inbox link opens for its recipient on a fresh seed', checkLinks);
+  await t.test('partial resets rebuild staff links and preserve notification counts', async () => {
+    const before = await Notification.countDocuments();
+    for (const script of ['reset-schedule-lifecycle.js', 'reset-swap-requests.js']) {
+      await run('node', [`seed/${script}`], {
+        cwd: serverDir, env: { ...process.env, DOTENV_CONFIG_PATH: '/dev/null', NODE_ENV: 'test', SMTP_HOST: '' },
+      });
+    }
+    assert.equal(await Notification.countDocuments(), before);
+    await checkLinks();
+  });
 });

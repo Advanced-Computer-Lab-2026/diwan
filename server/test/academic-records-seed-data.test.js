@@ -14,7 +14,8 @@ test('academic record seed data is internally consistent', () => {
     assert.ok(student, `unknown advising student ${record.studentId}`);
     const course = coursesByCode.get(record.courseCode);
     assert.ok(course, `unknown course ${record.courseCode}`);
-    const plan = course.studyPlan.find(({ major }) => major === student.major);
+    const plan = student.major ? course.studyPlan.find(({ major }) => major === student.major)
+      : course.studyPlan.length === 2 && course.studyPlan[0];
     assert.ok(plan, `${record.courseCode} is not in ${student.major} study plan for ${record.studentId}`);
     if (record.result !== 'current') {
       assert.ok(plan.semester < student.currentSemester,

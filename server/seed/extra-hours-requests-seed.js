@@ -19,13 +19,16 @@ export const seedExtraHoursRequests = async ({ coordinatorId }) => {
     if (!course) throw new Error(`Extra-hours requests: no course ${courseCode}`);
     const isRepeated = Boolean(await AcademicRecord.exists({ studentId: student._id, courseId: course._id, result: { $in: ['failed', 'unattended'] } }));
     const decided = ['Approved', 'Rejected'].includes(status);
+    const submittedAt = new Date(Date.now() - (status === 'Pending' ? 1 : 23) * 86400000);
+    const resolvedAt = new Date(submittedAt.getTime() + 3600000);
+    const updatedAt = status === 'Pending' ? submittedAt : resolvedAt;
     const history = [
-      { status: 'Pending', actor: student.advisorId, note },
-      ...(status === 'Withdrawn' ? [{ status, actor: student.advisorId }] : []),
-      ...(decided ? [{ status, actor: coordinatorId, note: responseNote }] : []),
-      ...(status === 'Approved' ? [{ status: 'Awaiting Payment Choice' }] : []),
+      { status: 'Pending', actor: student.advisorId, note, at: submittedAt },
+      ...(status === 'Withdrawn' ? [{ status, actor: student.advisorId, at: resolvedAt }] : []),
+      ...(decided ? [{ status, actor: coordinatorId, note: responseNote, at: resolvedAt }] : []),
+      ...(status === 'Approved' ? [{ status: 'Awaiting Payment Choice', at: resolvedAt }] : []),
     ];
-    const request = await ExtraHoursRequest.create({
+    const [request] = await ExtraHoursRequest.insertMany([{
       studentId: student._id,
       termId: term._id,
       requestedBy: student.advisorId,
@@ -34,13 +37,14 @@ export const seedExtraHoursRequests = async ({ coordinatorId }) => {
       status,
       responseNote,
       decidedBy: decided ? coordinatorId : null,
-      decidedAt: decided ? new Date() : null,
+      decidedAt: decided ? resolvedAt : null, createdAt: submittedAt, updatedAt,
       settlementStatus: status === 'Approved' ? 'Awaiting Payment Choice' : null,
       history,
-    });
+    }], { timestamps: false });
     const base = { studentId: student._id, termId: term._id, referenceId: String(request._id) };
-    await StudentWorkflowEvent.create({ ...base, scope: 'approval', state: status === 'Pending' ? 'Pending' : 'Resolved' });
-    if (status === 'Approved') await StudentWorkflowEvent.create({ ...base, scope: 'paymentChoice', state: 'Awaiting Payment Choice' });
+    await StudentWorkflowEvent.create({ ...base, scope: 'approval', state: 'Pending', createdAt: submittedAt });
+    if (status !== 'Pending') await StudentWorkflowEvent.create({ ...base, scope: 'approval', state: 'Resolved', createdAt: resolvedAt });
+    if (status === 'Approved') await StudentWorkflowEvent.create({ ...base, scope: 'paymentChoice', state: 'Awaiting Payment Choice', createdAt: resolvedAt });
   }
   return `Seeded ${extraHoursRequests.length} extra-hours requests`;
 };

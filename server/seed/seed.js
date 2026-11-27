@@ -14,7 +14,7 @@ import '../models/schedule-template.js';
 import '../models/scheduling-preference.js';
 import '../models/slot.js';
 import '../models/student-schedule.js';
-import WalletTransaction from '../models/wallet-transaction.js';
+import '../models/wallet-transaction.js';
 import Admin from '../models/admin.js';
 import Advisor from '../models/advisor.js';
 import Coordinator from '../models/coordinator.js';
@@ -27,8 +27,7 @@ import { seedNotifications } from './notifications-seed.js';
 
 import { admin, coordinator, otherCoordinators, advisors, advisingStudents, normalStudents } from './data/users.js';
 import { courses } from './data/courses.js';
-import { academicRecords } from './data/academic-records.js';
-import { walletTransactions } from './data/wallet.js';
+import { academicRecords, completedHoursFor } from './data/academic-records.js';
 import { schedulingPreferences } from './data/scheduling-preferences.js';
 import { seedSchedules } from './schedules-seed.js';
 import { seedAdvisingSchedules } from './advising-schedules-seed.js';
@@ -139,6 +138,7 @@ const seed = async () => {
       return {
         ...student,
         studentType: 'Advising',
+        completedHours: completedHoursFor(student.studentId),
         passwordHash,
         advisorId,
         assignedBy: advisorId || previousAdvisorId ? coordinatorDoc._id : null,
@@ -191,27 +191,9 @@ const seed = async () => {
   );
   console.log(`Seeded academic records: ${JSON.stringify(recordsByResult)}`);
 
-  // 6. Wallet history (req 89). Keep a running balance, so balanceAfter and walletBalance always match
-  const balances = new Map();
-  const walletDocs = [];
-  for (const { studentEmail, type, amount, reference, date } of walletTransactions) {
-    const student = await Student.findOne({ email: studentEmail, studentType: 'Advising' });
-    if (!student) throw new Error(`Wallet: no advising student with email ${studentEmail}`);
-    const balanceAfter = (balances.get(studentEmail) ?? 0) + (type === 'credit' ? amount : -amount);
-    if (balanceAfter < 0) throw new Error(`Wallet: ${studentEmail} would go below zero`);
-    balances.set(studentEmail, balanceAfter);
-    walletDocs.push({ studentId: student._id, type, amount, reference, balanceAfter, createdAt: new Date(date) });
-  }
-  // timestamps: false keeps the sample dates instead of stamping everything with "now"
-  await WalletTransaction.insertMany(walletDocs, { timestamps: false });
-  for (const [email, walletBalance] of balances) {
-    await Student.updateOne({ email }, { walletBalance });
-  }
-
   console.log(
     `Seeded: 1 admin, ${1 + otherCoordinators.length} coordinators, ${advisorDocs.length} advisors, ` +
-      `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses, ` +
-      `${walletDocs.length} wallet transactions`
+      `${advisingStudents.length} advising + ${normalStudents.length} normal students, ${courses.length} courses`
   );
 
   // 7. Schedule views (reqs 31-33): CS semester 5 offerings in the Winter term from step 3, a template and student schedules
@@ -226,12 +208,12 @@ const seed = async () => {
   console.log(await seedPayments({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedSwapRequests({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedSlotChangeRequests({ coordinatorId: coordinatorDoc._id }));
-  console.log(await seedScheduleActivity({ termId: springTerm._id }));
   // After every seed that picks the latest Winter, before graduation plans need the next terms
   console.log(await seedFutureTerms({ adminId: adminDoc._id }));
   console.log(await seedGraduationPlans({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedScheduleLifecycle({ adminId: adminDoc._id, coordinatorId: coordinatorDoc._id }));
   console.log(await seedOfferingDuplication({ adminId: adminDoc._id }));
+  console.log(await seedScheduleActivity());
   // 9. Notifications (reqs 5, 117-121), built from the records seeded above
   console.log(await seedNotifications());
 };

@@ -13,8 +13,8 @@ export const seedOfferingDuplication = async ({ adminId }) => {
 
   const [startYear] = currentSpring.academicYear.split('/').map(Number);
   const pastYear = `${startYear - 1}/${startYear}`;
-  const termStart = new Date(startYear - 1, 1, 1);
-  const termEnd = new Date(startYear - 1, 6, 30);
+  const termStart = new Date(startYear, 1, 1);
+  const termEnd = new Date(startYear, 6, 30);
   const closed = new Date(termStart.getTime() - 86400000);
 
   const term = await AcademicTerm.create({

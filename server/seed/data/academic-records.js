@@ -1,4 +1,7 @@
 // Seed academic records. Course codes are resolved to ids in seed.js.
+import { advisingStudents } from './users.js';
+import { advisingSchedules } from './schedules.js';
+import { reviewSchedules } from './slot-change-requests.js';
 import { courses } from './courses.js';
 
 // Req 103-115: Rania's semester-11 students. Semesters 1-9 of the CS plan plus three Spring
@@ -42,8 +45,8 @@ const YEAR_BEHIND = { throughSemester: 8 };
 // courses her extra-hours requests and payments are about, so her transcript is not empty.
 const NOUR_ID = '64-11872';
 const NOUR_SKIPPED = new Set([
-  'MATH 301', 'CSEN 301', 'CSEN 401',
-  'CSEN 403', 'MATH 401', 'ELCT 401', 'CSEN 503', 'CSEN 602', 'DMET 501', 'DMET 502', 'DMET 601', 'DMET 603', 'MNGT 601',
+  'MATH 301', 'DE 303', 'CSEN 401',
+  'CSEN 403', 'MATH 401', 'DE 404', 'CSIS 402', 'ELCT 401', 'CSEN 503', 'CSEN 602', 'DMET 501', 'DMET 502', 'DMET 601', 'DMET 603', 'MNGT 601',
 ]);
 const NOUR_GRADES = ['1.7', '2.0', '2.3', '2.7', '3.0'];
 const nourYear = (semester) => {
@@ -59,13 +62,13 @@ const nourPassedRecords = () => courses.flatMap((course, index) => {
   }];
 });
 
-export const academicRecords = [
+const recordedAttempts = [
   // Nour: failed in semesters 3-4 (CSEN 401 is repeated, so its extra hours cost EGP 1,000/hour).
   // MATH 301 Makeup 1 failed backs the Rejected "First-makeup eligibility" removal (already used).
   ...nourPassedRecords(),
   { studentId: NOUR_ID, courseCode: 'MATH 301', academicYear: '2025/2026', season: 'Winter', result: 'failed', grade: '5.0' },
   { studentId: NOUR_ID, courseCode: 'MATH 301', academicYear: '2025/2026', season: 'Makeup 1', result: 'failed', grade: '5.0' },
-  { studentId: NOUR_ID, courseCode: 'CSEN 301', academicYear: '2025/2026', season: 'Winter', result: 'failed', grade: '5.0' },
+  { studentId: NOUR_ID, courseCode: 'DE 303', academicYear: '2025/2026', season: 'Winter', result: 'unattended' },
   { studentId: NOUR_ID, courseCode: 'CSEN 401', academicYear: '2025/2026', season: 'Spring', result: 'failed', grade: '5.0' },
 
   // Youssef: a retaken course passed later, plus one still failed
@@ -91,7 +94,7 @@ export const academicRecords = [
 
   // Karim: unattended courses
   { studentId: '61-13390', courseCode: 'MATH 301', academicYear: '2023/2024', season: 'Winter', result: 'unattended' },
-  { studentId: '61-13390', courseCode: 'CSEN 301', academicYear: '2024/2025', season: 'Winter', result: 'unattended' },
+  { studentId: '61-13390', courseCode: 'DE 303', academicYear: '2024/2025', season: 'Winter', result: 'unattended' },
 
   // Mariam: one failed and one unattended course
   { studentId: '67-15563', courseCode: 'MATH 301', academicYear: '2024/2025', season: 'Winter', result: 'failed', grade: '5.0' },
@@ -103,7 +106,7 @@ export const academicRecords = [
   // Abdelrahman: semesters 1-6 of CS with CSEN 301 and CSEN 401 still failed (returned graduation draft)
   ...graduatingAcademicRecords('58-18101', {
     failedCodes: ['CSEN 301', 'CSEN 401'], throughSemester: 6, currentSemester: 7, passedElectives: [],
-  }),
+  }).filter((row) => row.courseCode !== 'CSEN 403'),
 
   // Laila: CSEN 401 failed so her paid extra-hours settlement is priced as repeated (EGP 1,000/h)
   { studentId: '64-14421', courseCode: 'CSEN 401', academicYear: '2024/2025', season: 'Spring', result: 'failed', grade: '5.0' },
@@ -135,3 +138,41 @@ export const academicRecords = [
   ...graduatingAcademicRecords('58-18203', { failedCourseCode: 'CSEN 703' }),
   ...graduatingAcademicRecords('58-18204'),
 ];
+
+// Complete the shorter transcript examples from earlier semesters. Preserve explicitly recorded
+// attempts and leave the courses on this Winter's schedule in progress.
+const partialHistories = new Set([
+  '64-10234', '61-10561', '67-12045', '61-13390', '67-15563', '64-16702', '61-17834', '61-18102', '64-18104',
+]);
+const winterSchedules = [...advisingSchedules, ...reviewSchedules];
+export const academicRecords = advisingStudents.flatMap((student) => {
+  const { studentId, currentSemester, major } = student;
+  const groups = winterSchedules.find((row) => row.studentId === studentId)?.groups ?? [];
+  const currentCodes = new Set(groups.map((group) => group.replace(/ (Lecture|Tutorial|Lab) \d+$/, '')));
+  const records = recordedAttempts.filter((row) => row.studentId === studentId &&
+    !(currentCodes.has(row.courseCode) && ['passed', 'current'].includes(row.result)));
+  const recordedCodes = new Set(records.map((row) => row.courseCode));
+  if (partialHistories.has(studentId)) {
+    for (const course of courses) {
+      // Undeclared students share the common foundation courses.
+      const plan = major ? course.studyPlan.find((row) => row.major === major)
+        : course.studyPlan.length === 2 && course.studyPlan[0];
+      if (!plan || plan.semester >= currentSemester || currentCodes.has(course.code) || recordedCodes.has(course.code)) continue;
+      if (studentId === '61-13390' && course.code === 'CSEN 401') continue; // Approved Spring request
+      const year = GRADUATING_YEAR_START - Math.ceil((currentSemester - plan.semester) / 2);
+      records.push({ studentId, courseCode: course.code, academicYear: `${year}/${year + 1}`,
+        season: seasonForSemester(plan.semester), result: 'passed', grade: '2.3' });
+    }
+  }
+  for (const courseCode of currentCodes) {
+    records.push({ studentId, courseCode, academicYear: '2026/2027', season: 'Winter', result: 'current' });
+  }
+  return records;
+});
+
+const creditHoursByCode = new Map(courses.map((course) => [course.code, course.creditHours]));
+export const completedHoursFor = (studentId) => {
+  const passed = new Set(academicRecords.filter((row) => row.studentId === studentId && row.result === 'passed')
+    .map((row) => row.courseCode));
+  return [...passed].reduce((hours, code) => hours + creditHoursByCode.get(code), 0);
+};

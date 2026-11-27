@@ -8,7 +8,7 @@ export const graduationPlans = [
     studentId: '58-18101', status: 'Draft', returned: true,
     createdByEmail: 'dina.mansour@guc.edu.eg',
     responseNote: 'Spread the remaining courses so no term is over the limit, then resubmit.',
-    submittedDaysAgo: 6, decidedDaysAgo: 2,
+    submittedDaysAgo: 24, decidedDaysAgo: 2,
   },
   { studentId: '58-18103', status: 'Submitted', submittedDaysAgo: 1 },
   {

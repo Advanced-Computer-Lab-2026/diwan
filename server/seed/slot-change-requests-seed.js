@@ -13,13 +13,6 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 const labelOf = ({ code, type, groupNumber }) => `${code} ${type} ${groupNumber}`;
 
-const daysAgoAtNoon = (daysAgo) => {
-  const date = new Date();
-  date.setUTCHours(12, 0, 0, 0);
-  date.setUTCDate(date.getUTCDate() - daysAgo);
-  return date;
-};
-
 const findAdvisingStudent = async (studentId) => {
   const student = await Student.findOne({ studentId, studentType: 'Advising' }).select('_id advisorId').lean();
   if (!student) throw new Error(`Slot-change requests: no advising student with ID ${studentId}`);
@@ -67,11 +60,12 @@ const createReviewSchedule = async (termId, { studentId, groups }) => {
   for (const group of groups) slots.push(await findSlot(termId, group));
   const fullSlotId = await takeSeats(slots.map((slot) => slot._id));
   if (fullSlotId) throw new Error(`Slot-change requests: group ${fullSlotId} is full`);
+  const courseIds = await CourseOffering.find({ _id: { $in: slots.map((slot) => slot.offeringId) } }).distinct('courseId');
   await StudentSchedule.create({
     studentId: student._id,
     termId,
     slotIds: slots.map((slot) => slot._id),
-    status: 'Ready for Student Review',
+    status: 'Ready for Student Review', courseIds, createdAt: new Date(Date.now() - 30 * DAY_MS),
   });
 };
 
@@ -114,9 +108,10 @@ export const seedSlotChangeRequests = async ({ coordinatorId }) => {
     if (row.status === 'Approved' && !replacementSlot) {
       throw new Error(`Slot-change requests: approved request for ${row.studentId} needs a replacement`);
     }
-    const createdAt = daysAgoAtNoon(row.daysAgo);
+    const createdAt = new Date(Date.now() - row.daysAgo * DAY_MS - 60000);
     const decided = row.status === 'Approved' || row.status === 'Rejected';
     const decidedAt = decided ? new Date(createdAt.getTime() + DAY_MS) : null;
+    const updatedAt = decidedAt ?? (row.status === 'Withdrawn' ? new Date(createdAt.getTime() + 60000) : createdAt);
     const [request] = await SlotChangeRequest.create([{
       studentId: student._id,
       termId: term._id,
@@ -128,7 +123,7 @@ export const seedSlotChangeRequests = async ({ coordinatorId }) => {
       decidedBy: decided ? (row.decidedBy === 'coordinator' ? coordinatorId : student.advisorId) : null,
       decidedAt,
       createdAt,
-      updatedAt: decidedAt ?? createdAt,
+      updatedAt,
     }], { timestamps: false });
 
     const event = {
@@ -137,8 +132,8 @@ export const seedSlotChangeRequests = async ({ coordinatorId }) => {
       scope: 'changeRequest',
       referenceId: String(request._id),
     };
-    await StudentWorkflowEvent.create({ ...event, state: 'Pending' });
-    if (row.status !== 'Pending') await StudentWorkflowEvent.create({ ...event, state: 'Resolved' });
+    await StudentWorkflowEvent.create({ ...event, state: 'Pending', createdAt });
+    if (row.status !== 'Pending') await StudentWorkflowEvent.create({ ...event, state: 'Resolved', createdAt: updatedAt });
   }
 
   return `Seeded ${slotChangeRequests.length} slot-change requests. Winter advising is open through the term end.`;
