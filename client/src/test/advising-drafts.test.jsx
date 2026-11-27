@@ -289,8 +289,10 @@ describe('requirements 73 and 74 advising drafts', () => {
     let reads = 0;
     const fetch = mockApi({ getDrafts: () => ++reads === 1 ? pending.promise : response({ student, items: [savedDraft()] }) });
     mount('/students/PUBLIC-A');
-    await screen.findByRole('heading', { name: 'No bachelor-project terms available' });
+    await screen.findByRole('heading', { name: 'Student pages' });
     expect(screen.getByRole('heading', { name: student.fullName })).toBeInTheDocument();
+    // Every other panel finishes loading; only the saved drafts are still waiting
+    await waitFor(() => expect(screen.getAllByRole('heading', { name: 'Loading records' })).toHaveLength(1));
     expect(screen.getByRole('heading', { name: 'Loading records' }).closest('[role="status"]')).toBeInTheDocument();
     await act(async () => pending.resolve(response({ message: 'Saved drafts unavailable.' }, 503)));
     expect(screen.getByRole('alert')).toHaveTextContent('Saved drafts unavailable.');

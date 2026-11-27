@@ -1,4 +1,4 @@
-import { ArrowRight, BookOpen, CalendarCheck, CalendarDays, CalendarRange, GraduationCap, ListChecks, Send, SquareCheckBig } from 'lucide-react';
+import { ArrowRight, BookOpen, FolderKanban, CalendarCheck, CalendarDays, CalendarRange, GraduationCap, ListChecks, Send, SquareCheckBig } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useLinkFromHere } from '../hooks/use-back-link.js';
 import { withResultsUrl } from '../services/student-service.js';
@@ -15,6 +15,7 @@ export default function StudentPagesPanel({ user, studentId, returnTo }) {
     { to: `/mandatory-courses/${id}`, title: 'Mandatory courses', description: 'Failed and unattended courses that may need registration.', icon: ListChecks },
     { to: `/eligible-courses/${id}`, title: 'Eligible courses', description: 'Courses the student can take next, with their groups.', icon: SquareCheckBig },
     { to: `/students/${id}/advising-schedule`, title: 'Draft schedule', description: 'The advising schedule draft for the next term.', icon: CalendarRange },
+    { to: `/students/${id}/bachelor-project`, title: 'Bachelor project', description: 'Eligibility, the Winter or Spring term, and accompanying courses.', icon: FolderKanban },
   ].map((page) => ({ ...page, to: withResultsUrl(page.to, returnTo) }));
   if (user.role === 'advisor') {
     pages.push(

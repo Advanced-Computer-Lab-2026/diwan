@@ -2,9 +2,9 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Link, MemoryRouter } from 'react-router-dom';
 import App from '../app.jsx';
+import { withResultsUrl } from '../services/student-service.js';
 import { AuthProvider } from '../context/auth-context.jsx';
 import { getStudentBachelorProject, saveStudentBachelorProject } from '../services/bachelor-project-service.js';
-import { formatDateTime } from '../utils/format.js';
 
 const student = { id: 'mongo-a', studentId: 'PUBLIC-A', fullName: 'Test Bachelor Student', email: 'bachelor@example.com', studentType: 'Advising', major: 'CS', accountStatus: 'Active' };
 const eligibility = { eligible: true, reasons: [], failedCourses: [], incompleteCourses: [], englishIncomplete: [] };
@@ -66,8 +66,9 @@ function mockApi({ data = projectData(), role = 'advisor', studentType = 'Advisi
   return fetch;
 }
 
-function mount(path = '/students/PUBLIC-A') {
-  return render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /><Link to="/students/PUBLIC-B">Next student</Link></AuthProvider></MemoryRouter>);
+// Req 60 lives on its own page, opened from the student's details
+function mount(path = '/students/PUBLIC-A/bachelor-project') {
+  return render(<MemoryRouter initialEntries={[path]}><AuthProvider><App /><Link to="/students/PUBLIC-B/bachelor-project">Next student</Link></AuthProvider></MemoryRouter>);
 }
 
 function putPayloads(fetch) {
@@ -125,7 +126,7 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(await screen.findByRole('combobox', { name: 'Bachelor-project term' })).toHaveValue('spring');
     expect(screen.getByText('Selected', { exact: true })).toBeInTheDocument();
     expect(projectPanel().getByText('Draft', { exact: true })).toBeInTheDocument();
-    expect(screen.getByText(/Selected at:/)).toHaveTextContent('Africa/Cairo');
+    expect(screen.getByText('Selected at').nextElementSibling).toHaveTextContent('Africa/Cairo');
     expect(screen.getByRole('button', { name: 'Remove bachelor project' })).toBeEnabled();
     expect(putPayloads(fetch)).toHaveLength(1);
   });
@@ -136,51 +137,41 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(await screen.findByRole('combobox', { name: 'Bachelor-project term' })).toHaveValue('spring');
   });
 
-  it('lists a newly created version-zero draft after bachelor selection without remounting its controls', async () => {
+  it('creates a version-zero draft that the student details page lists after going back', async () => {
     const fetch = mockApi();
-    mount();
-    await screen.findByRole('heading', { name: 'No saved drafts yet' });
-    const picker = screen.getByRole('combobox', { name: 'Bachelor-project term' });
+    mount(withResultsUrl('/students/PUBLIC-A/bachelor-project', '/students'));
+    const picker = await screen.findByRole('combobox', { name: 'Bachelor-project term' });
     fireEvent.change(picker, { target: { value: 'spring' } });
     fireEvent.click(screen.getByRole('button', { name: 'Add bachelor project' }));
+    expect(await projectPanel().findByRole('status')).toHaveTextContent('Bachelor project added to Spring 2026/2027.');
+    expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBe(picker);
+    expect(picker).toHaveValue('spring');
+    expect(fetch.mock.calls.filter(([path, options]) => path === '/api/bachelor-projects/students/PUBLIC-A' && options.method !== 'PUT')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('link', { name: 'Back to student details' }));
     const table = await screen.findByRole('table', { name: 'Saved drafts' });
     const cells = within(table).getAllByRole('row')[1].querySelectorAll('td');
     expect(cells[0]).toHaveTextContent('Spring 2026/2027');
     expect(cells[2]).toHaveTextContent(/^0$/);
     expect(cells[3].querySelector('time')).toHaveAttribute('datetime', selectedAt);
-    expect(cells[3]).toHaveTextContent(formatDateTime(selectedAt));
     expect(within(table).getByRole('link', { name: 'Continue draft' })).toHaveAttribute('href', expect.stringContaining('termId=spring&'));
-    expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBe(picker);
-    expect(picker).toHaveValue('spring');
-    expect(projectPanel().getByRole('status')).toHaveTextContent('Bachelor project added to Spring 2026/2027.');
-    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(2);
-    expect(fetch.mock.calls.filter(([path, options]) => path === '/api/bachelor-projects/students/PUBLIC-A' && options.method !== 'PUT')).toHaveLength(1);
-    expect(fetch.mock.calls.filter(([path]) => path === '/api/students/PUBLIC-A')).toHaveLength(1);
   });
 
-  it('refreshes an existing draft revision and saved time on each same-page bachelor toggle', async () => {
+  it('keeps the chosen term across same-page toggles and the details page shows the latest draft revision', async () => {
     const fetch = mockApi({ data: projectData({ terms: [term('winter', 'Winter'), term('spring', 'Spring', { status: 'Draft', version: 6, lastSavedAt: selectedAt })] }) });
-    mount();
-    const table = await screen.findByRole('table', { name: 'Saved drafts' });
-    expect(within(table).getAllByRole('row')[1].querySelectorAll('td')[2]).toHaveTextContent(/^6$/);
-    expect(table.querySelector('time')).toHaveAttribute('datetime', selectedAt);
-    const picker = screen.getByRole('combobox', { name: 'Bachelor-project term' });
+    mount(withResultsUrl('/students/PUBLIC-A/bachelor-project', '/students'));
+    const picker = await screen.findByRole('combobox', { name: 'Bachelor-project term' });
     fireEvent.change(picker, { target: { value: 'spring' } });
-    for (const [action, version, lastSavedAt] of [['Add', 7, '2026-11-08T10:01:00.000Z'], ['Remove', 8, '2026-11-08T10:02:00.000Z']]) {
+    for (const action of ['Add', 'Remove']) {
       fireEvent.click(screen.getByRole('button', { name: `${action} bachelor project` }));
-      await waitFor(() => {
-        const refreshed = screen.getByRole('table', { name: 'Saved drafts' });
-        expect(within(refreshed).getAllByRole('row')[1].querySelectorAll('td')[2]).toHaveTextContent(new RegExp(`^${version}$`));
-        expect(refreshed.querySelector('time')).toHaveAttribute('datetime', lastSavedAt);
-        expect(refreshed.querySelector('time')).toHaveTextContent(formatDateTime(lastSavedAt));
-      });
+      await screen.findByRole('button', { name: `${action === 'Add' ? 'Remove' : 'Add'} bachelor project` });
       expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBe(picker);
       expect(picker).toHaveValue('spring');
     }
     expect(putPayloads(fetch)).toEqual([{ termId: 'spring', selected: true, version: 6 }, { termId: 'spring', selected: false, version: 7 }]);
-    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(3);
-    expect(fetch.mock.calls.filter(([path, options]) => path === '/api/bachelor-projects/students/PUBLIC-A' && options.method !== 'PUT')).toHaveLength(1);
-    expect(fetch.mock.calls.filter(([path]) => path === '/api/students/PUBLIC-A')).toHaveLength(1);
+    fireEvent.click(screen.getByRole('link', { name: 'Back to student details' }));
+    const table = await screen.findByRole('table', { name: 'Saved drafts' });
+    expect(within(table).getAllByRole('row')[1].querySelectorAll('td')[2]).toHaveTextContent(/^8$/);
+    expect(table.querySelector('time')).toHaveAttribute('datetime', '2026-11-08T10:02:00.000Z');
   });
 
   it('explains ineligibility, keeps course details collapsed, and never submits an add', async () => {
@@ -200,7 +191,8 @@ describe('requirement 60 bachelor-project selection', () => {
       expect(screen.getByText(label).closest('details')).not.toHaveAttribute('open');
     }
     fireEvent.click(screen.getByText('Incomplete English courses (including RPW) (1)'));
-    expect(screen.getByText('ENGL 403 - RPW')).toBeVisible();
+    // The course code sits in its own course-code span, so match the whole list item
+    expect(screen.getByText((_, element) => element?.tagName === 'LI' && element.textContent === 'ENGL 403 RPW')).toBeVisible();
     fireEvent.click(button);
     expect(putPayloads(fetch)).toEqual([]);
   });
@@ -284,7 +276,9 @@ describe('requirement 60 bachelor-project selection', () => {
     mockApi({ get: () => fail ? response({ message: 'Bachelor projects unavailable' }, 503) : response(projectData()) });
     mount();
     expect(await screen.findByRole('alert')).toHaveTextContent('Bachelor projects unavailable');
-    expect(screen.getByRole('heading', { name: student.fullName })).toBeInTheDocument();
+    // The page and its back link stay usable while the data is unavailable
+    expect(screen.getByRole('heading', { name: 'Bachelor project', level: 1 })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to student details' })).toBeInTheDocument();
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     expect(await screen.findByRole('button', { name: 'Add bachelor project' })).toBeEnabled();
@@ -303,7 +297,6 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(picker).toHaveValue('spring');
     expect(screen.getByRole('button', { name: 'Add bachelor project' })).toBeEnabled();
     expect(screen.queryByRole('status')).not.toBeInTheDocument();
-    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(1);
     fail = false;
     fireEvent.click(screen.getByRole('button', { name: 'Add bachelor project' }));
     expect(await projectPanel().findByRole('status')).toHaveTextContent('Bachelor project added to Spring 2026/2027.');
@@ -322,11 +315,9 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(screen.getByRole('button', { name: 'Saving...' })).toBeDisabled();
     expect(screen.getByRole('button', { name: 'Saving...' })).toHaveAttribute('aria-busy', 'true');
     expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBeDisabled();
-    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(1);
     await act(async () => resolveSave(response(projectData({ terms: [term('winter', 'Winter', { selected: true, selectedAt, status: 'Draft', version: 1 }), term('spring', 'Spring')] }))));
     expect(screen.getByRole('button', { name: 'Remove bachelor project' })).toBeEnabled();
     expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toBeEnabled();
-    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-A')).toHaveLength(2);
   });
 
   it('reloads the latest version after a conflicting edit without losing the chosen term', async () => {
@@ -353,7 +344,7 @@ describe('requirement 60 bachelor-project selection', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Add bachelor project' }));
     await waitFor(() => expect(resolveSave).toBeTypeOf('function'));
     fireEvent.click(screen.getByRole('link', { name: 'Next student' }));
-    await screen.findByRole('heading', { name: 'Next Bachelor Student' });
+    await screen.findByRole('heading', { name: 'Bachelor project for Next Bachelor Student' });
     expect(await screen.findByRole('combobox', { name: 'Bachelor-project term' })).toHaveValue('winter');
     expect(saveSignal.aborted).toBe(true);
     await act(async () => resolveSave(response(projectData({ terms: [term('spring', 'Spring', { selected: true, selectedAt, status: 'Draft', version: 1 })] }))));
@@ -361,16 +352,21 @@ describe('requirement 60 bachelor-project selection', () => {
     expect(screen.queryByRole('button', { name: 'Remove bachelor project' })).not.toBeInTheDocument();
     expect(screen.queryByText(/Bachelor project added to/)).not.toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Bachelor-project term' })).toHaveValue('winter');
-    expect(fetch.mock.calls.filter(([path]) => path === '/api/saved-drafts/students/PUBLIC-B')).toHaveLength(1);
+    expect(fetch.mock.calls.filter(([path, options]) => path === '/api/bachelor-projects/students/PUBLIC-B' && options.method !== 'PUT')).toHaveLength(1);
   });
 });
 
 describe('bachelor-project access and service boundary', () => {
-  it.each(['advisor', 'coordinator'])('integrates on advising details for %s with an accurate editable description', async (role) => {
+  it.each(['advisor', 'coordinator'])('opens from advising details for %s through the Student pages panel', async (role) => {
     const fetch = mockApi({ role });
-    mount();
+    mount('/students/PUBLIC-A');
+    const link = await screen.findByRole('link', { name: 'Bachelor project' });
+    // The details page no longer loads the bachelor project itself
+    expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/bachelor-projects/'))).toBe(false);
+    fireEvent.click(link);
     await screen.findByRole('button', { name: 'Add bachelor project' });
-    expect(screen.getByText('Review academic and advising information and manage bachelor-project selection for eligible students.')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: `Bachelor project for ${student.fullName}` })).toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to student details' })).toHaveAttribute('href', expect.stringMatching(/^\/students\/PUBLIC-A(\?|$)/));
     expect(fetch).toHaveBeenCalledWith('/api/bachelor-projects/students/PUBLIC-A', expect.objectContaining({ credentials: 'include', signal: expect.any(AbortSignal) }));
   });
 
@@ -378,9 +374,9 @@ describe('bachelor-project access and service boundary', () => {
     ['admin', 'Advising'], ['advisor', 'Normal'], ['coordinator', 'Normal'], ['student', 'Advising'], ['student', 'Normal'],
   ])('does not expose or fetch the panel for %s viewing a %s student', async (role, studentType) => {
     const fetch = mockApi({ role, studentType });
-    mount();
+    mount('/students/PUBLIC-A');
     await screen.findByRole('heading', { name: role === 'student' ? 'This page is not available to your role.' : student.fullName });
-    expect(screen.queryByRole('region', { name: 'Bachelor project', exact: true })).not.toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Bachelor project' })).not.toBeInTheDocument();
     expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/bachelor-projects/'))).toBe(false);
   });
 

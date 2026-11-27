@@ -7,7 +7,6 @@ import { usePendingWorkBackLink } from '../hooks/use-pending-work-back-link.js';
 import { useResource } from '../hooks/use-resource.js';
 import { advisorLabel, cairoTimestamp, getStudent, safeResultsUrl } from '../services/student-service.js';
 import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
-import BachelorProjectPanel from '../components/bachelor-project-panel.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { updateAccountStatus } from '../services/user-account-service.js';
 import SavedDraftsPanel from '../components/saved-drafts-panel.jsx';
@@ -29,7 +28,6 @@ export default function StudentDetailsPage() {
   const [saving, setSaving] = useState(false);
   const [statusChange, setStatusChange] = useState(null);
   const [dialogError, setDialogError] = useState(null);
-  const [draftRefresh, setDraftRefresh] = useState(0);
   // Req 118: a saved semester GPA can change the standing without reloading the page
   const [standingChange, setStandingChange] = useState(null);
   const student = data?.student && {
@@ -76,8 +74,7 @@ export default function StudentDetailsPage() {
       {student && <><section className="panel"><h2>{student.fullName}</h2><dl className="detail-grid student-details">{Object.entries(details).map(([label, value]) => <div className="detail-item" key={label}><dt className="detail-label">{label}</dt><dd className="detail-value">{value}</dd></div>)}</dl></section>
         {canAdvise && <StudentPagesPanel user={user} studentId={student.studentId} returnTo={returnTo} />}
         {['advisor', 'coordinator'].includes(user.role) && student.studentType === 'Advising' && <SchedulingPreferencesPanel studentId={student.studentId} />}
-        {canAdvise && <BachelorProjectPanel key={student.studentId} studentId={student.studentId} onSaved={() => setDraftRefresh((current) => current + 1)} />}
-        {canAdvise && <SavedDraftsPanel key={`saved-drafts:${student.studentId}:${draftRefresh}`} studentId={student.studentId} returnTo={returnTo} />}
+        {canAdvise && <SavedDraftsPanel key={`saved-drafts:${student.studentId}`} studentId={student.studentId} returnTo={returnTo} />}
         {['advisor', 'coordinator', 'administrator'].includes(user.role) && isAdvisingStudent && <AdvisingDetailsPanel studentId={student.studentId} />}
         {canSeeActivity && <ScheduleActivityPanel studentId={student.studentId} />}
         {user.role === 'administrator' && <SemesterGpaPanel studentId={student.studentId} onSaved={(result) => setStandingChange({ resource: data, academicStanding: result.student.academicStanding })} />}

@@ -67,6 +67,7 @@ import TermDetailPage from './pages/term-detail-page.jsx';
 import LecturePairingsPage from './pages/lecture-pairings-page.jsx';
 import LecturePairingDetailPage from './pages/lecture-pairing-detail-page.jsx';
 import MyRequestsPage from './pages/my-requests-page.jsx';
+import StudentBachelorProjectPage from './pages/student-bachelor-project-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -215,6 +216,7 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['advisor', 'coordinator']} />}>
               <Route path="students/:studentId/advising-schedule" element={<AdvisingSchedulePage />} />
+              <Route path="students/:studentId/bachelor-project" element={<StudentBachelorProjectPage />} />
               <Route path="extra-hours-requests" element={<ExtraHoursRequestsPage />} />
               <Route path="extra-hours-requests/:requestId" element={<ExtraHoursRequestDetailPage />} />
               <Route path="slot-change-requests/:requestId" element={<SlotChangeRequestDetailPage />} />
