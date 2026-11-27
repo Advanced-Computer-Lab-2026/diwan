@@ -28,3 +28,18 @@
 .slot-change-page .grid-box-current { background: var(--warning-light); border: 2px solid var(--warning); color: var(--text); }
 .slot-change-page .grid-box-replacement { background: var(--teal-light); border: 2px solid var(--teal); color: var(--text); }
 .slot-change-page .grid-box-current .course-code, .slot-change-page .grid-box-current .grid-box-room, .slot-change-page .grid-box-replacement .course-code, .slot-change-page .grid-box-replacement .grid-box-room { color: var(--text); }
+/* Only available groups can be chosen; anything that cannot be chosen shows a not-allowed cursor */
+.slot-change-option:has(input:not(:disabled)) { cursor: pointer; }
+.slot-change-option-disabled, .slot-change-option-disabled input, .slot-change-option-blocked { cursor: not-allowed; }
+/* The radio circle follows its card (app.css gives every radio a pointer, even a disabled one) */
+.slot-change-option input[type="radio"] { cursor: inherit; }
+.slot-change-option-disabled { opacity: .7; }
+.slot-change-unavailable { margin-top: var(--space-5); }
+.slot-change-unavailable h3 { margin: 0; font-size: 13px; }
+.slot-change-unavailable > p { margin: var(--space-1) 0 var(--space-2); }
+.slot-change-unavailable > ul { display: flex; flex-direction: column; gap: var(--space-2); margin: 0; padding: 0; list-style: none; }
+.slot-change-unavailable .slot-change-option { grid-template-columns: minmax(0, 1fr); background: var(--surface); color: var(--muted); }
+.slot-change-reset { margin-top: var(--space-3); }
+.slot-change-options-note { margin: 0 0 var(--space-1); }
+.slot-change-outcome { margin-top: var(--space-4); }
+.slot-change-outcome h3 { margin: 0; font-size: 13px; }

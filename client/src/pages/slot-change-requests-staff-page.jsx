@@ -17,7 +17,10 @@ const EMPTY_FILTERS = { q: '', status: '', advisor: '', course: '', from: '', to
 export default function SlotChangeRequestsStaffPage() {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
-  const filters = Object.fromEntries(Object.keys(EMPTY_FILTERS).map((key) => [key, params.get(key) ?? EMPTY_FILTERS[key]]));
+  // Req 43: an Advisor only sees their assigned students' requests, so the Advisor filter would
+  // offer only themselves. It is hidden for Advisors (and ignored in the URL); the Coordinator keeps it (Req 45).
+  const showAdvisorFilter = user.role !== 'advisor';
+  const filters = Object.fromEntries(Object.keys(EMPTY_FILTERS).map((key) => [key, key === 'advisor' && !showAdvisorFilter ? '' : params.get(key) ?? EMPTY_FILTERS[key]]));
   const { data, status, error, retry } = useResource(listSlotChangeRequests, [filters]);
   const hasFilters = Object.entries(filters).some(([key, value]) => key !== 'page' && value !== '');
   const advisorOptions = data?.filterOptions?.advisor ?? [{ value: '', label: 'All advisors' }];
@@ -91,8 +94,8 @@ export default function SlotChangeRequestsStaffPage() {
           placeholder="Student ID, name or course code"
           filters={[
             { key: 'status', label: 'Status', value: filters.status, options: statusOptions },
-            { key: 'advisor', label: 'Advisor', value: filters.advisor, options: advisorOptions },
-            { key: 'course', label: 'Course', value: filters.course, options: courseOptions, group: 'Course' },
+            ...(showAdvisorFilter ? [{ key: 'advisor', label: 'Advisor', value: filters.advisor, options: advisorOptions }] : []),
+            { key: 'course', label: 'Course', value: filters.course, options: courseOptions },
             { key: 'from', label: 'Submitted from', value: filters.from, type: 'date', group: 'Submission dates' },
             { key: 'to', label: 'Submitted to', value: filters.to, type: 'date', group: 'Submission dates' },
           ]}

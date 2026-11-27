@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { CircleCheck, CircleX } from 'lucide-react';
+import { CircleCheck, CircleX, RotateCcw } from 'lucide-react';
 import { useParams } from 'react-router-dom';
 import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
@@ -30,8 +30,14 @@ function SlotLines({ slot }) {
   );
 }
 
+const sameGroup = (entry, slot) => Boolean(slot) && entry.code === slot.course?.code && entry.type === slot.type && entry.groupNumber === slot.groupNumber;
+
+// Pending: the group to change, plus the replacement being considered.
+// Approved: the schedule already holds the new group, so the old group is drawn from the request
+// as "Before" and the new one is marked "Now".
 function comparisonBoxes(request, chosen, schedule) {
   const current = request.currentSlot;
+  const approved = request.status === 'Approved' ? request.replacementSlot : null;
   const calendar = schedule?.calendar ?? (current?.sessions ?? []).map((session) => ({
     day: session.day,
     startTime: session.startTime,
@@ -41,18 +47,32 @@ function comparisonBoxes(request, chosen, schedule) {
     code: current.course?.code,
   }));
   const boxes = calendar.map((entry) => {
-    const isCurrent = entry.code === current?.course?.code && entry.type === current?.type && entry.groupNumber === current?.groupNumber;
+    const isCurrent = sameGroup(entry, current);
+    const isApproved = sameGroup(entry, approved);
     return {
       key: `${entry.code}-${entry.type}-${entry.groupNumber}-${entry.day}-${entry.startTime}`,
       day: entry.day,
       startTime: entry.startTime,
       // The box already shows "Tutorial 2 · room" below, so a short label keeps it on one line
-      group: isCurrent ? 'Current group' : `${entry.type} ${entry.groupNumber}`,
+      group: isApproved ? 'Now' : isCurrent ? (approved ? 'Before' : request.status === 'Pending' ? 'To change' : 'Requested') : `${entry.type} ${entry.groupNumber}`,
       course: entry.code,
-      room: isCurrent ? `${entry.type} ${entry.groupNumber} · ${entry.room}` : entry.room,
-      state: isCurrent ? 'current' : 'week',
+      room: isCurrent || isApproved ? `${entry.type} ${entry.groupNumber} · ${entry.room}` : entry.room,
+      state: isApproved ? 'replacement' : isCurrent ? 'current' : 'week',
     };
   });
+  if (approved && current && !calendar.some((entry) => sameGroup(entry, current))) {
+    for (const session of current.sessions ?? []) {
+      boxes.push({
+        key: `before-${current.id}-${session.day}-${session.startTime}`,
+        day: session.day,
+        startTime: session.startTime,
+        group: 'Before',
+        course: current.course?.code,
+        room: `${current.type} ${current.groupNumber} · ${session.room}`,
+        state: 'current',
+      });
+    }
+  }
   if (chosen) {
     const blocked = chosen.remainingCapacity < 1 || chosen.clashes.length > 0;
     for (const session of chosen.sessions) {
@@ -60,7 +80,7 @@ function comparisonBoxes(request, chosen, schedule) {
         key: `replacement-${chosen.id}-${session.day}-${session.startTime}`,
         day: session.day,
         startTime: session.startTime,
-        group: 'New group',
+        group: 'Replacement',
         course: chosen.course?.code ?? current?.course?.code,
         room: `${chosen.type} ${chosen.groupNumber} · ${session.room}`,
         state: blocked ? 'clash' : 'replacement',
@@ -83,7 +103,13 @@ export default function SlotChangeRequestDetailPage() {
   const request = data?.request;
   const alternatives = data?.alternatives ?? [];
   const chosen = alternatives.find((slot) => slot.id === replacementSlotId) ?? null;
-  const selectable = (slot) => Boolean(slot?.id && data?.canApprove && slot.remainingCapacity > 0 && slot.clashes.length === 0);
+  // A group is available when it has a free seat and no timetable clash; only those can be chosen
+  const available = (slot) => Boolean(slot?.id && slot.remainingCapacity > 0 && slot.clashes.length === 0);
+  const selectable = (slot) => Boolean(data?.canApprove && available(slot));
+  const availableGroups = alternatives.filter(available);
+  const unavailableGroups = alternatives.filter((slot) => !available(slot));
+  // A decided request shows its outcome instead of groups to choose from
+  const decided = Boolean(request) && request.status !== 'Pending';
   const type = request?.currentSlot?.type;
   const kind = groupLabel(type).toLowerCase();
 
@@ -147,30 +173,57 @@ export default function SlotChangeRequestDetailPage() {
           <section className="panel">
             <div className="panel-header">
               <div>
-                <h2>{groupLabel(type, 'Current')} and alternatives</h2>
-                <p className="muted">The current {kind} is the one the student asked to change. Select another {kind} to see it on the weekly schedule.</p>
+                <h2>{decided ? 'Outcome' : `${groupLabel(type)} to change and alternatives`}</h2>
+                <p className="muted">{decided
+                  ? (request.status === 'Approved' ? `The student's schedule now has the approved replacement ${kind}.` : "The student's schedule was not changed.")
+                  : `Select an available ${kind} to see it on the weekly schedule in place of the one the student wants to change. Select it again, or use Show original schedule, to clear it.`}</p>
               </div>
             </div>
             <ul className="slot-change-legend">
-              <li><span className="slot-change-swatch slot-change-swatch-week" aria-hidden="true" /> Assigned groups</li>
-              <li><span className="slot-change-swatch slot-change-swatch-requested" aria-hidden="true" /> {groupLabel(type, 'Current')}</li>
-              <li><span className="slot-change-swatch slot-change-swatch-replacement" aria-hidden="true" /> {groupLabel(type, 'New')}</li>
+              <li><span className="slot-change-swatch slot-change-swatch-week" aria-hidden="true" /> Rest of the schedule (unchanged)</li>
+              {request.status === 'Approved' ? <>
+                <li><span className="slot-change-swatch slot-change-swatch-requested" aria-hidden="true" /> {groupLabel(type)} before the change</li>
+                <li><span className="slot-change-swatch slot-change-swatch-replacement" aria-hidden="true" /> Approved replacement {kind} (now in the schedule)</li>
+              </> : <>
+                <li><span className="slot-change-swatch slot-change-swatch-requested" aria-hidden="true" /> {groupLabel(type)} {decided ? 'the student asked to change' : "to change (the student's request)"}</li>
+                {!decided && <li><span className="slot-change-swatch slot-change-swatch-replacement" aria-hidden="true" /> Selected replacement {kind}</li>}
+              </>}
             </ul>
             <WeeklyGrid boxes={comparisonBoxes(request, chosen, data.schedule)} caption={`Weekly schedule for ${request.student.fullName}'s slot-change request`} />
             <p>Preference note: {request.note || 'Not available'}</p>
-            {alternatives.length === 0 ? (
-              <>
-                <h3>Available alternatives</h3>
-                <p><strong>No other {kind}s yet</strong></p>
-                <p className="muted">There are no other published {kind}s for this course.</p>
-              </>
-            ) : (
-              <fieldset className="slot-change-options">
-                <legend>Available alternatives</legend>
-                {alternatives.map((slot) => {
-                  const blocked = slot.remainingCapacity < 1 || slot.clashes.length > 0;
-                  return (
-                    <label key={slot.id} className={`slot-change-option${blocked ? ' slot-change-option-blocked' : ''}`}>
+            {decided ? (
+              <section className="slot-change-outcome" aria-labelledby="slot-change-outcome-heading">
+                <h3 id="slot-change-outcome-heading">Decision</h3>
+                <dl className="slot-change-confirm">
+                  <div><dt>Status</dt><dd><StatusBadge status={request.status} /></dd></div>
+                  {request.status === 'Approved' ? <>
+                    <div><dt>{groupLabel(type)} before</dt><dd><SlotLines slot={request.currentSlot} /></dd></div>
+                    <div><dt>Approved replacement {kind}</dt><dd><SlotLines slot={request.replacementSlot} /></dd></div>
+                  </> : (
+                    <div><dt>Schedule</dt><dd>{request.status === 'Withdrawn' ? 'The student withdrew the request, so no change was made.' : 'The request was rejected, so no change was made.'}</dd></div>
+                  )}
+                  {request.status !== 'Withdrawn' && <div><dt>Decided</dt><dd>{request.decidedAt ? <time dateTime={request.decidedAt}>{formatDateTime(request.decidedAt)}</time> : 'Not available'}</dd></div>}
+                  <div><dt>Response note</dt><dd>{request.responseNote || 'Not available'}</dd></div>
+                </dl>
+              </section>
+            ) : <>
+              {chosen && (
+                <button type="button" className="button button-secondary slot-change-reset" onClick={() => setReplacementSlotId('')}>
+                  <RotateCcw size={16} aria-hidden="true" />Show original schedule
+                </button>
+              )}
+              {availableGroups.length === 0 ? (
+                <>
+                  <h3>Available alternatives</h3>
+                  <p><strong>No available {kind}s</strong></p>
+                  <p className="muted">{alternatives.length === 0 ? `There are no other published ${kind}s for this course.` : `Every other ${kind} is full or clashes with the student's timetable.`}</p>
+                </>
+              ) : (
+                <fieldset className="slot-change-options">
+                  <legend>Available alternatives</legend>
+                  {!data.canApprove && <p className="muted slot-change-options-note">Shown for reference only: no group can be chosen right now (see the note at the top of the page).</p>}
+                  {availableGroups.map((slot) => (
+                    <label key={slot.id} className={`slot-change-option${selectable(slot) ? '' : ' slot-change-option-disabled'}`}>
                       <input
                         type="radio"
                         name="replacement-slot"
@@ -178,20 +231,40 @@ export default function SlotChangeRequestDetailPage() {
                         checked={replacementSlotId === slot.id}
                         disabled={!selectable(slot)}
                         onChange={() => setReplacementSlotId(slot.id)}
+                        // Selecting the chosen group again clears it and shows the original schedule
+                        onClick={() => { if (replacementSlotId === slot.id) setReplacementSlotId(''); }}
                       />
                       <span>
                         <strong><span className="course-code">{slot.course?.code ?? 'Not available'}</span> {slot.type} {slot.groupNumber}</strong>
                         <span className="muted">{slot.sessions.map(sessionText).join('; ')}</span>
-                        <span>{slot.remainingCapacity > 0 ? `${slot.remainingCapacity} seats remaining` : 'No seats remaining'}</span>
-                        {slot.clashes.length > 0
-                          ? <ul className="slot-change-request-clashes">{slot.clashes.map((clash) => <li key={clash}>Timetable clash with {clash}</li>)}</ul>
-                          : <span>No timetable clash</span>}
+                        <span>{slot.remainingCapacity} {slot.remainingCapacity === 1 ? 'seat' : 'seats'} remaining</span>
+                        <span>No timetable clash</span>
                       </span>
                     </label>
-                  );
-                })}
-              </fieldset>
-            )}
+                  ))}
+                </fieldset>
+              )}
+              {unavailableGroups.length > 0 && (
+                <section className="slot-change-unavailable" aria-labelledby="slot-change-unavailable-heading">
+                  <h3 id="slot-change-unavailable-heading">Unavailable {kind}s</h3>
+                  <p className="muted">These cannot be chosen: they are full or clash with the student's timetable.</p>
+                  <ul>
+                    {unavailableGroups.map((slot) => (
+                      <li key={slot.id} className="slot-change-option slot-change-option-blocked" aria-disabled="true">
+                        <span>
+                          <strong><span className="course-code">{slot.course?.code ?? 'Not available'}</span> {slot.type} {slot.groupNumber}</strong>
+                          <span className="muted">{slot.sessions.map(sessionText).join('; ')}</span>
+                          <span>{slot.remainingCapacity > 0 ? `${slot.remainingCapacity} ${slot.remainingCapacity === 1 ? 'seat' : 'seats'} remaining` : 'No seats remaining'}</span>
+                          {slot.clashes.length > 0
+                            ? <ul className="slot-change-request-clashes">{slot.clashes.map((clash) => <li key={clash}>Timetable clash with {clash}</li>)}</ul>
+                            : <span>No timetable clash</span>}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </section>
+              )}
+            </>}
             {request.status === 'Pending' && data.canApprove && alternatives.some(selectable) && (
               <button type="button" className="button button-primary slot-change-approve" disabled={!selectable(chosen)} onClick={() => openDecision('Approved')}>
                 <CircleCheck size={16} aria-hidden="true" />Approve request
@@ -219,11 +292,11 @@ export default function SlotChangeRequestDetailPage() {
         {decision === 'Approved' ? (
           <dl className="slot-change-confirm">
             <div>
-              <dt>{groupLabel(type, 'Current')}</dt>
+              <dt>{groupLabel(type)} to change</dt>
               <dd><SlotLines slot={request?.currentSlot} /></dd>
             </div>
             <div>
-              <dt>{groupLabel(type, 'New')}</dt>
+              <dt>Replacement {kind}</dt>
               <dd><SlotLines slot={chosen} /></dd>
             </div>
           </dl>
