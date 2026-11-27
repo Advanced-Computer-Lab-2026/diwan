@@ -1,32 +1,19 @@
 import ScheduleActivity from '../models/schedule-activity.js';
-import Student from '../models/student.js';
-import User from '../models/user.js';
-import { scheduleActivity } from './data/schedule-activity.js';
+import StudentSchedule from '../models/student-schedule.js';
 import { recordScheduleActivity } from '../utils/schedule-activity.js';
+import { scheduleActivity } from './data/schedule-activity.js';
 
-// Req 123-126: sample history for advising students
-export const seedScheduleActivity = async ({ termId }) => {
+export const seedScheduleActivity = async (filter = {}) => {
   let count = 0;
-  for (const entry of scheduleActivity) {
-    const student = await Student.findOne({ studentId: entry.studentId, studentType: 'Advising' });
-    if (!student) throw new Error(`Schedule activity: no advising student with ID ${entry.studentId}`);
-    const staff = await User.findOne({ email: entry.staffEmail });
-    if (!staff) throw new Error(`Schedule activity: no staff with email ${entry.staffEmail}`);
-
-    const activity = await recordScheduleActivity({
-      studentId: student._id,
-      termId,
-      action: entry.action,
-      staffId: staff._id,
-      reason: entry.reason ?? null,
-    });
-    const date = new Date(entry.date);
-    // createdAt is read-only in Mongoose (timestamps), so write the sample date to the collection directly
-    await ScheduleActivity.collection.updateOne(
-      { _id: activity._id },
-      { $set: { createdAt: date, updatedAt: date } },
-    );
-    count += 1;
+  const schedules = await StudentSchedule.find({ ...filter, templateId: null }).populate('studentId', 'advisorId advisorHistory').lean();
+  for (const schedule of schedules) {
+    for (const { date, ...entry } of scheduleActivity(schedule)) {
+      const activity = await recordScheduleActivity({
+        ...entry, studentId: schedule.studentId._id, termId: schedule.termId,
+      });
+      await ScheduleActivity.collection.updateOne({ _id: activity._id }, { $set: { createdAt: date, updatedAt: date } });
+      count += 1;
+    }
   }
   return `Seeded ${count} schedule activity entries`;
 };

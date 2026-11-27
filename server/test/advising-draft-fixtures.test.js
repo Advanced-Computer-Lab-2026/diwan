@@ -141,7 +141,7 @@ test('test-only advising draft fixtures on isolated standalone MongoDB', async (
     const report = await createFixtures();
     assertPreserved(before, await snapshot());
     assert.deepEqual(Object.fromEntries(Object.entries(report.counts).map(([name, counts]) => [name, counts.inserted])), {
-      academicterms: 1, instructors: 1, users: 5, academicrecords: 175, studentschedules: 5, slots: 24, courseofferings: 13,
+      academicterms: 1, instructors: 1, users: 5, academicrecords: 177, studentschedules: 5, slots: 24, courseofferings: 13,
     });
     assert.equal(report.term.name, 'Winter 2030/2031 (QA)');
     assert.match(report.offeringsUrl, new RegExp(report.term.id));

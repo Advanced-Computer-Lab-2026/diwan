@@ -4,7 +4,7 @@ export const semesterGpas = [
   // Spring was their first probation semester. Recording Summer with 3.70 or above emails the warning
   // to this team member's real inbox, live in the demo.
   { studentId: '61-18102', yearsAgo: 1, season: 'Winter', gpa: 3.4 },
-  { studentId: '61-18102', yearsAgo: 1, season: 'Spring', gpa: 3.75 },
+  { studentId: '61-18102', yearsAgo: 1, season: 'Spring', gpa: 3.70 },
   // Two probation semesters in a row: already warned
   { studentId: '61-10561', yearsAgo: 1, season: 'Spring', gpa: 3.8 },
   { studentId: '61-10561', yearsAgo: 1, season: 'Summer', gpa: 3.9, warned: true },

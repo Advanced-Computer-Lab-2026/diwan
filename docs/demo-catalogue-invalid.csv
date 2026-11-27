@@ -1,0 +1,3 @@
+code,name,creditHours,type,studyPlan,offeringSeasons,prerequisites,lectureHours,tutorialHours,labHours
+CSEN 981,Robotics,4,elective,CS:9,Winter;Summer,CSEN 301,2,2,0
+CSEN 982,Robotics Lab,2,elective,CS:9,Winter,CSEN 999,0,0,2

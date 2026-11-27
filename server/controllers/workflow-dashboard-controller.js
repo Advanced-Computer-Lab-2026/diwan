@@ -5,6 +5,7 @@ import GraduationPlan from '../models/graduation-plan.js';
 import MandatoryCourseRemoval from '../models/mandatory-course-removal.js';
 import SlotChangeRequest from '../models/slot-change-request.js';
 import SwapRequest from '../models/swap-request.js';
+import { PAYABLE_SETTLEMENT_STATUSES } from '../utils/extra-hours-activation.js';
 import AppError from '../utils/app-error.js';
 import { currentTerm, loadDirectoryRows, studentScope, termDto } from '../utils/student-directory.js';
 import {
@@ -33,7 +34,7 @@ const loadAwaitingRequests = async (student, term) => {
         ...termFilter,
         $or: [
           { status: 'Pending' },
-          { status: 'Approved', settlementStatus: 'Awaiting Payment Choice' },
+          { status: 'Approved', settlementStatus: { $in: PAYABLE_SETTLEMENT_STATUSES } },
         ],
       }).select('status settlementStatus decidedAt updatedAt createdAt').lean(),
       MandatoryCourseRemoval.find({ studentId: student._id, ...termFilter, status: 'Pending' })

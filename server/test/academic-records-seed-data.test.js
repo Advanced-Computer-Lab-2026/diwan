@@ -14,7 +14,8 @@ test('academic record seed data is internally consistent', () => {
     assert.ok(student, `unknown advising student ${record.studentId}`);
     const course = coursesByCode.get(record.courseCode);
     assert.ok(course, `unknown course ${record.courseCode}`);
-    const plan = course.studyPlan.find(({ major }) => major === student.major);
+    const plan = student.major ? course.studyPlan.find(({ major }) => major === student.major)
+      : course.studyPlan.length === 2 && course.studyPlan[0];
     assert.ok(plan, `${record.courseCode} is not in ${student.major} study plan for ${record.studentId}`);
     if (record.result !== 'current') {
       assert.ok(plan.semester < student.currentSemester,
@@ -43,8 +44,15 @@ test('academic record seed data is internally consistent', () => {
   for (const student of advisingStudents) {
     const studentRecords = academicRecords.filter(({ studentId }) => studentId === student.studentId);
     if (student.advisingReasons?.includes('failedCourses')) {
-      assert.ok(studentRecords.some(({ result }) => result === 'failed'),
-        `${student.studentId} needs a failed record`);
+      const seasons = new Map();
+      for (const { academicYear, season, result, courseCode } of studentRecords) {
+        if (result !== 'failed') continue;
+        const key = `${academicYear} ${season}`;
+        if (!seasons.has(key)) seasons.set(key, new Set());
+        seasons.get(key).add(courseCode);
+      }
+      assert.ok([...seasons.values()].some((codes) => codes.size > 2),
+        `${student.studentId} needs a season with more than two failed courses`);
     }
     if (student.advisingReasons?.includes('unattendedCourses')) {
       assert.ok(studentRecords.some(({ result }) => result === 'unattended'),

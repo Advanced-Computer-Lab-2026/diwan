@@ -250,6 +250,10 @@ test('workflow dashboard API', async (t) => {
     const readyRow = result.body.items.find((row) => row.studentId === ready.studentId);
     assert.equal(readyRow.workflowStatus, 'Awaiting Payment Choice');
     assert.equal(readyRow.awaiting.find((item) => item.type === 'Extra-hours payment').id, String(paymentChoice._id));
+    await ExtraHoursRequest.updateOne({ _id: paymentChoice._id }, { $set: { settlementStatus: 'Failed' } });
+    const retry = await call('/api/workflow-dashboard?q=Ready%20Student', coordinator);
+    assert.equal(retry.body.items[0].awaiting.find((item) => item.id === String(paymentChoice._id)).status, 'Failed');
+
   });
 
   await t.test('search and filters apply to every computed row before paging and grouping', async () => {

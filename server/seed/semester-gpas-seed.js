@@ -10,11 +10,12 @@ export const seedSemesterGpas = async ({ adminId, firstYear }) => {
     const student = await Student.findOne({ studentId });
     if (!student) throw new Error(`Semester GPAs: no student with ID ${studentId}`);
     const start = firstYear - yearsAgo;
+    const recordedAt = new Date(Date.UTC(start + 1, { Winter: 0, Spring: 6, Summer: 8 }[season], 28, 12));
     docs.push({
       studentId: student._id, academicYear: `${start}/${start + 1}`, season, gpa, recordedBy: adminId,
-      probationWarningSentAt: warned ? new Date() : null,
+      createdAt: recordedAt, updatedAt: recordedAt, probationWarningSentAt: warned ? recordedAt : null,
     });
   }
-  await SemesterGpa.insertMany(docs);
+  await SemesterGpa.insertMany(docs, { timestamps: false });
   return `Seeded ${docs.length} semester GPAs`;
 };

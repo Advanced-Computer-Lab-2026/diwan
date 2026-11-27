@@ -103,7 +103,7 @@ export const offerings = [
       tutorial(22, [at('Thursday', 5, 'C6.306')], 2),
     ],
   },
-].map((offering) => ({ ...offering, eligibleGroups: [{ major: 'CS', semester: 5 }] }));
+];
 
 // Templates are chosen by tutorial; the lecture group is worked out from it (Tutorial 22 -> Group 2).
 // Tutorial 2 (Group 1) is left without a template, so the Coordinator can still create one (req 28)
@@ -119,6 +119,11 @@ export const advisingSchedules = [
     studentId: '64-10234',
     status: 'Ready for Student Review',
     groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 2', 'CSEN 501 Lecture 1', 'CSEN 501 Tutorial 1', 'CSEN 501 Lab 1', 'CSEN 503 Lecture 1', 'CSEN 503 Tutorial 2'],
+  },
+  {
+    // Yasmine processed this schedule before removal. Ahmed and the Coordinator retain the history.
+    studentId: '64-16702', status: 'Processed', processedDaysAgo: 14,
+    groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 1'],
   },
   {
     // Laila Ibrahim: final, so she can also download and print it

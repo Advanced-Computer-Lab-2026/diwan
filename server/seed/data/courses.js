@@ -27,7 +27,7 @@ export const courses = [
   course('CSEN 102', 'Introduction to Computer Science', [2, 2, 2], both(1)),
   course('MATH 103', 'Maths', [4, 4, 0], both(1)),
   course('CHEMp 102', 'Chemistry', [0, 0, 2], both(1)),
-  course('CHEMt 102', 'Chemistry', [2, 2, 0], both(1)),
+  { ...course('CHEMt 102', 'Chemistry', [2, 2, 0], both(1)), offeringSeasons: ['Winter', 'Summer'] },
   course('PHYS 101', 'Physics', [3, 2, 0], both(1)),
   course('EDPT 201', 'Production Technology', [1, 2, 0], both(1)),
 
@@ -70,7 +70,7 @@ export const courses = [
   course('DMET 602', 'Network and Media lab', [2, 0, 2], both(6), ['CSEN 503']),
   course('CSEN 603', 'Software Engineering', [2, 0, 2], cs(6)),
   course('CSEN 604', 'Data Bases II', [2, 0, 2], cs(6), ['CSEN 501']),
-  course('DMET 601', 'Web Technologies and Usability', [2, 0, 2], dmet(6), ['CSEN 202']),
+  course('DMET 601', 'Web Technologies and Usability', [2, 0, 2], both(6), ['CSEN 202']),
   course('DMET 603', 'Digital Signal Processing', [2, 2, 0], dmet(6), ['COMM 401']),
 
   // 7th semester (DMET 502 for CS is above)

@@ -1,3 +1,4 @@
+import { eligibleGroupsOf } from './eligible-groups.js';
 import AcademicTerm from '../models/academic-term.js';
 import Course from '../models/course.js';
 import CourseOffering from '../models/course-offering.js';
@@ -20,7 +21,8 @@ const findStudent = async (studentId) => {
 const createSchedule = async (schedule) => {
   const fullSlotId = await takeSeats(schedule.slotIds);
   if (fullSlotId) throw new Error(`Schedules: group ${fullSlotId} is full`);
-  await StudentSchedule.create(schedule);
+  const now = new Date();
+  await StudentSchedule.insertMany([{ createdAt: now, updatedAt: now, ...schedule }], { timestamps: false });
 };
 
 // Reqs 31-33: published offerings with their groups, a template and student schedules in the Winter term.
@@ -43,7 +45,7 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
   const slotByLabel = new Map();
   const created = [];
 
-  for (const { code, instructors: emails, eligibleGroups, slots } of offerings) {
+  for (const { code, instructors: emails, slots } of offerings) {
     const course = courseByCode.get(code);
     if (!course) throw new Error(`Schedules: no course ${code} in the catalogue`);
 
@@ -51,7 +53,7 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
       courseId: course._id,
       termId: termDoc._id,
       instructorIds: emails.map((email) => instructorIdByEmail.get(email)),
-      eligibleGroups,
+      eligibleGroups: eligibleGroupsOf(course, termDoc.season),
       isPublished: true,
       createdBy: adminId,
     });
@@ -95,14 +97,20 @@ export const seedSchedules = async ({ adminId, coordinatorId }) => {
     }
   }
 
-  for (const { studentId, status, groups } of advisingSchedules) {
+  for (const { studentId, status, groups, processedDaysAgo } of advisingSchedules) {
     const student = await findStudent(studentId);
     const slotIds = groups.map((label) => {
       const slot = slotByLabel.get(label);
       if (!slot) throw new Error(`Schedules: ${studentId}: no group ${label}`);
       return slot._id;
     });
-    await createSchedule({ studentId: student._id, termId: termDoc._id, slotIds, status });
+    const courseIds = created.filter(({ slotDocs }) => slotDocs.some((slot) => slotIds.some((id) => id.equals(slot._id))))
+      .map(({ course }) => course._id);
+    await createSchedule({
+      studentId: student._id, termId: termDoc._id, slotIds, courseIds, status,
+      createdAt: new Date(Date.now() - 30 * 86400000),
+      ...(processedDaysAgo && { updatedAt: new Date(Date.now() - processedDaysAgo * 86400000) }),
+    });
   }
 
   const slotCount = created.reduce((total, { slotDocs }) => total + slotDocs.length, 0);
