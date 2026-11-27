@@ -1,6 +1,6 @@
-# diwan
+# Diwan feature notes and demo walkthroughs
 
-University scheduling and advising system with an Express/MongoDB API and React frontend.
+Detailed notes moved here from the old README. The main README is at [../README.md](../README.md).
 
 ## Local Development
 
@@ -38,7 +38,7 @@ Course removal works on standalone MongoDB for slotless selections. Removing a
 course with assigned teaching slots requires replica-set transactions so that
 schedule changes and seat releases commit together. An optional isolated local
 setup is provided in `compose.mongo-rs.yml`; it does not convert the existing
-database. See [requirement 72 and setup](docs/draft-course-removal.md).
+database. See [requirement 72 and setup](draft-course-removal.md).
 
 ## Student Directory
 
@@ -51,7 +51,7 @@ request, approval, payment, and reopening sources are not implemented here, so
 full requirement-6 workflow coverage remains incomplete. Academic history and
 transcripts show an explicit unavailable state rather than fictional records.
 
-See [directory behavior and API contract](docs/student-directory.md).
+See [directory behavior and API contract](student-directory.md).
 
 ## Sprint 1 Admin Updates
 
@@ -65,7 +65,7 @@ Term forms display all applicable reasons beneath the corresponding fields.
 Offerings use dedicated draft/group forms, tabbed details, explicit publication
 targets, and course-aware readiness checks.
 
-See [scope, checks, and remaining limitations](docs/sprint-one-admin-updates.md).
+See [scope, checks, and remaining limitations](sprint-one-admin-updates.md).
 
 ## Notifications (Requirements 117-121)
 
@@ -137,7 +137,7 @@ Requirements 73-74 add the credit-hour breakdown and resumption of existing,
 automatically persisted drafts. Required extra hours remain separate from
 unavailable financial activation. Draft creation and mandatory selection remain
 Group 3's responsibility; no development-data seeding command is included.
-See [behavior, ownership boundaries, and checks](docs/advising-hours-drafts.md).
+See [behavior, ownership boundaries, and checks](advising-hours-drafts.md).
 
 ## Extra-Hours Payments
 Requirements 88, 90-94 and 97-102, 127 let advising students pay approved extra hours
