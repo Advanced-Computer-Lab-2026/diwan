@@ -1,0 +1,12 @@
+/* Pending work (pages/workflow-dashboard-page.jsx) */
+.workflow-dashboard-summary-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: var(--space-3); margin: var(--space-4) 0; }
+.workflow-dashboard-summary-card { min-width: 0; border: 1px solid var(--border); border-radius: var(--radius); background: var(--surface); }
+.workflow-dashboard-summary-display, .workflow-dashboard-summary-button { display: flex; flex-direction: column; align-items: flex-start; gap: var(--space-1); width: 100%; min-height: 94px; padding: var(--space-3); text-align: left; }
+.workflow-dashboard-summary-button { border: 0; background: transparent; color: var(--text); cursor: pointer; }
+.workflow-dashboard-summary-button:hover { background: var(--teal-light); }
+.workflow-dashboard-summary-button strong, .workflow-dashboard-summary-display strong { font-size: 12px; }
+.workflow-dashboard-summary-button span, .workflow-dashboard-summary-display span { font-size: 10px; color: var(--muted); }
+
+.workflow-dashboard-requests summary { color: var(--teal); cursor: pointer; }
+.workflow-dashboard-requests ul { display: grid; gap: var(--space-2); padding-inline-start: var(--space-4); }
+.workflow-dashboard-requests time { display: block; color: var(--muted); font-size: 11px; }

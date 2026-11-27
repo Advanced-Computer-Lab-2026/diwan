@@ -14,7 +14,7 @@ export default function ProfilePage() {
   return (
     <section className="page-stack" aria-label="My profile">
       <PageHeading
-        eyebrow="Your account"
+        eyebrow="Workspace"
         title="My profile"
         description="Your account and academic information, available only to you."
         backTo="/"
@@ -90,26 +90,28 @@ export default function ProfilePage() {
                     <dt className="detail-label">GPA</dt>
                     <dd className="detail-value">{profile.gpa?.toFixed(2) ?? 'Not available'}</dd>
                   </div>
-                  <div className="detail-item">
-                    <dt className="detail-label">Assigned advisor</dt>
-                    <dd className="detail-value">
-                      {profile.studentType === 'Normal' ? 'Not applicable' : profile.advisor ? (
-                        <>
-                          <span>{profile.advisor.fullName}</span>
-                          <div>
-                            <a className="inline-link" href={`mailto:${profile.advisor.email}`}>
-                              {profile.advisor.email}
-                            </a>
-                          </div>
-                        </>
-                      ) : profile.advisorId === null ? 'Unassigned' : 'Not available'}
-                    </dd>
-                  </div>
+                  {profile.studentType === 'Normal' && <div className="detail-item"><dt className="detail-label">Assigned advisor</dt><dd className="detail-value">Not applicable</dd></div>}
                   <div className="detail-item">
                     <dt className="detail-label">Schedule status</dt>
                     <dd className="detail-value">{profile.workflowStatus ?? 'Not available'}</dd>
                   </div>
                 </dl>
+              </section>
+            )}
+            {profile.role === 'advising-student' && (
+              <section className="panel" aria-labelledby="profile-advisor-heading">
+                <div className="panel-header"><h2 id="profile-advisor-heading">My advisor</h2></div>
+                <dl className="detail-grid">
+                  <div className="detail-item"><dt className="detail-label">Assigned advisor</dt><dd className="detail-value">{profile.advisor?.fullName ?? (profile.advisorId === null ? 'Unassigned' : 'Not available')}</dd></div>
+                  {profile.advisor && (
+                    <div className="detail-item"><dt className="detail-label">GUC email</dt><dd className="detail-value"><a className="inline-link" href={`mailto:${profile.advisor.email}`}>{profile.advisor.email}</a></dd></div>
+                  )}
+                </dl>
+                {!profile.advisor && (
+                  <p className="muted">{profile.advisorRemoved
+                    ? 'Your advisor is being changed. Your coordinator will assign a new advisor.'
+                    : profile.advisorId === null ? 'Your coordinator has not assigned you an advisor yet.' : 'Your advisor’s contact information is not available.'}</p>
+                )}
               </section>
             )}
           </>

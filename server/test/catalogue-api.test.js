@@ -10,6 +10,9 @@ import Admin from '../models/admin.js';
 import Student from '../models/student.js';
 import AcademicTerm from '../models/academic-term.js';
 import Course from '../models/course.js';
+import CourseOffering from '../models/course-offering.js';
+import Instructor from '../models/instructor.js';
+import StudentSchedule from '../models/student-schedule.js';
 
 test('catalogue and term API', async (t) => {
   process.env.JWT_SECRET = 'isolated-test-signing-key-not-a-production-credential';
@@ -163,5 +166,37 @@ test('catalogue and term API', async (t) => {
     const tooLarge = await upload(`${header}\n${'x'.repeat(1024 * 1024)}`);
     assert.equal(tooLarge.status, 413);
     assert.equal(tooLarge.body.code, 'FILE_TOO_LARGE');
+  });
+
+  await t.test('slotless draft selections prevent catalogue deletion', async () => {
+    const course = await Course.create({
+      code: 'CSEN 901', name: 'Selected draft course', creditHours: 4, type: 'core',
+      studyPlan: [{ major: 'CS', semester: 9 }], offeringSeasons: ['Winter'], createdBy: admin._id,
+    });
+    const term = await AcademicTerm.findOne();
+    await StudentSchedule.create({ studentId: student._id, termId: term._id, courseIds: [course._id] });
+    const result = await request(`/api/courses/${course._id}`, admin, { method: 'DELETE' });
+    assert.equal(result.status, 409);
+    assert.ok(result.body.details.some(({ source }) => source === 'student-schedule'));
+    assert.ok(await Course.exists({ _id: course._id }));
+  });
+
+  // Req 21: an offering that references a course blocks catalogue deletion
+  await t.test('an offering blocks course deletion', async () => {
+    const course = await Course.create({
+      code: 'CSEN 902', name: 'Offered course', creditHours: 4, type: 'core',
+      studyPlan: [{ major: 'CS', semester: 9 }], offeringSeasons: ['Winter'], createdBy: admin._id,
+    });
+    const term = await AcademicTerm.findOne();
+    const instructor = await Instructor.create({ fullName: 'Dr. Test', email: 'instructor@guc.edu.eg' });
+    await CourseOffering.create({
+      courseId: course._id, termId: term._id, instructorIds: [instructor._id],
+      eligibleGroups: [{ major: 'CS', semester: 9 }], isPublished: false, createdBy: admin._id,
+    });
+    const result = await request(`/api/courses/${course._id}`, admin, { method: 'DELETE' });
+    assert.equal(result.status, 409);
+    assert.equal(result.body.code, 'COURSE_IN_USE');
+    assert.ok(result.body.details.some(({ source }) => source === 'offering'));
+    assert.ok(await Course.exists({ _id: course._id }));
   });
 });

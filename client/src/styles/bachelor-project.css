@@ -1,0 +1,20 @@
+/* Bachelor project (pages/student-bachelor-project-page.jsx, components/bachelor-project-panel.jsx) */
+.bachelor-project-verdict { margin: var(--space-2) 0 0; font-size: 13px; }
+.bachelor-project-verdict.is-eligible { color: var(--teal); }
+.bachelor-project-verdict.is-not-eligible { color: var(--warning); }
+.bachelor-project-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+.bachelor-project-details { margin-top: var(--space-2); }
+.bachelor-project-details summary { width: fit-content; color: var(--teal); cursor: pointer; font-weight: 600; }
+.bachelor-project-term { display: grid; gap: var(--space-1); max-width: 360px; margin-top: var(--space-3); }
+.bachelor-project-term select:disabled { cursor: not-allowed; opacity: .6; }
+.bachelor-project-facts { margin-top: var(--space-4); }
+.bachelor-project-error { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-3); margin-top: var(--space-3); }
+.bachelor-project-error .form-error { margin: 0; }
+.bachelor-project-actions { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+.bachelor-project-counts { margin-top: var(--space-3); }
+.bachelor-project-issues { margin-top: var(--space-3); }
+.bachelor-project-issues h3 { margin: 0 0 var(--space-1); font-size: 13px; }
+.bachelor-project-issues ul { margin: 0; padding-left: var(--space-5); }
+.bachelor-project-settlement { margin-top: var(--space-3); }
+@media (max-width: 600px) { .bachelor-project-actions { justify-content: stretch; } .bachelor-project-actions .button { width: 100%; } }
+@media (max-width: 600px) { .detail-grid.bachelor-project-facts, .metric-grid.bachelor-project-counts { grid-template-columns: repeat(2, minmax(0, 1fr)); } .bachelor-project-facts .detail-value { overflow-wrap: normal; } }

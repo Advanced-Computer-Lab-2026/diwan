@@ -1,0 +1,9 @@
+/* Eligible courses (components/eligible-courses-panel.jsx) */
+.eligible-courses-hours { position: sticky; top: var(--space-2); z-index: 5; display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-5); padding: var(--space-3) var(--space-4); border-color: var(--teal); }
+.eligible-courses-hours dl { display: flex; flex-wrap: wrap; gap: var(--space-2) var(--space-5); margin: 0; }
+.eligible-courses-hours dl div { display: flex; align-items: baseline; gap: var(--space-2); }
+.eligible-courses-hours dt { color: var(--muted); font-size: 12px; }
+.eligible-courses-hours dd { margin: 0; color: var(--text); font-size: 13px; font-weight: 600; }
+.eligible-courses-hours-over dd { color: var(--warning); }
+.eligible-courses-hours-status { margin: 0 0 0 auto; color: var(--muted); font-size: 12px; }
+.eligible-courses-row-button { white-space: nowrap; }

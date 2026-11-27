@@ -74,6 +74,7 @@ export const getMe = async (req, res) => {
         gpa: user.gpa ?? null,
         advisorId,
         advisor: advisor ? { id: String(advisor._id), fullName: advisor.fullName, email: advisor.email } : null,
+        advisorRemoved: Boolean(user.advisorRemovedAt),
         academicStanding: user.gpa == null ? 'Not available' : user.gpa >= 3.7 ? 'Probation' : 'Good',
         workflowStatus,
       } : {}),

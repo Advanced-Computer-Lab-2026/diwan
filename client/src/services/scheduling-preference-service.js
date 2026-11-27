@@ -19,6 +19,8 @@ export async function saveSchedulingPreferences(_user, preferences, options) {
   });
 }
 
-export async function getStudentSchedulingPreferences(_user, studentId, options) {
-  return request(`/scheduling-preferences/students/${encodeURIComponent(studentId)}`, options);
+// termId is optional: the term of the schedule being viewed
+export async function getStudentSchedulingPreferences(_user, studentId, termId, options) {
+  const query = termId ? `?${new URLSearchParams({ termId })}` : '';
+  return request(`/scheduling-preferences/students/${encodeURIComponent(studentId)}${query}`, options);
 }

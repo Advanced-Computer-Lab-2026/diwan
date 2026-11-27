@@ -1,53 +1,84 @@
-import { useState } from 'react';
-import { CheckCheck } from 'lucide-react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { ArrowRight, CheckCheck } from 'lucide-react';
+import { Link, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { notificationService } from '../services/notification-service.js';
-
-const formatDate = (date) => new Date(date).toLocaleString('en-GB', { dateStyle: 'medium', timeStyle: 'short' });
+import { formatDateTime } from '../utils/format.js';
+import '../styles/notifications.css';
 
 export default function NotificationsPage() {
   const { data, status, error, retry } = useResource(notificationService.fetchNotifications);
   // Ids marked read during this visit, so the list updates without reloading the page
   const [readIds, setReadIds] = useState(() => new Set());
+  const [params, setParams] = useSearchParams();
+  const unreadOnly = params.get('view') === 'unread';
+  const [pending, setPending] = useState(null);
+  const list = useRef(null);
+  const heading = useRef(null);
+  const focusAfterRead = useRef(null);
   const [actionError, setActionError] = useState('');
 
   const notifications = (data?.notifications ?? []).map((n) => ({ ...n, isRead: n.isRead || readIds.has(n.id) }));
   const unreadCount = notifications.filter((n) => !n.isRead).length;
 
-  async function handleMarkRead(id) {
+  const visible = unreadOnly ? notifications.filter((item) => !item.isRead) : notifications;
+
+  function changeView(unread) {
+    const next = new URLSearchParams(params);
+    if (unread) next.set('view', 'unread');
+    else next.delete('view');
+    setParams(next, { replace: true });
+  }
+
+  useLayoutEffect(() => {
+    const restore = focusAfterRead.current;
+    focusAfterRead.current = null;
+    if (!restore || (document.activeElement !== document.body && document.activeElement !== restore.trigger)) return;
+    const unreadButtons = [...(list.current?.querySelectorAll('[data-mark-read]') ?? [])];
+    const target = unreadButtons[Math.min(restore.index, unreadButtons.length - 1)];
+    (target ?? heading.current)?.focus();
+  }, [readIds]);
+
+  async function markRead(event, id) {
+    if (pending) return;
+    const trigger = event.currentTarget;
+    const index = [...(list.current?.querySelectorAll('[data-mark-read]') ?? [])].indexOf(trigger);
+    const focused = trigger === document.activeElement;
+    setPending(id ?? 'all');
     try {
-      await notificationService.markAsRead(id);
+      if (id) await notificationService.markAsRead(id);
+      else await notificationService.markAllRead();
+      if (focused) focusAfterRead.current = { trigger, index };
       setActionError('');
-      setReadIds((current) => new Set(current).add(id));
+      setReadIds((current) => new Set([...current, ...(id ? [id] : notifications.map((item) => item.id))]));
     } catch (err) {
       setActionError(err.message);
+    } finally {
+      setPending(null);
     }
   }
 
-  async function handleMarkAllRead() {
-    try {
-      await notificationService.markAllRead();
-      setActionError('');
-      setReadIds(new Set(notifications.map((n) => n.id)));
-    } catch (err) {
-      setActionError(err.message);
-    }
+  // Opening a notification counts as reading it. Navigation does not wait for the request,
+  // and if it fails the notification just stays unread.
+  function handleOpen(notification) {
+    if (notification.isRead) return;
+    notificationService.markAsRead(notification.id).catch(() => {});
   }
 
   return (
     <section className="page-stack" aria-label="Notifications">
       <PageHeading
-        eyebrow="Your account"
+        eyebrow="Workspace"
         title="Notifications"
         description="Updates about your schedule, requests and account."
         backTo="/"
         backLabel="Back to overview"
         actions={unreadCount > 0 && (
-          <button type="button" className="button button-primary" onClick={handleMarkAllRead}>
-            <CheckCheck size={16} aria-hidden="true" /> Mark all as read
+          <button type="button" className="button button-primary" disabled={Boolean(pending) && pending !== 'all'} aria-disabled={Boolean(pending)} onClick={(event) => markRead(event)}>
+            <CheckCheck size={16} aria-hidden="true" /> {pending === 'all' ? 'Marking all as read...' : 'Mark all as read'}
           </button>
         )}
       />
@@ -63,22 +94,34 @@ export default function NotificationsPage() {
           <div className="panel-header">
             <div>
               <p className="eyebrow">Inbox</p>
-              <h2 id="notifications-heading">{unreadCount === 0 ? 'All caught up' : `${unreadCount} unread`}</h2>
+              <h2 id="notifications-heading" ref={heading} tabIndex={-1} aria-live="polite">{unreadCount === 0 ? 'All caught up' : `${unreadCount} unread`}</h2>
             </div>
           </div>
+          <div className="notification-views" role="group" aria-label="Notification view">
+            <button type="button" className="button button-secondary" aria-pressed={!unreadOnly} onClick={() => changeView(false)}>All</button>
+            <button type="button" className="button button-secondary" aria-pressed={unreadOnly} onClick={() => changeView(true)}>Unread ({unreadCount})</button>
+          </div>
+          {unreadOnly && !unreadCount && <p className="muted">No unread notifications. Choose All to see earlier updates.</p>}
           {actionError && <p className="form-error" role="alert">{actionError}</p>}
-          <ul className="notification-list">
-            {notifications.map((n) => (
+          <ul className="notification-list" ref={list}>
+            {visible.map((n) => (
               <li key={n.id} className={`notification-item${n.isRead ? '' : ' is-unread'}`}>
                 <div>
-                  <p className="detail-label">{formatDate(n.createdAt)} {!n.isRead && <Badge tone="info">New</Badge>}</p>
+                  <p className="detail-label"><time dateTime={n.createdAt}>{formatDateTime(n.createdAt)}</time> {!n.isRead && <Badge tone="info">New</Badge>}</p>
                   <p className="detail-value">{n.message}</p>
                 </div>
-                {!n.isRead && (
-                  <button type="button" className="button button-secondary" onClick={() => handleMarkRead(n.id)}>
-                    Mark as read
-                  </button>
-                )}
+                <div className="notification-actions">
+                  {!n.isRead && (
+                    <button type="button" className="button button-secondary" data-mark-read disabled={Boolean(pending) && pending !== n.id} aria-disabled={Boolean(pending)} onClick={(event) => markRead(event, n.id)}>
+                      {pending === n.id ? 'Marking as read...' : 'Mark as read'}
+                    </button>
+                  )}
+                  {n.link && (
+                    <Link className="button button-quiet" to={n.link} aria-label={`Open: ${n.message}`} onClick={() => handleOpen(n)}>
+                      Open<ArrowRight size={15} aria-hidden="true" />
+                    </Link>
+                  )}
+                </div>
               </li>
             ))}
           </ul>

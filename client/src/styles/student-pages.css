@@ -1,0 +1,9 @@
+/* Student pages (components/student-pages-panel.jsx) */
+.student-pages-links { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-3); margin-top: var(--space-3); }
+.student-pages-links .workspace-link { gap: var(--space-3); padding: var(--space-3) var(--space-4); color: var(--text); }
+.student-pages-links .workspace-link h3 { margin: 0; font-size: 13px; }
+.student-pages-links .workspace-link p { margin: var(--space-1) 0 0; font-size: 11px; line-height: 1.5; }
+.student-pages-links .workspace-link > svg:last-child { color: var(--muted); }
+.student-pages-links .student-pages-button { width: 100%; font: inherit; text-align: left; cursor: pointer; }
+@media (max-width: 850px) { .student-pages-links { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 600px) { .student-pages-links { grid-template-columns: minmax(0, 1fr); } }

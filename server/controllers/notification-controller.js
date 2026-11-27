@@ -5,6 +5,7 @@ const notificationDto = (notification) => ({
   id: notification._id,
   message: notification.message,
   isRead: notification.isRead,
+  link: notification.link ?? null,
   createdAt: notification.createdAt,
 });
 

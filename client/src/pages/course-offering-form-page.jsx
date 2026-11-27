@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CoursePreview, EligibleGroupsEditor, InstructorPicker, OfferingField, RequestError, courseFor, fieldErrorsFrom, fieldProps, formatTerm, idOf, offeringDetailPath, offeringListPath } from '../components/course-offering-forms.jsx';
+import { FilterBar } from '../components/filter-bar.jsx';
 import { UnsavedChangesGuard } from '../components/unsaved-changes-guard.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -98,7 +99,7 @@ function OfferingMetadataForm({ setup, offering }) {
       const savedContext = new URL(listPath, 'https://diwan.local');
       savedContext.searchParams.set('term', form.termId);
       flushSync(() => { setBaseline(JSON.stringify(form)); setBusy(false); });
-      navigate(offeringDetailPath(idOf(saved), `/course-offerings?${savedContext.searchParams}`), { replace: true, state: { notice: editing ? 'Offering metadata saved.' : `${course.code} was created as a draft. Add teaching groups in the Lectures, Tutorials and Labs sections.` } });
+      navigate(offeringDetailPath(idOf(saved), `/course-offerings?${savedContext.searchParams}`), { replace: true, state: { notice: editing ? 'Offering details saved.' : `${course.code} was created as a draft. Add lecture, tutorial and lab groups on its Schedule.` } });
     } catch (error) {
       if (attempt !== saveAttempt.current) return;
       flushSync(() => { setErrors(fieldErrorsFrom(error)); setRequestError(error); setBusy(false); });
@@ -110,7 +111,7 @@ function OfferingMetadataForm({ setup, offering }) {
     <section className="page-stack offering-workspace">
       <UnsavedChangesGuard dirty={JSON.stringify(form) !== baseline} busy={busy} />
       <PageHeading eyebrow="Course offerings" title={editing ? `Edit ${course.code || form.courseId}` : 'New course offering'} description={editing ? 'Update instructors and eligibility. Course, term and publication status remain unchanged.' : 'Create a private draft with basic metadata. Add teaching groups after saving.'} backTo={backPath} backLabel={editing ? 'Back to offering' : 'Back to course offerings'} />
-      <form className="panel offering-form" ref={formRef} onSubmit={submit} noValidate aria-label={editing ? 'Edit offering metadata' : 'Create draft offering'}>
+      <form className="panel offering-form" ref={formRef} onSubmit={submit} noValidate aria-label={editing ? 'Edit offering details' : 'Create draft offering'}>
         <RequestError error={requestError} />
         <fieldset className="offering-fieldset" disabled={busy}>
           <legend>Course and term</legend>
@@ -122,10 +123,18 @@ function OfferingMetadataForm({ setup, offering }) {
           </div>
           {!editing && <>
             <ResourceState status={existing.status} error={existing.error} onRetry={existing.retry} />
-            <div className="offering-form-grid offering-course-filters">
-              <OfferingField id="offering-course-search" label="Find a course"><input id="offering-course-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Course code or name" /></OfferingField>
-              <OfferingField id="offering-availability" label="Course availability"><select id="offering-availability" value={availability} onChange={(event) => setAvailability(event.target.value)}><option value="all">All catalogue courses</option><option value="available">Available in this term</option></select></OfferingField>
-            </div>
+            <FilterBar
+              search={search}
+              onSearch={setSearch}
+              searchLabel="Find a course"
+              placeholder="Course code or name"
+              filters={[{
+                key: 'availability', label: 'Course availability', value: availability, defaultValue: 'all',
+                options: [{ value: 'all', label: 'All catalogue courses' }, { value: 'available', label: 'Available in this term' }],
+              }]}
+              onFilterChange={(_key, value) => setAvailability(value)}
+              onClear={() => { setSearch(''); setAvailability('all'); }}
+            />
             <OfferingField id="offering-course" label="Course" error={errors.courseId}>
               <select {...fieldProps('offering-course', errors.courseId)} required value={form.courseId} disabled={existing.status !== 'success'} onChange={(event) => {
                 const selected = setup.courses.find((record) => idOf(record) === event.target.value);
@@ -140,7 +149,7 @@ function OfferingMetadataForm({ setup, offering }) {
         <CoursePreview course={course} />
         <InstructorPicker instructors={setup.instructors} value={form.instructorIds} disabled={busy} errors={errors} onChange={(value) => update('instructorIds', value)} />
         <EligibleGroupsEditor value={form.eligibleGroups} course={course} disabled={busy} errors={errors} onChange={(value) => update('eligibleGroups', value)} />
-        <div className="offering-actions offering-actions-end"><Link className="button button-secondary" to={backPath} aria-disabled={busy} onClick={(event) => { if (busy) event.preventDefault(); }}>Cancel</Link><button type="submit" className="button button-primary" disabled={busy || (!editing && existing.status !== 'success')}>{busy ? 'Saving...' : editing ? 'Save metadata' : 'Create draft offering'}</button></div>
+        <div className="offering-actions offering-actions-end"><Link className="button button-secondary" to={backPath} aria-disabled={busy} onClick={(event) => { if (busy) event.preventDefault(); }}>Cancel</Link><button type="submit" className="button button-primary" disabled={busy || (!editing && existing.status !== 'success')}>{busy ? 'Saving...' : editing ? 'Save details' : 'Create draft offering'}</button></div>
       </form>
     </section>
   );

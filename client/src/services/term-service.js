@@ -1,8 +1,8 @@
 import { request } from './api.js';
 import { requestWithDetails } from './request-with-details.js';
 
-export function listTerms() {
-  return request('/terms');
+export function listTerms(options) {
+  return request('/terms', options);
 }
 
 export function getTerm(termId) {

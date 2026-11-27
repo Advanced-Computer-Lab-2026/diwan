@@ -30,3 +30,11 @@ export function canViewAcademicHistory(user, studentId) {
 export function canManageCourseOfferings(user) {
   return user?.role === 'administrator';
 }
+
+export function canViewScheduleActivity(user) {
+  return ['coordinator', 'administrator'].includes(user?.role);
+}
+
+export function canViewWorkflowDashboard(user) {
+  return user?.role === 'coordinator';
+}

@@ -14,6 +14,10 @@ import Coordinator from '../models/coordinator.js';
 import Student from '../models/student.js';
 import AcademicTerm from '../models/academic-term.js';
 import StudentSchedule from '../models/student-schedule.js';
+import StudentWorkflowEvent from '../models/student-workflow-event.js';
+import SlotChangeRequest from '../models/slot-change-request.js';
+import SwapRequest from '../models/swap-request.js';
+import { WORKFLOW_STATUSES } from '../services/student-workflow.js';
 import { filterOptions } from '../utils/student-directory.js';
 
 const dtoKeys = [
@@ -82,8 +86,8 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     const now = Date.now() + offset;
     return {
       season: 'Winter', academicYear, termStart: new Date(now - 86400000),
-      termEnd: new Date(now + 86400000), teachingStart: new Date(now - 3600000),
-      teachingEnd: new Date(now + 3600000), advisingDeadline: new Date(now),
+      termEnd: new Date(now + 86400000), teachingStart: new Date(now - 86400000),
+      teachingEnd: new Date(now + 86400000), advisingDeadline: new Date(now),
       swapDeadline: new Date(now), createdBy: admin._id,
     };
   };
@@ -180,6 +184,7 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
       studentId: students[1].studentId, studentType: 'Advising', major: 'DMET',
       currentSemester: 2, gpa: 3.7, academicStanding: 'Probation', workflowStatus: null, advisorId: advisor.id,
       advisor: { id: advisor.id, fullName: advisor.fullName, email: advisor.email },
+      advisorRemoved: false,
     } });
     const unassigned = await request('/api/auth/me', students[2]);
     assert.equal(unassigned.status, 200);
@@ -212,33 +217,40 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
       assert.equal(dangling.body.user.advisor, null);
       assert.equal(dangling.body.user.gpa, null);
       assert.equal(dangling.body.user.academicStanding, 'Not available');
-      for (const payload of [assigned.body, unassigned.body, historical.body, dangling.body]) {
+      await Student.collection.updateOne({ _id: students[2]._id }, { $set: { advisorId: null, advisorRemovedAt: new Date() } });
+      const reassigning = await request('/api/auth/me', students[2]);
+      assert.equal(reassigning.body.user.advisor, null);
+      assert.equal(reassigning.body.user.advisorRemoved, true);
+      for (const payload of [assigned.body, unassigned.body, historical.body, dangling.body, reassigning.body]) {
         assert.doesNotMatch(JSON.stringify(payload), /passwordHash|resetOtp|walletBalance|assignedBy|advisorHistory|private-session-reset|addedBy|addedAt/);
       }
     } finally {
-      await Student.collection.updateOne({ _id: students[2]._id }, { $set: { advisorId: null } });
+      await Student.collection.updateOne({ _id: students[2]._id }, { $set: { advisorId: null }, $unset: { advisorRemovedAt: '' } });
     }
     const staffSession = await request('/api/auth/me', admin);
-    for (const key of ['gpa', 'advisor', 'advisorId']) assert.equal(key in staffSession.body.user, false);
+    for (const key of ['gpa', 'advisor', 'advisorId', 'advisorRemoved']) assert.equal(key in staffSession.body.user, false);
   });
 
-  await t.test('workflow choices advertise supported scoped capabilities and always unavailable', async () => {
-    const advisingStates = ['Not Started', 'Draft', 'Ready for Student Review', 'Processed'];
+  await t.test('Req 6: workflow choices list every status of the student types in scope', async () => {
     const values = (options) => options.workflowStatus.map((option) => option.value).sort();
     const expected = (states) => ['', ...states, 'not-available'].sort();
     const allOptions = (await list()).body.filterOptions;
-    assert.deepEqual(values(allOptions), expected([...advisingStates, 'Not Assigned', 'Schedule Assigned']));
-    assert.deepEqual(values((await list('', advisor)).body.filterOptions), expected(advisingStates));
+    assert.deepEqual(values(allOptions), expected([...WORKFLOW_STATUSES.Advising, ...WORKFLOW_STATUSES.Normal]));
+    assert.deepEqual(values((await list('', advisor)).body.filterOptions), expected(WORKFLOW_STATUSES.Advising));
     assert.deepEqual(values((await list('?q=missing&studentType=Normal&page=99')).body.filterOptions), values(allOptions));
-    assert.deepEqual(values(await filterOptions({ role: 'student', studentType: 'Normal' }, null)), expected(['Not Assigned', 'Schedule Assigned']));
+    assert.deepEqual(values(await filterOptions({ role: 'student', studentType: 'Normal' }, null)), expected(WORKFLOW_STATUSES.Normal));
     assert.deepEqual(values(await filterOptions({ role: 'student', _id: { $exists: false } }, null)), expected([]));
     for (const state of ['Swap Request Open', 'Change Request Pending', 'Pending Approval',
       'Awaiting Payment Choice', 'Deferred to Next Installment', 'Ready to Process', 'Reopened']) {
       const response = await list(`?workflowStatus=${encodeURIComponent(state)}`);
       assert.equal(response.status, 200);
       assert.equal(response.body.total, 0);
-      assert.equal(values(response.body.filterOptions).includes(state), false);
     }
+    const pendingTypes = (options) => options.pendingRequestType.map((option) => option.value);
+    assert.ok(pendingTypes(allOptions).includes('swap'));
+    assert.deepEqual(pendingTypes((await list('', advisor)).body.filterOptions).sort(), [
+      '', 'exitExam', 'extraHours', 'mandatoryCourseRemoval', 'none', 'paymentChoice', 'slotChange',
+    ]);
   });
 
   await t.test('all eight filters, literal trimmed OR search, AND, and full-scope metadata', async () => {
@@ -366,6 +378,43 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
     });
     assert.equal((await list(`?${allFilters}`)).body.total, 1);
     assert.equal((await list(`?${allFilters}&page=2`)).body.students.length, 0);
+  });
+
+  await t.test('Req 6, 52: workflow events and pending requests drive the status and filters', async () => {
+    const requestId = new mongoose.Types.ObjectId();
+    const eventTime = new Date('2029-01-01');
+    await SlotChangeRequest.collection.insertOne({ _id: requestId, studentId: students[1]._id, termId: term._id, status: 'Pending' });
+    await StudentWorkflowEvent.collection.insertMany([
+      { studentId: students[1]._id, termId: term._id, scope: 'changeRequest', state: 'Pending', referenceId: String(requestId), createdAt: eventTime },
+      { studentId: students[4]._id, termId: term._id, scope: 'swap', state: 'Open', referenceId: 'swap-1', createdAt: eventTime },
+    ]);
+    await SwapRequest.collection.insertOne({ studentId: students[4]._id, termId: term._id, status: 'Open' });
+    const changed = (await detail(students[1], advisor)).body.student;
+    assert.deepEqual([changed.workflowStatus, changed.blockingStep], ['Change Request Pending', 'Slot-change decision']);
+    assert.equal(changed.lastUpdated, eventTime.toISOString());
+    const swapping = (await detail(students[4])).body.student;
+    assert.deepEqual([swapping.workflowStatus, swapping.blockingStep], ['Swap Request Open', 'Swap acceptance by a matching student']);
+    // Req 52: combined Advisor filters, then cleared
+    const combined = '?advisor=me&major=DMET&advisingReason=undeclaredMajor&workflowStatus=Change%20Request%20Pending&pendingRequestType=slotChange';
+    assert.deepEqual((await list(combined, advisor)).body.students.map((s) => s.studentId), [students[1].studentId]);
+    assert.equal((await list('?pendingRequestType=slotChange', advisor)).body.total, 1);
+    assert.equal((await list('?pendingRequestType=none', advisor)).body.total, 2);
+    assert.equal((await list('?pendingRequestType=extraHours', advisor)).body.total, 0);
+    assert.equal((await list('?pendingRequestType=swap')).body.total, 1);
+    assert.equal((await list('?workflowStatus=Swap%20Request%20Open')).body.total, 1);
+    assert.equal((await list('?blockingStep=Slot-change%20decision', coordinator)).body.total, 1);
+    assert.equal((await list('', advisor)).body.total, 3);
+    await StudentWorkflowEvent.collection.insertOne({
+      studentId: students[1]._id, termId: term._id, scope: 'changeRequest', state: 'Resolved', referenceId: String(requestId), createdAt: new Date('2029-02-01'),
+    });
+    await SlotChangeRequest.collection.updateOne({ _id: requestId }, { $set: { status: 'Approved' } });
+    assert.equal((await detail(students[1], advisor)).body.student.workflowStatus, 'Ready for Student Review');
+    assert.equal((await list('?pendingRequestType=none', advisor)).body.total, 3);
+    await StudentWorkflowEvent.collection.insertOne({
+      studentId: students[4]._id, termId: term._id, scope: 'swap', state: 'Withdrawn', referenceId: 'swap-1', createdAt: new Date('2029-02-01'),
+    });
+    await SwapRequest.collection.updateOne({ studentId: students[4]._id }, { $set: { status: 'Withdrawn' } });
+    assert.equal((await detail(students[4])).body.student.workflowStatus, 'Swap Withdrawn');
   });
 
   await t.test('unknown stored schedule states and unassigned normal templates stay unavailable', async () => {

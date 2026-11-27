@@ -6,8 +6,9 @@ import Student from '../models/student.js';
 import StudentSchedule from '../models/student-schedule.js';
 import '../models/course.js';
 import { releaseSeats, takeSeats } from '../utils/seats.js';
-import { buildStudyGroupSchedule } from '../utils/template-rules.js';
-import { notify } from '../utils/notify.js';
+import { buildGroupSchedule, groupName } from '../utils/template-rules.js';
+import { notifyStudyGroupAssigned } from '../utils/notifications.js';
+import { formatCount } from '../utils/plural.js';
 
 const COURSE_FIELDS = 'code name lectureHours tutorialHours labHours';
 
@@ -18,21 +19,21 @@ const requiredOfferings = ({ termId, major, semester }) => CourseOffering.find({
   eligibleGroups: { $elemMatch: { major, semester } },
 });
 
-// Loads the offerings a major + semester must take, and works out study group N's schedule
-const loadStudyGroupSchedule = async ({ termId, major, semester, studyGroup }) => {
+// Loads the offerings a major + semester must take, and works out Tutorial T's schedule and lecture group
+const loadGroupSchedule = async ({ termId, major, semester, tutorialGroup }) => {
   const offerings = await requiredOfferings({ termId, major, semester }).populate('courseId', COURSE_FIELDS);
   offerings.sort((a, b) => a.courseId.code.localeCompare(b.courseId.code));
 
   const slots = await Slot.find({ offeringId: { $in: offerings.map((offering) => offering._id) } });
-  const schedule = buildStudyGroupSchedule({ offerings, slots, studyGroup });
+  const schedule = buildGroupSchedule({ offerings, slots, tutorialGroup });
   return { offerings, ...schedule };
 };
 
-const alreadyExists = (major, semester, studyGroup) =>
-  `${major} semester ${semester} study group ${studyGroup} already has a template this term`;
+const alreadyExists = (major, semester, group) =>
+  `${major} semester ${semester}, ${groupName(group)} already has a template this term`;
 
 
-// Req 29: compares a saved template with study group N's current groups (after req 22/25/26 changes).
+// Req 29: compares a saved template with Tutorial T's current groups (after req 22/25/26 changes).
 // codeOf(slot) gives the course code of one of the current groups
 const describeTemplate = async (template, currentSlots, codeOf) => {
   const saved = template.slotIds.map(String);
@@ -46,7 +47,7 @@ const describeTemplate = async (template, currentSlots, codeOf) => {
   const name = (slot) => `${slot.offeringId?.courseId?.code ?? 'Unknown course'} ${slot.type} ${slot.groupNumber}`;
   const removed = removedSlots.map(name);
   const deleted = removedIds.length - removedSlots.length;
-  if (deleted > 0) removed.push(`${deleted} group(s) the Administrator deleted`);
+  if (deleted > 0) removed.push(`${formatCount(deleted, 'group')} the administrator deleted`);
 
   return {
     _id: template._id,
@@ -58,9 +59,9 @@ const describeTemplate = async (template, currentSlots, codeOf) => {
   };
 };
 
-// Req 28: the study groups of a major + semester (the tutorial and lab group numbers the
-// Administrator created in req 22), and whether each one already has a template
-export const listStudyGroups = async (req, res) => {
+// Req 28: the groups of a major + semester: every tutorial (and lab) number the Administrator created
+// in req 22, the lecture group it belongs to, and whether it already has a template
+export const listGroups = async (req, res) => {
   const { termId, major, semester } = req.validated;
 
   if (!(await AcademicTerm.exists({ _id: termId }))) {
@@ -68,62 +69,72 @@ export const listStudyGroups = async (req, res) => {
   }
 
   const offeringIds = await requiredOfferings(req.validated).distinct('_id');
-  const numbers = await Slot.distinct('groupNumber', { offeringId: { $in: offeringIds }, type: { $in: ['Tutorial', 'Lab'] } });
-  const templates = await ScheduleTemplate.find({ termId, major, semester }).select('studyGroup isPublished');
+  const children = await Slot.find({ offeringId: { $in: offeringIds }, type: { $in: ['Tutorial', 'Lab'] } })
+    .select('groupNumber lectureGroup').lean();
+  const templates = await ScheduleTemplate.find({ termId, major, semester }).select('tutorialGroup isPublished');
+
+  // The lecture group of each tutorial number; null when the courses disagree (the preview explains why)
+  const numbers = [...new Set(children.map((slot) => slot.groupNumber))];
+  const lectureOf = (number) => {
+    const groups = [...new Set(children.filter((slot) => slot.groupNumber === number && slot.lectureGroup != null).map((slot) => slot.lectureGroup))];
+    return groups.length === 1 ? groups[0] : null;
+  };
 
   return res.json(numbers
-    .sort((a, b) => a - b)
-    .map((number) => {
-      const template = templates.find((t) => t.studyGroup === number);
-      return { number, hasTemplate: Boolean(template), isPublished: Boolean(template?.isPublished) };
-    }));
+    .map((tutorialGroup) => {
+      const template = templates.find((t) => t.tutorialGroup === tutorialGroup);
+      return { lectureGroup: lectureOf(tutorialGroup), tutorialGroup, hasTemplate: Boolean(template), isPublished: Boolean(template?.isPublished) };
+    })
+    .sort((a, b) => (a.lectureGroup ?? Infinity) - (b.lectureGroup ?? Infinity) || a.tutorialGroup - b.tutorialGroup));
 };
 
-// Req 28/29: study group N's weekly schedule (as the offerings are now), any problems,
+// Req 28/29: Tutorial T's weekly schedule (as the offerings are now), its lecture group, any problems,
 // and, if a template already exists, how it compares
 export const previewScheduleTemplate = async (req, res) => {
-  const { termId, major, semester, studyGroup } = req.validated;
+  const { termId, major, semester, tutorialGroup } = req.validated;
 
   const term = await AcademicTerm.findById(termId).select('season academicYear');
   if (!term) {
     return res.status(404).json({ message: 'Academic term not found' });
   }
 
-  const { offerings, slots, problems } = await loadStudyGroupSchedule(req.validated);
+  const { offerings, slots, lectureGroup, problems } = await loadGroupSchedule(req.validated);
   if (offerings.length === 0) {
     problems.push(`There are no published offerings for ${major} semester ${semester} in this term`);
   }
-  const template = await ScheduleTemplate.findOne({ termId, major, semester, studyGroup });
+  const template = await ScheduleTemplate.findOne({ termId, major, semester, tutorialGroup });
 
   // Each group with its course code and name, so the page can label the boxes
   const courseOf = (slot) => offerings.find((offering) => offering._id.equals(slot.offeringId)).courseId;
     return res.json({
     term,
+    lectureGroup,
     slots: slots.map((slot) => ({ ...slot.toJSON(), code: courseOf(slot).code, name: courseOf(slot).name })),
     problems,
     template: template ? await describeTemplate(template, slots, (slot) => courseOf(slot).code) : null,
   });
 };
 
-// Req 28: Coordinator creates the standard schedule template for a major, semester and study group
+// Req 28: Coordinator creates the standard schedule template for a major, semester and tutorial group.
+// The lecture group is worked out by the server from the offerings, never sent by the client
 export const createScheduleTemplate = async (req, res) => {
-  const { termId, major, semester, studyGroup } = req.body;
+  const { termId, major, semester, tutorialGroup } = req.body;
 
   const term = await AcademicTerm.findById(termId);
   if (!term) {
     return res.status(404).json({ message: 'Academic term not found' });
   }
 
-  if (await ScheduleTemplate.exists({ termId, major, semester, studyGroup })) {
-    return res.status(409).json({ message: alreadyExists(major, semester, studyGroup) });
+  const { offerings, slots, lectureGroup, problems } = await loadGroupSchedule(req.body);
+  if (await ScheduleTemplate.exists({ termId, major, semester, tutorialGroup })) {
+    return res.status(409).json({ message: alreadyExists(major, semester, { lectureGroup, tutorialGroup }) });
   }
-
-  const { offerings, slots, problems } = await loadStudyGroupSchedule(req.body);
   if (offerings.length === 0) {
     return res.status(400).json({ message: `There are no published offerings for ${major} semester ${semester} in this term` });
   }
+  if (lectureGroup === null) problems.push(`The lecture group of Tutorial ${tutorialGroup} cannot be worked out`);
   if (problems.length > 0) {
-    return res.status(400).json({ message: 'The template is not valid', errors: problems });
+    return res.status(400).json({ message: 'The template is not valid', errors: [...new Set(problems)] });
   }
 
   try {
@@ -131,7 +142,8 @@ export const createScheduleTemplate = async (req, res) => {
       termId,
       major,
       semester,
-      studyGroup,
+      lectureGroup,
+      tutorialGroup,
       slotIds: slots.map((slot) => slot._id),
       createdBy: req.user._id,
     });
@@ -139,7 +151,7 @@ export const createScheduleTemplate = async (req, res) => {
   } catch (error) {
     // Two requests created the same group at the same moment: the unique index stops the second
     if (error.code === 11000) {
-      return res.status(409).json({ message: alreadyExists(major, semester, studyGroup) });
+      return res.status(409).json({ message: alreadyExists(major, semester, { lectureGroup, tutorialGroup }) });
     }
     throw error;
   }
@@ -156,10 +168,14 @@ export const refreshScheduleTemplate = async (req, res) => {
   // Option A (until the PM decides): students' own schedules are copies, so don't change it under them
   const assigned = await StudentSchedule.countDocuments({ templateId: template._id });
   if (assigned > 0) {
-    return res.status(409).json({ message: `Can't update: ${assigned} student(s) are already assigned to study group ${template.studyGroup}` });
+    return res.status(409).json({ message: `Can't update: ${formatCount(assigned, 'student')} ${assigned === 1 ? 'is' : 'are'} already assigned to ${groupName(template)}` });
   }
 
-  const { slots, problems } = await loadStudyGroupSchedule(template);
+  const { slots, lectureGroup, problems } = await loadGroupSchedule(template);
+  // Req 29: the Administrator moved Tutorial T to another lecture group; the template's group name would be wrong
+  if (lectureGroup !== template.lectureGroup) {
+    problems.push(`Tutorial ${template.tutorialGroup} now belongs to Lecture ${lectureGroup ?? '(unknown)'}, not Lecture ${template.lectureGroup}. Create a new template for it instead`);
+  }
   if (problems.length > 0) {
     return res.status(400).json({ message: 'The template is not valid', errors: problems });
   }
@@ -180,7 +196,7 @@ export const setTemplatePublished = async (req, res) => {
 
   if (isPublished) {
     // Only a valid, up-to-date template can be published
-    const { slots, problems } = await loadStudyGroupSchedule(template);
+    const { slots, problems } = await loadGroupSchedule(template);
     if (problems.length > 0) {
       return res.status(400).json({ message: 'The template is not valid', errors: problems });
     }
@@ -192,7 +208,7 @@ export const setTemplatePublished = async (req, res) => {
     // Option A: students assigned from this template keep depending on it
     const assigned = await StudentSchedule.countDocuments({ templateId: template._id });
     if (assigned > 0) {
-      return res.status(409).json({ message: `Can't unpublish: ${assigned} student(s) are already assigned to study group ${template.studyGroup}` });
+      return res.status(409).json({ message: `Can't unpublish: ${formatCount(assigned, 'student')} ${assigned === 1 ? 'is' : 'are'} already assigned to ${groupName(template)}` });
     }
   }
 
@@ -201,7 +217,7 @@ export const setTemplatePublished = async (req, res) => {
   return res.json(template);
 };
 
-// Req 30: the active Normal students of the template's major and semester, and the study group
+// Req 30: the active Normal students of the template's major and semester, and the group
 // each one is in this term (null = not assigned yet)
 export const listTemplateStudents = async (req, res) => {
   const template = await ScheduleTemplate.findById(req.params.id);
@@ -217,22 +233,23 @@ export const listTemplateStudents = async (req, res) => {
   }).select('fullName email studentId').sort({ fullName: 1 });
 
   const schedules = await StudentSchedule.find({ termId: template.termId, studentId: { $in: students.map((student) => student._id) } })
-    .populate('templateId', 'studyGroup');
-  const studyGroupOf = (student) => schedules.find((schedule) => schedule.studentId.equals(student._id))?.templateId?.studyGroup ?? null;
+    .populate('templateId', 'lectureGroup tutorialGroup');
+  const templateOf = (student) => schedules.find((schedule) => schedule.studentId.equals(student._id))?.templateId;
 
   return res.json(students.map((student) => ({
     _id: student._id,
     fullName: student.fullName,
     email: student.email,
     studentId: student.studentId,
-    studyGroup: studyGroupOf(student),
+    lectureGroup: templateOf(student)?.lectureGroup ?? null,
+    tutorialGroup: templateOf(student)?.tutorialGroup ?? null,
   })));
 };
 
-// Req 30: puts one student in the template's study group (or moves them from another one).
+// Req 30: puts one student in the template's group (or moves them from another one).
 // Returns { ok, message }
 const assignStudent = async (student, template) => {
-  const group = `study group ${template.studyGroup}`;
+  const group = groupName(template);
   if (!student) return { ok: false, message: 'Student not found' };
   if (student.studentType !== 'Normal' || !student.isActive) {
     return { ok: false, message: `${student.fullName} is not an active normal student` };
@@ -241,12 +258,12 @@ const assignStudent = async (student, template) => {
     return { ok: false, message: `${student.fullName} is not ${template.major} semester ${template.semester}` };
   }
 
-  const existing = await StudentSchedule.findOne({ studentId: student._id, termId: template.termId }).populate('templateId', 'studyGroup');
+  const existing = await StudentSchedule.findOne({ studentId: student._id, termId: template.termId }).populate('templateId', 'lectureGroup tutorialGroup');
   if (existing?.templateId?._id.equals(template._id)) {
     return { ok: false, message: `${student.fullName} is already in ${group}` };
   }
 
-  // Groups shared by the old and new study group (e.g. the same lecture) keep their seat
+  // Slots shared by the old and new group (e.g. the same lecture) keep their seat
   const oldIds = (existing?.slotIds ?? []).map(String);
   const newIds = template.slotIds.map(String);
   const toTake = newIds.filter((id) => !oldIds.includes(id));
@@ -273,7 +290,7 @@ const assignStudent = async (student, template) => {
 
   // 3. Give back the old group's seats and save the student's processed schedule
   await releaseSeats(toRelease);
-  const from = existing?.templateId?.studyGroup;
+  const from = existing?.templateId ? groupName(existing.templateId) : null;
   if (existing) {
     existing.templateId = template._id;
     existing.slotIds = template.slotIds;
@@ -288,14 +305,11 @@ const assignStudent = async (student, template) => {
       status: 'Processed',
     });
   }
-  const where = `${template.major} semester ${template.semester}, study group ${template.studyGroup}`;
-  await notify(student._id, from
-    ? `You were moved from study group ${from} to ${where}. Your new weekly schedule is ready.`
-    : `You were assigned to ${where}. Your weekly schedule is ready.`);
-  return { ok: true, message: from ? `${student.fullName} moved from study group ${from} to ${template.studyGroup}` : `${student.fullName} assigned to ${group}` };
+  await notifyStudyGroupAssigned({ student, group: template, fromGroup: from });
+  return { ok: true, message: from ? `${student.fullName} moved from ${from} to ${group}` : `${student.fullName} assigned to ${group}` };
 };
 
-// Req 30: assigns or reassigns Normal students to the template's study group.
+// Req 30: assigns or reassigns Normal students to the template's group.
 // Each student is handled on their own, so one full group doesn't stop the others
 export const assignTemplateStudents = async (req, res) => {
   const template = await ScheduleTemplate.findById(req.params.id);

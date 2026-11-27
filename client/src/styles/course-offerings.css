@@ -15,10 +15,13 @@
 .offering-rows { display: grid; gap: 14px; }
 .offering-row { display: grid; gap: 12px; align-items: end; }
 .offering-group-row { grid-template-columns: minmax(0, 180px) minmax(0, 200px) auto; justify-content: start; }
-.offering-session-row { grid-template-columns: 1fr 1fr 1fr 1.2fr auto; }
+.offering-session-row { grid-template-columns: 1fr 1.4fr 1.2fr auto; }
+.offering-session-row-custom { grid-template-columns: 1fr 1.4fr 1fr 1fr 1.2fr auto; }
 .offering-session { border: 1px solid var(--border); border-radius: 8px; background: var(--surface); padding: 16px; min-width: 0; }
 .offering-session legend { padding: 0 6px; color: var(--teal); font-weight: 600; font-size: 13px; }
 .offering-session-list { display: grid; gap: 10px; }
+.offering-clash-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
+.offering-course-preview + .muted { margin-top: var(--space-4); }
 .offering-remove { width: 41px; height: 41px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); display: grid; place-items: center; }
 .offering-remove:hover:not(:disabled) { color: var(--danger); border-color: #ebc9c9; }
 .offering-add { justify-self: start; margin-top: 12px; padding-left: 8px; padding-right: 10px; min-height: 36px; }
@@ -44,7 +47,6 @@
 .offering-row-blockers { color: var(--warning); font-size: 11px; padding-left: 15px; margin: 0; }
 .offering-row-blockers li + li { margin-top: 5px; }
 .offering-readiness-label { display: block; color: var(--muted); font-size: 11px; margin-top: 5px; }
-.offering-course-filters { margin: 20px 0 14px; }
 .offering-course-preview { background: var(--page); border-left: 3px solid var(--teal); padding: 18px 22px; }
 .offering-course-preview h3 { font-size: 16px; margin: 0 0 16px; }
 .offering-course-preview p { margin: 12px 0 0; font-size: 13px; }
@@ -70,29 +72,6 @@
 .offering-capacity dt { color: var(--muted); font-size: 12px; }
 .offering-capacity dd { margin: 0; font-variant-numeric: tabular-nums; }
 .offering-workspace a:focus-visible, .offering-workspace button:focus-visible { outline: 2px solid var(--teal); outline-offset: 3px; }
-@media (max-width: 1150px) {
-  .offering-session-row { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .offering-session-row .offering-remove { justify-self: start; }
-}
-@media (max-width: 600px) {
-  .offering-form-grid { grid-template-columns: minmax(0, 1fr); }
-  .offering-group-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .offering-group-row .offering-remove { justify-self: start; }
-  .offering-session { padding: 12px; }
-  .offering-session-row { grid-template-columns: minmax(0, 1fr); }
-  .offering-panel-header { flex-direction: column; }
-  .offering-tabs a { padding: 12px 9px; font-size: 12px; gap: 5px; }
-  .offering-tabs { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0; }
-  .offering-course-preview { padding: 16px; }
-  .offering-hour-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .offering-actions-end { justify-content: flex-start; }
-  .offering-toolbar .offering-actions { width: 100%; }
-  .offering-toolbar .offering-actions .button { flex: 1; }
-  .offering-groups .table-scroll { overflow: visible; }
-  .offering-groups table, .offering-groups tbody, .offering-groups tr, .offering-groups td { display: block; width: 100%; }
-  .offering-groups thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .offering-groups tr { padding: 14px 0; border-bottom: 1px solid var(--border); }
-  .offering-groups tr:last-child { border-bottom: 0; }
-  .offering-groups td { padding: 8px 0; border: 0; }
-  .offering-groups .offering-capacity { max-width: 240px; }
-}
+
+/* Req 24: duplicate result under the term heading */
+.offering-duplicate-report { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }

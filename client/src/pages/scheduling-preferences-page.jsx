@@ -1,11 +1,14 @@
-import { ArrowDown, ArrowUp, Plus, Save, Trash2 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { ArrowDown, ArrowUp, GripVertical, Plus, Save, Trash2 } from 'lucide-react';
+import { useLayoutEffect, useState } from 'react';
+import { NoteField } from '../components/note-field.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
+import { SlotTimePicker } from '../components/slot-time-picker.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { cairoTimestamp } from '../services/student-service.js';
 import { getSchedulingPreferences, saveSchedulingPreferences } from '../services/scheduling-preference-service.js';
+import '../styles/scheduling-preferences.css';
 
 const DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
 const CATEGORY_LABELS = {
@@ -39,7 +42,7 @@ function validatePreferences(preferences) {
   for (const key of ['preferredTimes', 'avoidedTimes']) {
     if (preferences[key].length > 10) return `${CATEGORY_LABELS[key]} can contain at most 10 ranges.`;
     if (preferences[key].some(({ start, end }) => !start || !end || start >= end)) {
-      return `${CATEGORY_LABELS[key]} must contain valid ranges with a start before the end.`;
+      return `${CATEGORY_LABELS[key]}: choose a slot, or a custom time with a start before the end.`;
     }
   }
   if (preferences.preferredGroups.length > 20) return 'Preferred groups can contain at most 20 groups.';
@@ -61,26 +64,33 @@ function DaySection({ category, preferences, disabled, onChange }) {
   </fieldset>;
 }
 
+// Sprint 1 feedback: times use the standard GUC slots, with Custom for any other range
 function TimeSection({ category, preferences, disabled, onChange }) {
   const addRange = () => onChange(category, [...preferences[category], { start: '', end: '' }]);
+  const setRange = (index, { startTime, endTime, custom }) => onChange(category, preferences[category].map((item, itemIndex) =>
+    itemIndex === index ? { start: startTime, end: endTime, custom } : item));
   return <fieldset className="preference-section">
     <legend>{CATEGORY_LABELS[category]}</legend>
     <div className="preference-list">
-      {preferences[category].map((range, index) => <div className="preference-row" key={`${category}-${index}`}>
-        <label><span className="sr-only">Start time</span><input type="time" value={range.start} disabled={disabled}
-          onChange={(event) => onChange(category, preferences[category].map((item, itemIndex) => itemIndex === index ? { ...item, start: event.target.value } : item))} /></label>
-        <span aria-hidden="true">to</span>
-        <label><span className="sr-only">End time</span><input type="time" value={range.end} disabled={disabled}
-          onChange={(event) => onChange(category, preferences[category].map((item, itemIndex) => itemIndex === index ? { ...item, end: event.target.value } : item))} /></label>
+      {preferences[category].map((range, index) => <div className="preference-row preference-time-row" key={`${category}-${index}`}>
+        <SlotTimePicker id={`${category}-${index}`} label={`${CATEGORY_LABELS[category]} ${index + 1}`} fieldClassName="preference-time-field" errorClassName="field-error"
+          value={{ startTime: range.start, endTime: range.end, custom: range.custom }} disabled={disabled} onChange={(next) => setRange(index, next)} />
         <button type="button" className="icon-button" aria-label={`Remove ${CATEGORY_LABELS[category]} range ${index + 1}`} disabled={disabled}
-          onClick={() => onChange(category, preferences[category].filter((_item, itemIndex) => itemIndex !== index))}><Trash2 size={16} /></button>
+          onClick={() => onChange(category, preferences[category].filter((_item, itemIndex) => itemIndex !== index))}><Trash2 size={16} aria-hidden="true" /></button>
       </div>)}
     </div>
     <button type="button" className="button button-secondary" disabled={disabled || preferences[category].length >= 10} onClick={addRange}>
-      <Plus size={15} />Add time range
+      <Plus size={15} aria-hidden="true" />Add time slot
     </button>
   </fieldset>;
 }
+
+// The picker's Custom flag is only for the form; the server stores { start, end }
+const toPreferenceBody = (preferences) => ({
+  ...preferences,
+  preferredTimes: preferences.preferredTimes.map(({ start, end }) => ({ start, end })),
+  avoidedTimes: preferences.avoidedTimes.map(({ start, end }) => ({ start, end })),
+});
 
 export default function SchedulingPreferencesPage() {
   const { user } = useAuth();
@@ -90,8 +100,11 @@ export default function SchedulingPreferencesPage() {
   const [formError, setFormError] = useState('');
   const [saved, setSaved] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [draggedPriority, setDraggedPriority] = useState(null);
+  const [dropPriority, setDropPriority] = useState(null);
 
-  useEffect(() => {
+  // Populate the controls before the first edit can reach them.
+  useLayoutEffect(() => {
     if (data?.preferences) setPreferences({ ...EMPTY_PREFERENCES, ...data.preferences });
   }, [data]);
 
@@ -105,9 +118,9 @@ export default function SchedulingPreferencesPage() {
     event.preventDefault();
     const group = Number(groupValue);
     if (!Number.isSafeInteger(group) || group < 1) {
-      setFormError('Preferred groups must be positive integers.');
+      setFormError('Enter a group number of 1 or more.');
     } else if (preferences.preferredGroups.includes(group)) {
-      setFormError('Preferred groups must not contain duplicates.');
+      setFormError('This group is already in your list.');
     } else if (preferences.preferredGroups.length >= 20) {
       setFormError('Preferred groups can contain at most 20 groups.');
     } else {
@@ -116,15 +129,23 @@ export default function SchedulingPreferencesPage() {
     }
   }
 
-  function movePriority(category, direction) {
+  function movePriority(category, targetCategory) {
+    if (category === targetCategory || !targetCategory || !data.canEdit || saving) return;
+    setSaved(false);
     setPreferences((current) => {
       const order = [...current.priorityOrder];
       const index = order.indexOf(category);
-      const target = index + direction;
-      if (index < 0 || target < 0 || target >= order.length) return current;
-      [order[index], order[target]] = [order[target], order[index]];
+      const target = order.indexOf(targetCategory);
+      if (index < 0 || target < 0) return current;
+      order.splice(index, 1);
+      order.splice(target, 0, category);
       return { ...current, priorityOrder: order };
     });
+  }
+
+  function endPriorityDrag() {
+    setDraggedPriority(null);
+    setDropPriority(null);
   }
 
   async function save(event) {
@@ -135,7 +156,7 @@ export default function SchedulingPreferencesPage() {
     setFormError('');
     setSaved(false);
     try {
-      await saveSchedulingPreferences(user, preferences);
+      await saveSchedulingPreferences(user, toPreferenceBody(preferences));
       setSaved(true);
       retry();
     } catch (saveError) {
@@ -146,7 +167,7 @@ export default function SchedulingPreferencesPage() {
   }
 
   return <section className="page-stack" aria-label="Scheduling preferences">
-    <PageHeading eyebrow="Advising student" title="Scheduling preferences"
+    <PageHeading eyebrow="Academic" title="Scheduling preferences"
       description="Tell your advisor what matters most when creating your schedule." />
     <ResourceState status={status} error={error} onRetry={retry}>
       {data && <form className="page-stack" onSubmit={save}>
@@ -175,19 +196,42 @@ export default function SchedulingPreferencesPage() {
           </fieldset>
         </section>
         <section className="panel">
-          <div className="panel-header"><div><h2>Priority order</h2><p className="muted">Categories with values are ranked from most to least important.</p></div></div>
+          <div className="panel-header"><div><h2>Priority order</h2><p className="muted">{data.canEdit ? 'Drag a preference using its handle, or use the arrow buttons to move it.' : 'Preferences are listed from highest to lowest priority.'}</p></div></div>
           {preferences.priorityOrder.length === 0 ? <p className="muted">Add preferences to create a priority order.</p> : <ol className="priority-list">
-            {preferences.priorityOrder.map((category, index) => <li key={category}><span>{index + 1}. {CATEGORY_LABELS[category]}</span>
-              <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} up`} disabled={!data.canEdit || index === 0} onClick={() => movePriority(category, -1)}><ArrowUp size={16} /></button>
-              <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} down`} disabled={!data.canEdit || index === preferences.priorityOrder.length - 1} onClick={() => movePriority(category, 1)}><ArrowDown size={16} /></button>
+            {preferences.priorityOrder.map((category, index) => <li key={category} className={dropPriority === category && draggedPriority !== category ? 'preference-priority-target' : undefined}
+              onDragOver={(event) => {
+                if (!draggedPriority || !data.canEdit || saving) return;
+                event.preventDefault();
+                event.dataTransfer.dropEffect = 'move';
+                setDropPriority(category);
+              }}
+              onDrop={(event) => {
+                if (!draggedPriority) return;
+                event.preventDefault();
+                movePriority(draggedPriority, category);
+                endPriorityDrag();
+              }}>
+              {data.canEdit && <span className="preference-priority-handle" aria-hidden="true" draggable={!saving && preferences.priorityOrder.length > 1} onDragStart={(event) => {
+                event.dataTransfer.effectAllowed = 'move';
+                event.dataTransfer.setData('text/plain', category);
+                setDraggedPriority(category);
+              }} onDragEnd={endPriorityDrag}><GripVertical size={16} /></span>}
+              <span>{index + 1}. {CATEGORY_LABELS[category]}</span>
+              <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} up`} disabled={!data.canEdit || saving || index === 0} onClick={() => movePriority(category, preferences.priorityOrder[index - 1])}><ArrowUp size={16} aria-hidden="true" /></button>
+              <button type="button" className="icon-button" aria-label={`Move ${CATEGORY_LABELS[category]} down`} disabled={!data.canEdit || saving || index === preferences.priorityOrder.length - 1} onClick={() => movePriority(category, preferences.priorityOrder[index + 1])}><ArrowDown size={16} aria-hidden="true" /></button>
             </li>)}
           </ol>}
         </section>
         <section className="panel">
-          <label htmlFor="preference-note"><h2>Note</h2></label>
-          <textarea id="preference-note" rows="4" maxLength="500" value={preferences.note} disabled={!data.canEdit}
-            onChange={(event) => { setSaved(false); setPreferences((current) => ({ ...current, note: event.target.value })); }} />
-          <p className="muted preference-counter">{preferences.note.length}/500</p>
+          <NoteField
+            id="preference-note"
+            label="Note"
+            placeholder="Add any scheduling details your advisor should consider."
+            heading
+            value={preferences.note}
+            disabled={!data.canEdit}
+            onChange={(event) => { setSaved(false); setPreferences((current) => ({ ...current, note: event.target.value })); }}
+          />
         </section>
         <div className="preference-footer">
           <p className="muted">Last updated: {cairoTimestamp(data.preferences.updatedAt)}</p>

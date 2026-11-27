@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { TriangleAlert, UserCheck, X } from 'lucide-react';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
@@ -19,8 +19,9 @@ const END_REASONS = { reassigned: 'reassigned', advisorRemoved: 'advisor removed
 
 const formatDate = (value) => new Date(value).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
 
-// Req 14: assign or reassign one student, and show every advisor they have had.
-function AssignmentPanel({ student, onAssigned, onClose }) {
+// Req 14: assign or reassign one student in a popup, and show every advisor they have had.
+function AssignmentDialog({ student, onAssigned, onClose }) {
+  const dialogRef = useRef(null);
   const [advisors, setAdvisors] = useState([]);
   const [history, setHistory] = useState({ status: 'loading', entries: [], error: null });
   const [advisorEmail, setAdvisorEmail] = useState('');
@@ -47,6 +48,16 @@ function AssignmentPanel({ student, onAssigned, onClose }) {
     loadHistory();
   }, [loadHistory]);
 
+  useEffect(() => {
+    const dialog = dialogRef.current;
+    const previousFocus = document.activeElement;
+    dialog.showModal?.();
+    return () => {
+      dialog.close?.();
+      if (previousFocus?.isConnected) previousFocus.focus();
+    };
+  }, []);
+
   const availableAdvisors = advisors.filter((advisor) => advisor.id !== student.advisor?.id);
 
   async function handleSubmit(event) {
@@ -67,7 +78,12 @@ function AssignmentPanel({ student, onAssigned, onClose }) {
   }
 
   return (
-    <section className="panel assignment-panel" aria-labelledby="assignment-panel-heading">
+    <dialog
+      ref={dialogRef}
+      className="confirmation-dialog assignment-dialog"
+      aria-labelledby="assignment-panel-heading"
+      onCancel={(event) => { event.preventDefault(); if (!saving) onClose(); }}
+    >
       <div className="panel-header">
         <div>
           <h2 id="assignment-panel-heading">{student.advisor ? 'Reassign advisor' : 'Assign advisor'}</h2>
@@ -76,7 +92,7 @@ function AssignmentPanel({ student, onAssigned, onClose }) {
             The student's schedule, requests and plans stay as they are.
           </p>
         </div>
-        <button className="button button-quiet" type="button" onClick={onClose} aria-label="Close assignment panel">
+        <button className="button button-quiet" type="button" onClick={onClose} disabled={saving} aria-label="Close assignment popup">
           <X size={16} aria-hidden="true" />
         </button>
       </div>
@@ -101,10 +117,11 @@ function AssignmentPanel({ student, onAssigned, onClose }) {
         </div>
         <button className="button button-primary" type="submit" disabled={!advisorEmail || saving}>
           <UserCheck size={16} aria-hidden="true" />
-          {saving ? 'Saving...' : student.advisor ? 'Reassign' : 'Assign'}
+          {saving ? 'Saving...' : student.advisor ? 'Reassign advisor' : 'Assign advisor'}
         </button>
       </form>
-      {error && <p className="form-error">{error}</p>}
+      {error && <p className="form-error" role="alert">{error}</p>}
+      <p className="muted">The advisor and the student are notified in Diwan and by email.</p>
 
       <h3 className="assignment-history-heading">Advisor history</h3>
       <ResourceState
@@ -129,7 +146,7 @@ function AssignmentPanel({ student, onAssigned, onClose }) {
           ))}
         </ol>
       </ResourceState>
-    </section>
+    </dialog>
   );
 }
 
@@ -156,8 +173,8 @@ export default function AdvisorAssignmentsPage() {
   }, [loadStudents]);
 
   function handleAssigned({ message: text, student }) {
-    setMessage(`${text}.`);
-    setSelected(student);
+    setMessage(`${text}. ${student.fullName} and their advisor were notified by email.`);
+    setSelected(null);
     loadStudents();
   }
 
@@ -208,7 +225,7 @@ export default function AdvisorAssignmentsPage() {
       label: <span className="sr-only">Actions</span>,
       render: (student) => (
         <button
-          className={`button ${student.needsReassignment ? 'button-primary' : 'button-secondary'}`}
+          className={`button advisor-row-button ${student.needsReassignment ? 'button-primary' : 'button-secondary'}`}
           type="button"
           onClick={() => {
             setMessage('');
@@ -216,7 +233,7 @@ export default function AdvisorAssignmentsPage() {
           }}
           aria-label={`${student.advisor ? 'Reassign' : 'Assign'} advisor for ${student.fullName}`}
         >
-          {student.advisor ? 'Reassign' : 'Assign'}
+          {student.advisor ? 'Reassign advisor' : 'Assign advisor'}
         </button>
       ),
     },
@@ -240,22 +257,13 @@ export default function AdvisorAssignmentsPage() {
 
       {message && <div className="notice" role="status">{message}</div>}
 
-      {selected && (
-        <AssignmentPanel
-          key={selected.studentId}
-          student={selected}
-          onAssigned={handleAssigned}
-          onClose={() => setSelected(null)}
-        />
-      )}
-
       <section className="panel" aria-label="Advising students">
         <FilterBar
           search={search}
           onSearch={setSearch}
           searchLabel="Search advising students"
           placeholder="Student ID, name or GUC email"
-          filters={[{ key: 'status', label: 'Advisor', value: status, options: STATUS_OPTIONS }]}
+          filters={[{ key: 'status', label: 'Advisor', value: status, defaultValue: 'all', options: STATUS_OPTIONS }]}
           onFilterChange={(_key, value) => setStatus(value)}
           onClear={() => {
             setSearch('');
@@ -267,11 +275,20 @@ export default function AdvisorAssignmentsPage() {
             columns={columns}
             rows={state.students}
             caption="Advising students and their advisors"
-            emptyTitle="No advising students found"
+            emptyTitle="No advising students match these filters"
             emptyDescription="Try a different search or clear the filters."
           />
         </ResourceState>
       </section>
+
+      {selected && (
+        <AssignmentDialog
+          key={selected.studentId}
+          student={selected}
+          onAssigned={handleAssigned}
+          onClose={() => setSelected(null)}
+        />
+      )}
     </div>
   );
 }

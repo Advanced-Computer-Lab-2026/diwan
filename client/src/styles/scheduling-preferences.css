@@ -1,0 +1,9 @@
+/* Scheduling preferences (pages/scheduling-preferences-page.jsx) */
+.preference-time-row { flex-wrap: wrap; align-items: flex-end; }
+.preference-time-field { display: flex; flex-direction: column; gap: var(--space-1); min-width: 0; }
+.preference-time-field label { font-size: 12px; color: var(--muted); }
+.preference-time-field select { min-width: 220px; }
+.priority-list li .preference-priority-handle { flex: 0 0 auto; display: inline-flex; padding: var(--space-2); color: var(--muted); }
+.preference-priority-handle[draggable='true'] { cursor: grab; }
+.preference-priority-handle[draggable='true']:active { cursor: grabbing; }
+.priority-list li.preference-priority-target { outline: 2px solid var(--teal); background: var(--teal-light); }

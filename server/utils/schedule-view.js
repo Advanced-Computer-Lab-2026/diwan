@@ -33,6 +33,7 @@ export function buildScheduleView({ student, term, schedule, slots }) {
 
     const sessions = [...slot.sessions].sort(byDayThenTime);
     coursesById.get(key).groups.push({
+      slotId: String(slot._id),
       type: slot.type,
       groupNumber: slot.groupNumber,
       lectureGroup: slot.lectureGroup ?? null,
@@ -71,6 +72,7 @@ export function buildScheduleView({ student, term, schedule, slots }) {
     },
     term: { id: String(term._id), season: term.season, academicYear: term.academicYear },
     status: schedule.status,
+    bachelorProject: schedule.bachelorProject ? { season: term.season, academicYear: term.academicYear } : null,
     canDownload: canDownloadSchedule(schedule),
     courses,
     // Each course counts once, however many lecture, tutorial and lab groups it has

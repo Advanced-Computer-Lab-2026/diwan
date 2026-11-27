@@ -1,12 +1,15 @@
 import { Router } from 'express';
 import { getMySchedule, getStudentSchedule } from '../controllers/schedule-controller.js';
+import { addStudentDraftCourse } from '../controllers/draft-course-controller.js';
+import { removeStudentDraftCourse } from '../controllers/draft-course-removal-controller.js';
 import { authorize, protect } from '../middleware/auth-middleware.js';
 import { validate } from '../middleware/validate.js';
-import { scheduleQuerySchema, studentIdSchema } from '../validators/schedule-validators.js';
+import { draftCourseMutationSchema, scheduleQuerySchema, studentIdSchema } from '../validators/schedule-validators.js';
+import requireAdvisingMember from '../middleware/require-advising-member.js';
 
 const router = Router();
 
-// Every schedule view needs a logged-in user (req 1 login). Only GET routes, so Administrators stay read-only
+// Every schedule endpoint requires login; administrators have read-only access.
 router.use(protect);
 
 // Reqs 31-33: a student's own schedule
@@ -21,5 +24,11 @@ router.get(
   validate(scheduleQuerySchema, 'query'),
   getStudentSchedule
 );
+
+router.post('/students/:studentId/courses', authorize('advisor', 'coordinator'), requireAdvisingMember,
+  validate(studentIdSchema, 'params'), validate(draftCourseMutationSchema), addStudentDraftCourse);
+
+router.delete('/students/:studentId/courses', authorize('advisor', 'coordinator'), requireAdvisingMember,
+  validate(studentIdSchema, 'params'), validate(draftCourseMutationSchema), removeStudentDraftCourse);
 
 export default router;

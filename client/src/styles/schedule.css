@@ -24,13 +24,6 @@
 .schedule-lookup > div { flex: 0 1 280px; }
 .schedule-lookup .form-error { flex-basis: 100%; margin: 0; }
 
-@media (max-width: 1150px) {
-  .schedule-columns { grid-template-columns: minmax(0, 1fr); }
-}
-@media (max-width: 850px) {
-  .schedule-legend { display: none; }
-}
-
 /* Req 49: the shared print rules already hide the sidebar, top bar and page heading */
 @media print {
   .schedule-page .schedule-no-print { display: none; }
@@ -39,3 +32,7 @@
   .schedule-page .panel { padding: 0 0 18px; border: 0; break-inside: avoid; }
   .schedule-columns { display: block; }
 }
+.schedule-picker-summary { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-2) var(--space-4); margin-top: var(--space-3); }
+.schedule-picker-summary p { margin: 0; }
+.schedule-picker-summary .pagination { margin: 0 0 0 auto; gap: var(--space-2); }
+.schedule-picker-secondary { display: flex; flex-wrap: wrap; gap: 0 var(--space-1); margin-top: var(--space-1); color: var(--muted); font-size: 11px; overflow-wrap: anywhere; }

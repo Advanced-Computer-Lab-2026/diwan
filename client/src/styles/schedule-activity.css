@@ -1,0 +1,4 @@
+/* Schedule activity history (pages/schedule-activity-page.jsx, components/schedule-activity-panel.jsx) */
+/* One cell holding two lines: the name, then the student ID or GUC email in grey */
+.schedule-activity-cell { display: flex; flex-direction: column; gap: 2px; }
+.schedule-activity-cell .badge { margin-left: 6px; vertical-align: 1px; }

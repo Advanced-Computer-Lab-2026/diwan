@@ -148,6 +148,22 @@ test('scheduling preference API', async (t) => {
     }
   });
 
+  // Sprint 1 feedback: staff see preferences while viewing or updating a schedule after the deadline
+  await t.test('staff read preferences for a chosen term and after advising closes', async () => {
+    const forTerm = await request(`/api/scheduling-preferences/students/64-10002?termId=${term._id}`, advisor);
+    assert.equal(forTerm.status, 200);
+    assert.deepEqual(forTerm.body.preferences.preferredGroups, [2, 4]);
+    assert.equal((await request('/api/scheduling-preferences/students/64-10002?termId=bad', advisor)).status, 400);
+    assert.equal((await request(`/api/scheduling-preferences/students/64-10002?termId=${new mongoose.Types.ObjectId()}`, advisor)).status, 404);
+
+    await AcademicTerm.collection.updateOne({ _id: term._id }, { $set: { advisingDeadline: new Date(Date.now() - 86400000) } });
+    const closed = await request('/api/scheduling-preferences/students/64-10002', coordinator);
+    assert.equal(closed.status, 200);
+    assert.deepEqual(closed.body.preferences.preferredGroups, [2, 4]);
+    assert.equal(closed.body.term.season, 'Spring');
+    await AcademicTerm.collection.updateOne({ _id: term._id }, { $set: { advisingDeadline: deadline } });
+  });
+
   await t.test('closed and missing advising terms return 409', async () => {
     await AcademicTerm.collection.updateMany({}, { $set: { advisingDeadline: new Date(Date.now() - 86400000) } });
     assert.equal((await put(first, body)).status, 409);

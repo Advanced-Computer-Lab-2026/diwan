@@ -1,9 +1,14 @@
 import { useId } from 'react';
 import { Plus, Trash2 } from 'lucide-react';
+import { SlotTimePicker } from './slot-time-picker.jsx';
+import { CUSTOM_SLOT, slotChoiceFor } from '../config/guc-slots.js';
 import { MAJORS, SLOT_DAYS, SLOT_TYPES } from '../services/course-offering-service.js';
 
 const SEMESTERS = Array.from({ length: 10 }, (_, index) => index + 1);
-export const OFFERING_TABS = ['overview', 'lectures', 'tutorials', 'labs'];
+// Sprint 1 feedback: one full weekly schedule replaces the separate Lectures, Tutorials and Labs tabs
+export const OFFERING_TABS = ['overview', 'schedule'];
+const LEGACY_SCHEDULE_TABS = ['lectures', 'tutorials', 'labs'];
+export const offeringTab = (value) => (LEGACY_SCHEDULE_TABS.includes(value) ? 'schedule' : OFFERING_TABS.includes(value) ? value : 'overview');
 export const idOf = (record) => typeof record === 'string' ? record : record?._id ?? record?.id ?? '';
 export const emptyGroup = () => ({ major: '', semester: '' });
 export const emptySession = () => ({ day: 'Saturday', startTime: '', endTime: '', room: '' });
@@ -19,7 +24,7 @@ export const toSlotBody = (slot) => ({
   type: slot.type, groupNumber: Number(slot.groupNumber),
   lectureGroup: slot.type === 'Lecture' || slot.lectureGroup === '' ? null : Number(slot.lectureGroup),
   maxCapacity: Number(slot.maxCapacity),
-  sessions: slot.sessions.map((session) => ({ ...session, room: session.room.trim() })),
+  sessions: slot.sessions.map(({ day, startTime, endTime, room }) => ({ day, startTime, endTime, room: room.trim() })),
 });
 export const formatTerm = (term) => term?.season ? `${term.season} ${term.academicYear}` : idOf(term) || 'Unknown term';
 export const formatGroups = (groups = []) => groups.length ? groups.map((group) => `${group.major} semester ${group.semester}`).join(', ') : 'None selected';
@@ -27,7 +32,7 @@ export const courseFor = (offering, setup) => ({
   ...setup?.courses?.find((course) => idOf(course) === idOf(offering.courseId)),
   ...(typeof offering.courseId === 'object' ? offering.courseId : { _id: offering.courseId }),
 });
-export const tabForType = (type) => OFFERING_TABS[SLOT_TYPES.indexOf(type) + 1] || 'overview';
+export const tabForType = (type) => (SLOT_TYPES.includes(type) ? 'schedule' : 'overview');
 
 // Only local list URLs are valid return destinations; discard unrelated query parameters.
 export function offeringListPath(value, termId = '') {
@@ -45,7 +50,7 @@ export function offeringListPath(value, termId = '') {
 }
 
 export function offeringDetailPath(offeringId, returnTo, tab = 'overview') {
-  const params = new URLSearchParams({ tab: OFFERING_TABS.includes(tab) ? tab : 'overview', returnTo: offeringListPath(returnTo) });
+  const params = new URLSearchParams({ tab: offeringTab(tab), returnTo: offeringListPath(returnTo) });
   return `/course-offerings/${encodeURIComponent(offeringId)}?${params}`;
 }
 
@@ -75,7 +80,7 @@ export const fieldProps = (id, error) => ({ id, 'aria-invalid': Boolean(error), 
 export function CoursePreview({ course }) {
   if (!course) return null;
   return (
-    <section className="offering-course-preview" aria-label="Course metadata">
+    <section className="offering-course-preview" aria-label="Course details">
       <h3>{course.code || idOf(course)}{course.name ? ` / ${course.name}` : ''}</h3>
       <dl className="offering-hour-grid">
         {[['creditHours', 'Credit hours'], ['lectureHours', 'Lecture hours'], ['tutorialHours', 'Tutorial hours'], ['labHours', 'Lab hours']].map(([key, label]) => (
@@ -109,9 +114,9 @@ export function publicationReadiness(offering, course = offering.courseId) {
 export function PublicationReadiness({ offering, course }) {
   const readiness = publicationReadiness(offering, course);
   return (
-    <section className={`offering-readiness${readiness.blockers.length ? ' offering-readiness-blocked' : ''}`} aria-label="Publication readiness">
-      <h3>Publication readiness: {readiness.checked ? readiness.ready ? 'Ready' : 'Blocked' : 'Not checked'}</h3>
-      {!readiness.checked && <p className="muted">The server checks readiness when you publish. Known missing information is listed below.</p>}
+    <section className={`offering-readiness${readiness.blockers.length ? ' offering-readiness-blocked' : ''}`} aria-label="Publishing check">
+      <h3>Publishing check: {readiness.checked ? readiness.ready ? 'Ready' : 'Blocked' : 'Not checked'}</h3>
+      {!readiness.checked && <p className="muted">Everything is checked again when you publish. Anything missing is listed below.</p>}
       {readiness.blockers.length > 0 && <ul>{readiness.blockers.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
     </section>
   );
@@ -199,19 +204,22 @@ export function SlotFields({ value, onChange, disabled, lectures = [], requiresP
       </fieldset>
       <fieldset className="offering-fieldset" disabled={disabled}>
         <legend>{value.type} sessions</legend>
-        <p className="muted">Add each weekly meeting. Sessions must end after they start; rooms cannot overlap in the same term.</p>
+        <p className="muted">Add each weekly meeting in a standard GUC slot, or choose Custom time for a different range. Rooms cannot overlap in the same term.</p>
         <div className="offering-rows offering-sessions">
           {value.sessions.map((session, index) => (
             <fieldset className="offering-session" key={index}>
               <legend>{value.type} session {index + 1}</legend>
-              <div className="offering-row offering-session-row">
-                {['day', 'startTime', 'endTime', 'room'].map((field) => {
+              <div className={`offering-row offering-session-row${slotChoiceFor(session) === CUSTOM_SLOT ? ' offering-session-row-custom' : ''}`}>
+                {['day', 'time', 'room'].map((field) => {
                   const inputId = `${id}-${field}-${index}`;
+                  if (field === 'time') {
+                    return <SlotTimePicker key={field} id={inputId} value={session} errors={{ startTime: errors[`sessions.${index}.startTime`], endTime: errors[`sessions.${index}.endTime`] }} onChange={(next) => update('sessions', value.sessions.map((current, position) => position === index ? next : current))} />;
+                  }
                   const error = errors[`sessions.${index}.${field}`];
                   const props = { ...fieldProps(inputId, error), required: true, value: session[field], onChange: (event) => updateSession(index, field, event.target.value) };
                   return (
-                    <OfferingField key={field} id={inputId} label={{ day: 'Day', startTime: 'Start time', endTime: 'End time', room: 'Room' }[field]} error={error}>
-                      {field === 'day' ? <select {...props}>{SLOT_DAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select> : <input {...props} type={field === 'room' ? 'text' : 'time'} />}
+                    <OfferingField key={field} id={inputId} label={{ day: 'Day', room: 'Room' }[field]} error={error}>
+                      {field === 'day' ? <select {...props}>{SLOT_DAYS.map((day) => <option key={day} value={day}>{day}</option>)}</select> : <input {...props} type="text" />}
                     </OfferingField>
                   );
                 })}

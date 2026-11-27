@@ -112,14 +112,14 @@ export default function UserAccountsPage() {
           </button>
         ) : (
           <button
-            className="button button-secondary"
+            className="button button-secondary advisor-row-button"
             type="button"
             disabled={savingId === user.id}
             onClick={() => { setDialogError(null); setPendingAccount(user); }}
             aria-label={`Activate ${user.fullName}`}
           >
             <UserCheck size={15} aria-hidden="true" />
-            {savingId === user.id ? 'Activating...' : 'Activate'}
+            {savingId === user.id ? 'Activating...' : 'Activate account'}
           </button>
         ),
     },
@@ -140,8 +140,8 @@ export default function UserAccountsPage() {
           searchLabel="Search accounts"
           placeholder="Name, GUC email or student ID"
           filters={[
-            { key: 'role', label: 'Role', value: filters.role, options: ROLE_OPTIONS },
-            { key: 'status', label: 'Status', value: filters.status, options: STATUS_OPTIONS },
+            { key: 'role', label: 'Role', value: filters.role, defaultValue: 'all', options: ROLE_OPTIONS },
+            { key: 'status', label: 'Status', value: filters.status, defaultValue: 'all', options: STATUS_OPTIONS },
           ]}
           onFilterChange={(key, value) => setFilters((current) => ({ ...current, [key]: value }))}
           onClear={() => setFilters({ search: '', role: 'all', status: 'all' })}
@@ -162,7 +162,7 @@ export default function UserAccountsPage() {
             columns={columns}
             rows={state.users}
             caption="User accounts"
-            emptyTitle="No accounts found"
+            emptyTitle="No accounts match these filters"
             emptyDescription="Try a different search or clear the filters."
           />
         </ResourceState>

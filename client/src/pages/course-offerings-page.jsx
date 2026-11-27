@@ -1,5 +1,5 @@
 import { useEffect, useId, useRef, useState } from 'react';
-import { Plus } from 'lucide-react';
+import { Copy, Plus } from 'lucide-react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { ConfirmationDialog } from '../components/confirmation-dialog.jsx';
@@ -10,7 +10,8 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { MAJORS, SLOT_TYPES, getCourseOfferings, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
+import { MAJORS, SLOT_TYPES, duplicateCourseOfferings, getCourseOfferings, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
+import { formatCount } from '../utils/format.js';
 import '../styles/course-offerings.css';
 
 export default function CourseOfferingsPage() {
@@ -49,14 +50,63 @@ function OfferingsWorkspace() {
 function TermOfferings({ term, setup }) {
   const { data, status, error, retry } = useResource(getCourseOfferings, [idOf(term)]);
   const [notice, setNotice] = useState('');
+  const [report, setReport] = useState(null);
   return (
     <ResourceState status={status} error={error} onRetry={retry}>
-      {data && <OfferingTable offerings={data} term={term} setup={setup} notice={notice} onSaved={(message) => { setNotice(message); retry(); }} />}
+      {data && <OfferingTable offerings={data} term={term} setup={setup} notice={notice} report={report} onSaved={(message, result = null) => { setNotice(message); setReport(result); retry(); }} />}
     </ResourceState>
   );
 }
 
-function OfferingTable({ offerings, term, setup, notice, onSaved }) {
+// Req 24: copy a previous term's offerings into this term as drafts
+function DuplicateOfferings({ term, setup, onSaved }) {
+  const { user } = useAuth();
+  const sourceSelectId = useId();
+  const sources = (setup.terms ?? []).filter((record) => new Date(record.termStart) < new Date(term.termStart));
+  const [open, setOpen] = useState(false);
+  const [sourceId, setSourceId] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [requestError, setRequestError] = useState(null);
+  const source = sources.find((record) => idOf(record) === sourceId) ?? sources[0];
+
+  async function duplicate() {
+    if (!source || busy) return;
+    setBusy(true);
+    setRequestError(null);
+    try {
+      const result = await duplicateCourseOfferings(user, { sourceAcademicYear: source.academicYear, sourceSeason: source.season, termId: idOf(term) });
+      setOpen(false);
+      onSaved(`${result.message}. Review the drafts below, then publish them when they are ready.`, result);
+    } catch (error) { setRequestError(error); }
+    finally { setBusy(false); }
+  }
+
+  return <>
+    <button type="button" className="button button-secondary" disabled={!sources.length} title={sources.length ? undefined : 'There is no earlier term to copy from'} onClick={() => { setRequestError(null); setOpen(true); }}><Copy size={16} aria-hidden="true" />Duplicate offerings</button>
+    <ConfirmationDialog open={open} title={`Copy offerings into ${formatTerm(term)}?`} confirmLabel="Copy offerings" tone="primary" busy={busy} onConfirm={duplicate} onCancel={() => { if (!busy) setOpen(false); }} error={requestError ? <RequestError error={requestError} role={null} /> : null}>
+      <label className="detail-label" htmlFor={sourceSelectId}>Copy from</label>
+      <select id={sourceSelectId} value={idOf(source)} disabled={busy} onChange={(event) => setSourceId(event.target.value)}>{sources.map((record) => <option key={idOf(record)} value={idOf(record)}>{formatTerm(record)}</option>)}</select>
+      <p>Courses, instructors, eligible groups and lecture, tutorial and lab groups are copied as unpublished drafts with full capacity.</p>
+      <p>Students, schedules and requests are never copied. Courses already in {formatTerm(term)} or not offered in {term.season} are skipped.</p>
+    </ConfirmationDialog>
+  </>;
+}
+
+function DuplicateReport({ report }) {
+  if (!report.skipped?.length && !report.conflicts?.length) return null;
+  return <div className="offering-duplicate-report">
+    {report.conflicts?.length > 0 && <div className="offering-readiness offering-readiness-blocked">
+      <h3>Conflicts to fix before publishing</h3>
+      <ul>{report.conflicts.map((conflict, index) => <li key={index}><span className="course-code">{conflict.code}</span> {conflict.type}: {conflict.message}</li>)}</ul>
+    </div>}
+    {report.skipped?.length > 0 && <div className="offering-readiness">
+      <h3>Skipped offerings</h3>
+      <ul>{report.skipped.map((entry, index) => <li key={index}><span className="course-code">{entry.code}</span> {entry.reason}</li>)}</ul>
+    </div>}
+  </div>;
+}
+
+function OfferingTable({ offerings, term, setup, notice, report, onSaved }) {
   const { user } = useAuth();
   const [params, setParams] = useSearchParams();
   const context = params.toString();
@@ -67,7 +117,11 @@ function OfferingTable({ offerings, term, setup, notice, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState(null);
   const submitting = useRef(false);
-  useEffect(() => { setSelection({ context, ids: [] }); setConfirmation(null); setRequestError(null); }, [context]);
+  useEffect(() => {
+    setSelection((current) => current.context === context ? current : { context, ids: [] });
+    setConfirmation(null);
+    setRequestError(null);
+  }, [context]);
   const search = params.get('search') ?? '';
   const status = ['draft', 'published'].includes(params.get('status')) ? params.get('status') : '';
   const major = MAJORS.includes(params.get('major')) ? params.get('major') : '';
@@ -119,7 +173,7 @@ function OfferingTable({ offerings, term, setup, notice, onSaved }) {
     } },
     { key: 'eligibility', label: 'Eligibility', render: (offering) => formatGroups(offering.eligibleGroups) },
     { key: 'instructors', label: 'Instructors', render: (offering) => <div className="offering-cell-list">{(offering.instructorIds ?? []).map((instructor) => <span key={idOf(instructor)}>{instructor.fullName || setup.instructors.find((record) => idOf(record) === idOf(instructor))?.fullName || idOf(instructor)}</span>)}</div> },
-    { key: 'groups', label: 'Teaching groups', render: (offering) => <div className="offering-cell-list">{SLOT_TYPES.map((type) => <span key={type}>{(offering.slots ?? []).filter((slot) => slot.type === type).length} {type.toLowerCase()} groups</span>)}</div> },
+    { key: 'groups', label: 'Teaching groups', render: (offering) => <div className="offering-cell-list">{SLOT_TYPES.map((type) => <span key={type}>{formatCount((offering.slots ?? []).filter((slot) => slot.type === type).length, `${type.toLowerCase()} group`)}</span>)}</div> },
     { key: 'status', label: 'Status', render: (offering) => <><Badge tone={offering.isPublished ? 'success' : 'neutral'}>{offering.isPublished ? 'Published' : 'Draft'}</Badge>{!offering.isPublished && <span className="offering-readiness-label">{offering.publicationReadiness?.ready === true ? 'Ready' : offering.publicationReadiness?.ready === false ? 'Blocked' : 'Not checked'}</span>}</> },
     { key: 'actions', label: 'Actions', render: (offering) => {
       const blockers = publicationReadiness(offering, courseFor(offering, setup)).blockers;
@@ -130,28 +184,32 @@ function OfferingTable({ offerings, term, setup, notice, onSaved }) {
   return (
     <section className="panel offering-list" aria-labelledby="term-offerings-heading">
       <div className="panel-header offering-panel-header">
-        <div><h2 id="term-offerings-heading">{formatTerm(term)}</h2><p className="muted">{offerings.length} offerings / {published} published / {offerings.length - published} drafts</p></div>
-        <Link className="button button-primary" to={`/course-offerings/new?${new URLSearchParams({ term: idOf(term), returnTo: listPath })}`}><Plus size={16} aria-hidden="true" />New offering</Link>
+        <div><h2 id="term-offerings-heading">{formatTerm(term)}</h2><p className="muted">{formatCount(offerings.length, 'offering')} / {published} published / {formatCount(offerings.length - published, 'draft')}</p></div>
+        <div className="offering-actions">
+          <DuplicateOfferings term={term} setup={setup} onSaved={onSaved} />
+          <Link className="button button-primary" to={`/course-offerings/new?${new URLSearchParams({ term: idOf(term), returnTo: listPath })}`}><Plus size={16} aria-hidden="true" />New offering</Link>
+        </div>
       </div>
       <FilterBar search={search} onSearch={(value) => filter('search', value)} searchLabel="Search offerings" placeholder="Course code, name or instructor" filters={[
         { key: 'status', label: 'Publication status', value: status, options: [{ value: '', label: 'All statuses' }, { value: 'published', label: 'Published' }, { value: 'draft', label: 'Draft' }] },
         { key: 'major', label: 'Eligible major', value: major, options: [{ value: '', label: 'All majors' }, ...MAJORS.map((value) => ({ value, label: value }))] },
       ]} onFilterChange={filter} onClear={search || status || major ? () => setParams({ term: idOf(term) }) : undefined} />
       {notice && <p className="notice offering-feedback" role="status">{notice}</p>}
+      {report && <DuplicateReport report={report} />}
       <p className="muted offering-selection-note">Selection is cleared whenever the term, search or filters change. Publication never applies to unselected rows.</p>
       {selectedBlockers.length > 0 && <div className="offering-readiness offering-readiness-blocked"><h3>Selected draft blockers</h3><ul>{selectedBlockers.map((reason, index) => <li key={index}>{reason}</li>)}</ul></div>}
       <div className="offering-toolbar">
-        <p className="muted" role="status">Showing {visible.length} of {offerings.length} offerings, {selectedOfferings.length} selected</p>
+        <p className="muted" role="status">Showing {visible.length} of {formatCount(offerings.length, 'offering')}, {selectedOfferings.length} selected</p>
         <div className="offering-actions">
           <button type="button" className="button button-secondary button-small" disabled={busy || !selectedOfferings.length} onClick={() => confirm(false, selectedOfferings)}>Unpublish selected ({selectedOfferings.length})</button>
           <button type="button" className="button button-primary button-small" disabled={busy || !selectedOfferings.length} onClick={() => confirm(true, selectedOfferings)}>Publish selected ({selectedOfferings.length})</button>
         </div>
       </div>
-      <DataTable columns={columns} rows={visible} rowKey="_id" caption={`Course offerings for ${formatTerm(term)}`} emptyTitle={!offerings.length ? 'No offerings in this term yet' : 'No matching offerings'} emptyDescription={!offerings.length ? 'Create a draft offering, then add teaching groups from its detail page.' : 'Try a different search or clear the filters.'} />
-      <ConfirmationDialog open={Boolean(confirmation)} title={confirmation?.publish ? 'Publish offerings?' : 'Unpublish offerings?'} confirmLabel={confirmation?.publish ? 'Confirm publication' : 'Confirm unpublish'} onConfirm={changePublication} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={confirmation?.publish ? 'neutral' : 'danger'}>
-        <p>Only these {confirmation?.targets.length} offerings in {formatTerm(term)} will be {confirmation?.publish ? 'published' : 'unpublished'}:</p>
+      <DataTable columns={columns} rows={visible} rowKey="_id" rowTo={(offering) => offeringDetailPath(idOf(offering), listPath)} caption={`Course offerings for ${formatTerm(term)}`} emptyTitle={!offerings.length ? 'No offerings in this term yet' : 'No offerings match these filters'} emptyDescription={!offerings.length ? 'Create a draft offering, then add teaching groups from its detail page.' : 'Try a different search or clear the filters.'} />
+      <ConfirmationDialog open={Boolean(confirmation)} title={`${confirmation?.publish ? 'Publish' : 'Unpublish'} ${confirmation?.targets.length === 1 ? 'offering' : 'offerings'}?`} confirmLabel={`${confirmation?.publish ? 'Publish' : 'Unpublish'} ${confirmation?.targets.length === 1 ? 'offering' : 'offerings'}`} onConfirm={changePublication} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={confirmation?.publish ? 'neutral' : 'danger'}>
+        <p>{(confirmation?.targets.length ?? 0) === 1 ? 'Only this offering' : `Only these ${confirmation?.targets.length ?? 0} offerings`} in {formatTerm(term)} will be {confirmation?.publish ? 'published' : 'unpublished'}:</p>
         <ul>{confirmation?.targets.map((offering) => <li key={idOf(offering)}>{courseFor(offering, setup).code || idOf(offering.courseId)} / {courseFor(offering, setup).name || 'Course'} ({offering.isPublished ? 'Published' : 'Draft'})</li>)}</ul>
-        {confirmation?.publish ? <p>Students will see these offerings. The server validates all selected items before changing any.</p> : <p>Unpublishing is refused if an offering is used by students, schedules or templates.</p>}
+        {confirmation?.publish ? <p>Students will see these offerings. If any of them isn't ready, none are published.</p> : <p>Unpublishing is refused if an offering is used by students, schedules or templates.</p>}
       </ConfirmationDialog>
     </section>
   );
