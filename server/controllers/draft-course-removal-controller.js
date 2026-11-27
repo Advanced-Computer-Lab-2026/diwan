@@ -21,7 +21,7 @@ const requireRemoval = (context, courseId, version) => {
     throw new AppError(409, course.blockingReasons.join(' '));
   }
   if (course.assignedSlotCount > 0 && !context.transactionsSupported) {
-    throw new AppError(503, 'Removing assigned slots requires a MongoDB replica set. Configure transaction support before removing this course.');
+    throw new AppError(503, 'Course removal is unavailable. No changes were made.');
   }
   if (!course.canRemove) throw new AppError(409, course.blockingReasons.join(' '));
   return course;
@@ -112,7 +112,7 @@ export const removeStudentDraftCourse = (req, res) => withTermMutation(req.body.
     return res.json(updated.view);
   } catch (error) {
     if (error instanceof AppError) return res.status(error.statusCode).json({ message: error.message });
-    if (error.code === 20) return res.status(503).json({ message: 'Assigned-slot removal requires a replica-set MongoDB deployment' });
+    if (error.code === 20) return res.status(503).json({ message: 'Course removal is unavailable. No changes were made.' });
     console.error('Could not remove draft course', error);
     return res.status(500).json({ message: 'Could not remove the course from the draft' });
   }

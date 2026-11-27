@@ -82,7 +82,7 @@ export const saveBachelorProject = (req, res) => withTermMutation(req.body.termI
   try {
     const hello = await StudentSchedule.db.db.admin().command({ hello: 1 });
     if (!hello.logicalSessionTimeoutMinutes || !(hello.setName || hello.msg === 'isdbgrid')) {
-      throw new AppError(503, 'Bachelor-project changes require a MongoDB replica set. No selections were changed.');
+      throw new AppError(503, 'Bachelor-project changes are unavailable. No selections were changed.');
     }
     await StudentSchedule.db.transaction(async (session) => {
       student = await findStudent(req, session);
@@ -139,7 +139,7 @@ export const saveBachelorProject = (req, res) => withTermMutation(req.body.termI
     if (error instanceof AppError) return res.status(error.statusCode).json({ message: error.message });
     if (error.code === 11000) return res.status(409).json({ message: 'A draft was just created. Reload the bachelor-project panel and try again.' });
     if (error.code === 20 || error.codeName === 'IllegalOperation') {
-      return res.status(503).json({ message: 'Bachelor-project changes require a MongoDB replica set. No selections were changed.' });
+      return res.status(503).json({ message: 'Bachelor-project changes are unavailable. No selections were changed.' });
     }
     throw error;
   }

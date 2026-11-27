@@ -277,7 +277,7 @@ test('assigned courses require transactions by default while slotless courses an
   for (const transactionsSupported of [undefined, false, null, 'true']) {
     const actual = getDraftCourseRemovalPolicy({ ...assigned, transactionsSupported });
     assert.deepEqual(actual.draft, { canRemove: true, removalBlockingReasons: [] });
-    assertRowBlocked(actual.selectedCourses[0], /replica-set MongoDB transaction/);
+    assertRowBlocked(actual.selectedCourses[0], /Course removal is unavailable/);
     assert.equal(actual.selectedCourses[1].canRemove, true);
     assert.deepEqual(actual.selectionIssues, []);
   }

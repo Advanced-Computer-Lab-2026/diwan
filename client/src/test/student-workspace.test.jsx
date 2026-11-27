@@ -449,6 +449,9 @@ describe('advising student navigation', () => {
     expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
     fireEvent.click(nav.getByRole('link', { name: 'My requests' }));
     await screen.findByRole('heading', { name: 'My requests' });
+    // Picking a page keeps the sidebar collapsed; the toggle pins it open
+    expect(screen.getByRole('button', { name: 'Expand sidebar' })).toHaveAttribute('aria-expanded', 'false');
+    fireEvent.click(screen.getByRole('button', { name: 'Expand sidebar' }));
     expect(screen.getByRole('button', { name: 'Collapse sidebar' })).toHaveAttribute('aria-expanded', 'true');
     for (const [name, path] of [['Slot-change', '/slot-change-requests'], ['Extra-hours', '/my-extra-hours-requests'], ['Exit-exam', '/my-exit-exam-requests']]) {
       expect(screen.getByRole('link', { name: new RegExp(`^${name} requests`) })).toHaveAttribute('href', path);

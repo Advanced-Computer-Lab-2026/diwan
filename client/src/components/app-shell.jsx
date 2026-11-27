@@ -18,10 +18,11 @@ const HEADER_TITLES = {
 export default function AppShell() {
   const { user, logout } = useAuth();
   const location = useLocation();
-  const [sidebarChoices, setSidebarChoices] = useState({});
-  const home = location.pathname === '/';
-  const layout = home ? 'home' : 'page';
-  const collapsed = sidebarChoices[layout] ?? home;
+  // The sidebar stays collapsed on every page unless the toggle pins it open
+  const [collapsed, setCollapsed] = useState(true);
+  // Collapsed sidebar opens while the mouse (or keyboard focus) is on it, and closes when it leaves
+  const [peeking, setPeeking] = useState(false);
+  const compact = collapsed && !peeking;
   const main = useRef(null);
   const navigation = getNavigation(user);
   const activeItem = navigation.find((item) => item.to === location.pathname);
@@ -30,26 +31,31 @@ export default function AppShell() {
     document.title = `${pageTitle} | Diwan`;
     main.current?.focus({ preventScroll: true });
     window.scrollTo(0, 0);
+    setPeeking(false); // picking a page closes the sidebar that was opened by pointing at it
   }, [location.pathname, pageTitle]);
 
-  function setCollapsed(value) {
-    setSidebarChoices((choices) => ({ ...choices, [layout]: value }));
-  }
-
   return (
-    <div className={`app-shell${collapsed ? ' is-collapsed' : ''}`}>
+    <div className={`app-shell${collapsed ? ' is-collapsed' : ''}${collapsed && peeking ? ' is-peeking' : ''}`}>
       <a className="skip-link" href="#main-content">Skip to content</a>
-      <aside className="sidebar" id="workspace-sidebar" aria-label="Workspace sidebar">
-        <Link className="brand-link" to="/" aria-label="Diwan overview"><Brand compact={collapsed} /></Link>
+      <aside
+        className="sidebar"
+        id="workspace-sidebar"
+        aria-label="Workspace sidebar"
+        onMouseEnter={() => setPeeking(true)}
+        onMouseLeave={() => setPeeking(false)}
+        onFocus={() => setPeeking(true)}
+        onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget)) setPeeking(false); }}
+      >
+        <Link className="brand-link" to="/" aria-label="Diwan overview"><Brand compact={compact} /></Link>
         <nav className="primary-navigation" aria-label="Main navigation">
           {navigation.map((item, index) => {
             const Icon = item.icon;
             return (
               <div key={item.to}>
-                {navigation[index - 1]?.section !== item.section && !collapsed && <p className="nav-section">{item.section}</p>}
-                <NavLink end={item.to === '/'} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} to={item.to} title={collapsed ? item.title : undefined} aria-label={item.title}>
+                {navigation[index - 1]?.section !== item.section && !compact && <p className="nav-section">{item.section}</p>}
+                <NavLink end={item.to === '/'} className={({ isActive }) => `nav-link${isActive ? ' active' : ''}`} to={item.to} title={compact ? item.title : undefined} aria-label={item.title}>
                   <Icon size={18} aria-hidden="true" />
-                  {!collapsed && <><span>{item.title}</span>{item.planned && <span className="nav-planned" aria-label="Planned">Soon</span>}</>}
+                  {!compact && <><span>{item.title}</span>{item.planned && <span className="nav-planned" aria-label="Planned">Soon</span>}</>}
                 </NavLink>
               </div>
             );

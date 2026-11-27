@@ -956,11 +956,11 @@ test('draft course removal API on an actual isolated standalone MongoDB', { time
     assert.equal(previous.draft.selectedCreditHours, 3);
     assert.equal(previous.draft.canRemove, true);
     assert.equal(f.row(previous).canRemove, false);
-    assert.match(f.row(previous).blockingReasons.join(' '), /replica-set MongoDB transaction/);
+    assert.match(f.row(previous).blockingReasons.join(' '), /Course removal is unavailable/);
     const scheduleWrite = t.mock.method(StudentSchedule.collection, 'updateOne');
     const seatWrite = t.mock.method(Slot.collection, 'updateOne');
     const transaction = t.mock.method(StudentSchedule.db, 'transaction');
-    assert.match(expect(await f.remove(), 503).message, /replica set|replica-set/i);
+    assert.match(expect(await f.remove(), 503).message, /unavailable/i);
     assert.equal(scheduleWrite.mock.callCount(), 0);
     assert.equal(seatWrite.mock.callCount(), 0);
     assert.equal(transaction.mock.callCount(), 0);
