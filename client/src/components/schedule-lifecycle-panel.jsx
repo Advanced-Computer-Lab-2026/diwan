@@ -45,7 +45,8 @@ const HISTORY_COLUMNS = [
 
 // Req 79-82: validation issues and the Draft -> Ready for Student Review -> Processed steps of an advising schedule.
 // onChanged(message) lets the page show the result and reload its own data after an action.
-export default function ScheduleLifecyclePanel({ studentId, onChanged }) {
+// `step` shows a step number before the title, for a page that lays out its steps in order
+export default function ScheduleLifecyclePanel({ studentId, onChanged, step }) {
   const { user } = useAuth();
   const { data, status, error, retry } = useResource(getScheduleLifecycle, [studentId]);
   const [action, setAction] = useState(null);
@@ -80,7 +81,7 @@ export default function ScheduleLifecyclePanel({ studentId, onChanged }) {
   return (
     <section className="panel" aria-labelledby="schedule-lifecycle">
       <div className="panel-header">
-        <h2 id="schedule-lifecycle">Validation and processing</h2>
+        <h2 id="schedule-lifecycle">{step && <span className="schedule-step-number" aria-hidden="true">{step}</span>}Validation and processing</h2>
         {lifecycle && <StatusBadge status={lifecycle.status} />}
       </div>
       {/* Plain messages instead of ResourceState, which would put a panel inside this panel */}

@@ -57,13 +57,15 @@ export default function StudentEligibleCoursesPage() {
 
   return <section className="page-stack" aria-label="Student eligible courses">
     <UnsavedChangesGuard dirty={false} busy={saving} />
-    <PageHeading eyebrow="Workspace" title="Eligible courses"
+    <PageHeading eyebrow="Advising system" title="Eligible courses"
       description="Review selected and eligible courses and preview their weekly slot groups in any term; permitted course and slot changes save immediately in an existing Draft."
       backTo={back.backTo} backLabel={back.backLabel} />
-    <div className="notice">
+    {/* The rules stay one click away, so the page opens on the student and the term */}
+    <details className="notice eligible-courses-rules">
+      <summary>How eligibility is decided</summary>
       <p>Completed courses, mandatory courses and courses with unmet prerequisites are excluded. Prerequisites are checked against passed academic results.</p>
       <p>Eligibility uses published offerings in the selected season and the student's exact recorded major and semester cohort. No promotion to a future cohort is assumed. Closed advising deadlines do not hide this read-only list.</p>
-    </div>
+    </details>
     <ResourceState status={status} error={error} onRetry={retry}
       empty={terms?.length === 0 && !invalidTerm} emptyTitle="No academic terms available"
       emptyDescription="Eligible courses cannot be listed until an academic term is available.">

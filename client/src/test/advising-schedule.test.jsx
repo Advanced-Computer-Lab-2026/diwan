@@ -108,6 +108,26 @@ describe('advising schedule', () => {
     expect(screen.getByRole('checkbox', { name: 'Include CSEN 401' })).toBeChecked();
   });
 
+  it('links step 2 to the eligible courses of the draft term, returning to the draft', async () => {
+    mockApi({ 'GET /api/advising-schedules/58-18101': () => response(view(draft)) });
+    mount();
+    const link = await screen.findByRole('link', { name: 'Add courses and assign groups' });
+    const url = new URL(link.getAttribute('href'), 'https://diwan.test');
+    expect(url.pathname).toBe('/eligible-courses/58-18101');
+    expect(url.searchParams.get('termId')).toBe('term-1');
+    expect(url.searchParams.get('back')).toBe('/students/58-18101/advising-schedule');
+    expect(screen.getByText('A course that is not offered this term cannot be included.')).toBeInTheDocument();
+  });
+
+  it('asks for the draft before courses and groups, and hides the mandatory save until then', async () => {
+    mockApi({ 'GET /api/advising-schedules/58-18101': () => response(view(null)) });
+    mount();
+    expect(await screen.findByText('There is no draft for this term yet. Create it to start choosing courses.')).toBeInTheDocument();
+    expect(screen.getByText('Create the draft first.')).toBeInTheDocument();
+    expect(screen.queryByRole('link', { name: 'Add courses and assign groups' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Save mandatory courses' })).not.toBeInTheDocument();
+  });
+
   it('shows an empty state with no mandatory courses', async () => {
     mockApi({ 'GET /api/advising-schedules/58-18101': () => response(view(draft, [])) });
     mount();

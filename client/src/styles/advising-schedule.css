@@ -1,0 +1,9 @@
+/* Draft schedule (pages/advising-schedule-page.jsx); .schedule-step-number is also used by components/schedule-lifecycle-panel.jsx */
+.schedule-step-number { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; margin-right: var(--space-2); border-radius: 50%; background: var(--teal-light); color: var(--teal); font-size: 12px; font-weight: 600; vertical-align: 2px; }
+.advising-schedule-summary .metric-grid { margin-bottom: 0; padding-bottom: 0; border-bottom: 0; }
+.advising-schedule-start { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--space-3); margin-top: var(--space-4); padding: var(--space-3) var(--space-4); border: 1px dashed var(--border); border-radius: 6px; }
+.advising-schedule-start p { margin: 0; }
+.advising-schedule-actions { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+.advising-schedule-actions p { margin: 0; }
+.advising-schedule-not-offered { color: var(--warning); font-weight: 600; }
+.advising-schedule-hint { margin: var(--space-2) 0 0; }
