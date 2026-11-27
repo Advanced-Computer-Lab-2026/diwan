@@ -77,14 +77,12 @@ export default function MandatoryCourseRemovalsPage() {
           filters={[
             { key: 'status', label: 'Status', value: filters.status, options: STATUS_OPTIONS },
             { key: 'advisor', label: 'Advisor', value: filters.advisor, options: advisorOptions },
+            { key: 'from', label: 'Submitted from', value: filters.from, type: 'date', group: 'Submission dates' },
+            { key: 'to', label: 'Submitted to', value: filters.to, type: 'date', group: 'Submission dates' },
           ]}
           onFilterChange={(key, value) => change({ [key]: value })}
           onClear={() => change(EMPTY_FILTERS)}
         />
-        <div className="mandatory-course-removal-dates">
-          <div><label htmlFor="removal-from">Submitted from</label><input id="removal-from" type="date" value={filters.from} onChange={(event) => change({ from: event.target.value })} /></div>
-          <div><label htmlFor="removal-to">Submitted to</label><input id="removal-to" type="date" value={filters.to} onChange={(event) => change({ to: event.target.value })} /></div>
-        </div>
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && (
             <>

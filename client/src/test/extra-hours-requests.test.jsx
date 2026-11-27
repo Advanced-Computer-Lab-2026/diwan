@@ -66,7 +66,8 @@ describe('extra-hours requests', () => {
     });
     mount('/extra-hours-requests');
     expect(await screen.findByText('No requests match these filters')).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText('Settlement status'), { target: { value: 'Paid' } });
+    fireEvent.click(screen.getByRole('button', { name: 'More filters' }));
+    fireEvent.change(screen.getByRole('combobox', { name: 'Settlement status' }), { target: { value: 'Paid' } });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/extra-hours-requests?settlementStatus=Paid&page=1', expect.anything()));
   });
 

@@ -184,6 +184,7 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
       studentId: students[1].studentId, studentType: 'Advising', major: 'DMET',
       currentSemester: 2, gpa: 3.7, academicStanding: 'Probation', workflowStatus: null, advisorId: advisor.id,
       advisor: { id: advisor.id, fullName: advisor.fullName, email: advisor.email },
+      advisorRemoved: false,
     } });
     const unassigned = await request('/api/auth/me', students[2]);
     assert.equal(unassigned.status, 200);
@@ -216,14 +217,18 @@ test('student API uses only an isolated disposable MongoDB', async (t) => {
       assert.equal(dangling.body.user.advisor, null);
       assert.equal(dangling.body.user.gpa, null);
       assert.equal(dangling.body.user.academicStanding, 'Not available');
-      for (const payload of [assigned.body, unassigned.body, historical.body, dangling.body]) {
+      await Student.collection.updateOne({ _id: students[2]._id }, { $set: { advisorId: null, advisorRemovedAt: new Date() } });
+      const reassigning = await request('/api/auth/me', students[2]);
+      assert.equal(reassigning.body.user.advisor, null);
+      assert.equal(reassigning.body.user.advisorRemoved, true);
+      for (const payload of [assigned.body, unassigned.body, historical.body, dangling.body, reassigning.body]) {
         assert.doesNotMatch(JSON.stringify(payload), /passwordHash|resetOtp|walletBalance|assignedBy|advisorHistory|private-session-reset|addedBy|addedAt/);
       }
     } finally {
-      await Student.collection.updateOne({ _id: students[2]._id }, { $set: { advisorId: null } });
+      await Student.collection.updateOne({ _id: students[2]._id }, { $set: { advisorId: null }, $unset: { advisorRemovedAt: '' } });
     }
     const staffSession = await request('/api/auth/me', admin);
-    for (const key of ['gpa', 'advisor', 'advisorId']) assert.equal(key in staffSession.body.user, false);
+    for (const key of ['gpa', 'advisor', 'advisorId', 'advisorRemoved']) assert.equal(key in staffSession.body.user, false);
   });
 
   await t.test('Req 6: workflow choices list every status of the student types in scope', async () => {

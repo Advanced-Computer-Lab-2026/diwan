@@ -1,4 +1,4 @@
-import { Clock, ArrowLeftRight, Bell, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CalendarCheck, CircleUserRound, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
+import { Clock, ArrowLeftRight, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CalendarCheck, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const academicStaff = ['advisor', 'coordinator'];
 
@@ -11,8 +11,6 @@ const SECTION_ORDER = ['Workspace', 'Academic', 'Advising system', 'Scheduling',
 export function getNavigation(user) {
   const navigation = [
     { to: '/', title: 'Overview', icon: LayoutDashboard, section: 'Workspace' },
-    { to: '/profile', title: 'My profile', icon: CircleUserRound, section: 'Workspace' },
-    { to: '/notifications', title: 'Notifications', icon: Bell, section: 'Workspace' },
   ];
   navigation.push({ to: '/schedule', title: 'Weekly schedule', icon: CalendarDays, section: 'Workspace' });
   if ([...academicStaff, 'administrator'].includes(user.role)) {
@@ -24,11 +22,10 @@ export function getNavigation(user) {
   if (user.role === 'advising-student') {
     navigation.push(
       { to: `/academic-history/${user.studentId}`, title: 'Academic history', icon: BookOpen, section: 'Academic' },
-      { to: '/my-advisor', title: 'My advisor', icon: UserRoundCheck, section: 'Academic' },
       { to: '/scheduling-preferences', title: 'Scheduling preferences', icon: SlidersHorizontal, section: 'Academic' },
-      { to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Academic' },
+      { to: '/wallet', title: 'My wallet', icon: Wallet, section: 'Finance' },
     );
-    navigation.push({ to: '/slot-change-requests', title: 'Slot-change requests', icon: ListChecks, section: 'Requests' });
+    navigation.push({ to: '/my-requests', title: 'My requests', icon: ListChecks, section: 'Requests' });
   }
   if (user.role === 'normal-student') {
     navigation.push({ to: '/swaps', title: 'Schedule swaps', icon: ArrowLeftRight, section: 'Scheduling' });
@@ -54,14 +51,10 @@ export function getNavigation(user) {
       { to: '/lecture-pairings', title: 'Lecture pairing', icon: CalendarRange, section: 'Scheduling' },
     );
   }
-  if (user.role === 'advising-student') {
-    navigation.push({ to: '/my-extra-hours-requests', title: 'Extra-hours requests', icon: Clock, section: 'Requests' });
-  }
   if (academicStaff.includes(user.role)) {
     navigation.push({ to: '/extra-hours-requests', title: 'Extra-hours requests', icon: Clock, section: 'Requests' });
   }
   if (user.role === 'advising-student') {
-    navigation.push({ to: '/my-exit-exam-requests', title: 'Exit-exam requests', icon: GraduationCap, section: 'Graduation' });
     navigation.push({ to: '/my-graduation-plan', title: 'My graduation plan', icon: GraduationCap, section: 'Graduation' });
   }
   if (user.role === 'coordinator') {

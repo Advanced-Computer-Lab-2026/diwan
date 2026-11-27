@@ -144,7 +144,9 @@ describe('requirement 72 draft-course removal', () => {
     mount();
     const table = await screen.findByRole('table', { name: 'Selected courses' });
     const row = within(table).getByRole('row', { name: new RegExp(id) });
-    expect(within(row).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([id, 'Unavailable course', 'Unavailable', 'Non-mandatory', '0', 'Remove course']);
+    expect(within(row).getAllByRole('cell').slice(0, -1).map((cell) => cell.textContent)).toEqual([id, 'Unavailable course', 'Unavailable', 'Non-mandatory', '0']);
+    expect(within(row).getByRole('link', { name: `View slots for ${id}` })).toHaveTextContent('View slots');
+    expect(within(row).getByRole('button', { name: `Remove ${id} from draft` })).toHaveTextContent('Remove course');
     await confirmRemoval(id);
     expect(await screen.findByRole('status')).toHaveTextContent(`${id} removed from the draft.`);
     expect(screen.queryByRole('table', { name: 'Selected courses' })).not.toBeInTheDocument();
@@ -241,7 +243,11 @@ describe('requirement 72 draft-course removal', () => {
     expect(dialog).not.toHaveTextContent(/payment|refund|wallet|credit hours freed/i);
     fireEvent.click(within(dialog).getByRole('button', { name: 'Remove course' }));
     expectHours(18, 30, 12);
-    expect(screen.getByRole('row', { name: /CSEN 701/ })).toHaveTextContent('Non-mandatory3Removing...');
+    const row = within(screen.getByRole('row', { name: /CSEN 701/ }));
+    expect(row.getByRole('cell', { name: 'Non-mandatory' })).toBeVisible();
+    expect(row.getByRole('cell', { name: '3' })).toBeVisible();
+    expect(row.getByRole('button', { name: 'View slots for CSEN 701' })).toBeDisabled();
+    expect(removeButton()).toHaveTextContent('Removing...');
     expect(screen.queryByText('CSEN 701 removed from the draft.')).not.toBeInTheDocument();
     const updated = eligibleData({ version: 9, selectedCourses: [], selectionIssues: ['A remaining selection still needs review.'] });
     updated.draft = { ...updated.draft, selectedCreditHours: null, allowedCreditHours: 27, remainingCreditHours: null, canAdd: false, blockingReasons: ['Review remaining selections before adding.'] };

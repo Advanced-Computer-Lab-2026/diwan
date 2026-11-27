@@ -52,7 +52,11 @@ export default function GraduationPlansPage() {
   const statusOptions = [{ value: '', label: 'All statuses' }, ...STATUSES[isCoordinator ? 'coordinator' : 'advisor'].map((value) => ({ value, label: value }))];
   const filterList = [
     { key: 'status', label: 'Status', value: filters.status, options: statusOptions },
-    ...(isCoordinator ? [{ key: 'advisor', label: 'Advisor', value: filters.advisor, options: data?.filterOptions.advisor ?? [{ value: '', label: 'All advisors' }] }] : []),
+    ...(isCoordinator ? [
+      { key: 'advisor', label: 'Advisor', value: filters.advisor, options: data?.filterOptions.advisor ?? [{ value: '', label: 'All advisors' }] },
+      { key: 'from', label: 'Submitted from', value: filters.from, type: 'date', group: 'Submission dates' },
+      { key: 'to', label: 'Submitted to', value: filters.to, type: 'date', min: filters.from || undefined, group: 'Submission dates' },
+    ] : []),
   ];
   const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
@@ -77,18 +81,6 @@ export default function GraduationPlansPage() {
           onFilterChange={(key, value) => change({ [key]: value })}
           onClear={() => change(EMPTY_FILTERS)}
         />
-        {isCoordinator && (
-          <div className="graduation-plans-dates">
-            <div>
-              <label htmlFor="graduation-plans-from">Submitted from</label>
-              <input id="graduation-plans-from" type="date" value={filters.from} onChange={(event) => change({ from: event.target.value })} />
-            </div>
-            <div>
-              <label htmlFor="graduation-plans-to">Submitted to</label>
-              <input id="graduation-plans-to" type="date" value={filters.to} min={filters.from || undefined} onChange={(event) => change({ to: event.target.value })} />
-            </div>
-          </div>
-        )}
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && (
             <>

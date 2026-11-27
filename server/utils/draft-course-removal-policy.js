@@ -111,7 +111,7 @@ export const getDraftCourseRemovalPolicy = ({
       blockingReasons.push('An assigned slot has invalid capacity counters; maxCapacity and assignedCount must be positive safe integers with assignedCount no greater than maxCapacity.');
     }
     if (assigned.length > 0 && transactionsSupported !== true) {
-      blockingReasons.push('Removing assigned slots requires a replica-set MongoDB transaction.');
+      blockingReasons.push('Course removal is unavailable.');
     }
     return {
       id,

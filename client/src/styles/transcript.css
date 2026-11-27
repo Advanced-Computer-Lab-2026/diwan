@@ -13,9 +13,3 @@
 .transcript-failed td { color: var(--danger); }
 .transcript-failed .course-code { color: var(--danger); }
 .transcript-summary { margin-bottom: var(--space-3); }
-@media (max-width: 850px) { .transcript-year { grid-template-columns: 1fr; } }
-@media (max-width: 600px) { .transcript-year-picker { flex-direction: column; align-items: flex-start; width: 100%; } }
-@media (max-width: 600px) { .transcript-table th, .transcript-table td { padding-left: var(--space-2); padding-right: var(--space-2); } }
-@media (max-width: 600px) { .transcript-table thead th:not(:first-child) { white-space: normal; } }
-@media (max-width: 600px) { .transcript-table th:last-child, .transcript-table td:last-child { padding-right: var(--space-1); } }
-@media (max-width: 600px) { .transcript-term { padding: var(--space-3) var(--space-2); } }

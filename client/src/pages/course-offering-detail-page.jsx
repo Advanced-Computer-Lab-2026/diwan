@@ -5,16 +5,20 @@ import { Badge } from '../components/badge.jsx';
 import { ConfirmationDialog } from '../components/confirmation-dialog.jsx';
 import { CoursePreview, OFFERING_TABS, PublicationReadiness, RequestError, courseFor, formatGroups, formatTerm, idOf, offeringDetailPath, offeringListPath, offeringTab } from '../components/course-offering-forms.jsx';
 import { DataTable } from '../components/data-table.jsx';
+import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { formatTimeRange } from '../config/guc-slots.js';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { SLOT_TYPES, deleteCourseOffering, deleteSlot, getCourseOffering, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
+import { SLOT_DAYS, SLOT_TYPES, deleteCourseOffering, deleteSlot, getCourseOffering, getOfferingSetup, setPublication } from '../services/course-offering-service.js';
 import { findOfferingClashes, offeringScheduleBoxes, sortGroups } from '../utils/offering-schedule.js';
 import { formatCount } from '../utils/format.js';
 import '../styles/course-offerings.css';
+
+const GROUP_TYPES = [{ value: '', label: 'All types' }, ...SLOT_TYPES.map((type) => ({ value: type, label: type }))];
+const SESSION_DAYS = [{ value: '', label: 'All days' }, ...SLOT_DAYS.map((day) => ({ value: day, label: day }))];
 
 export default function CourseOfferingDetailPage() {
   const { user } = useAuth();
@@ -27,7 +31,7 @@ function OfferingDetail() {
   const { user } = useAuth();
   const location = useLocation();
   const navigate = useNavigate();
-  const [params] = useSearchParams();
+  const [params, setParams] = useSearchParams();
   const resource = useResource(getCourseOffering, [offeringId]);
   const options = useResource(getOfferingSetup);
   const [saved, setSaved] = useState(null);
@@ -41,10 +45,23 @@ function OfferingDetail() {
   const term = typeof offering?.termId === 'object' ? offering.termId : options.data?.terms.find((record) => idOf(record) === idOf(offering?.termId));
   const listPath = offeringListPath(params.get('returnTo'), idOf(offering?.termId));
   const tab = offeringTab(params.get('tab'));
-  const groupRows = sortGroups(offering?.slots ?? []);
+  const groupType = SLOT_TYPES.includes(params.get('groupType')) ? params.get('groupType') : '';
+  const day = SLOT_DAYS.includes(params.get('day')) ? params.get('day') : '';
+  const filtered = Boolean(groupType || day);
+  const groupRows = sortGroups(offering?.slots ?? []).filter((slot) => (!groupType || slot.type === groupType)
+    && (!day || slot.sessions.some((session) => session.day === day)));
+  const calendarGroups = day ? groupRows.map((slot) => ({ ...slot, sessions: slot.sessions.filter((session) => session.day === day) })) : groupRows;
   const clashes = findOfferingClashes(offering?.slots ?? []);
   const clashingIds = new Set(clashes.flatMap((clash) => [clash.slotId, clash.lectureId]));
   const instructors = offering?.instructorIds?.map((instructor) => instructor.fullName || options.data?.instructors.find((record) => idOf(record) === idOf(instructor))?.fullName || idOf(instructor)).join(', ') || 'None selected';
+
+  function changeScheduleFilter(key, value) {
+    const next = new URLSearchParams(params);
+    if (key && value) next.set(key, value);
+    else if (key) next.delete(key);
+    else ['groupType', 'day'].forEach((field) => next.delete(field));
+    setParams(next, { replace: true });
+  }
 
   function confirm(action, slot = null) { setRequestError(null); setConfirmation({ action, slot }); }
   async function performAction() {
@@ -104,15 +121,25 @@ function OfferingDetail() {
             <p className="muted">The course and term can't be changed. Add lecture, tutorial and lab groups on the Schedule tab. Editing keeps the offering published, and changes that would break students' schedules are refused.</p>
           </section> : <>
             <section className="panel offering-schedule" aria-labelledby="offering-schedule-heading">
-              <div className="panel-header offering-panel-header"><div><h2 id="offering-schedule-heading">Weekly schedule</h2><p className="muted">Every lecture, tutorial and lab group in the standard GUC slots. A tutorial or lab shows its paired lecture, for example (L1).</p></div></div>
+              <div className="panel-header offering-panel-header"><div><h2 id="offering-schedule-heading">Weekly schedule</h2><p className="muted">Filter the timetable and the group list by teaching type or day. A tutorial or lab shows its paired lecture, for example (L1).</p></div></div>
+              <FilterBar
+                filters={[
+                  { key: 'groupType', label: 'Teaching type', value: groupType, options: GROUP_TYPES },
+                  { key: 'day', label: 'Session day', value: day, options: SESSION_DAYS },
+                ]}
+                onFilterChange={changeScheduleFilter}
+                onClear={changeScheduleFilter}
+              />
               {clashes.length > 0 && <div className="notice notice-warning" role="alert"><p><strong>{clashes.length === 1 ? 'One time conflict' : `${clashes.length} time conflicts`} in this offering.</strong> Students in these groups cannot attend both sessions.</p><ul className="offering-clash-list">{clashes.map((clash) => <li key={`${clash.slotId}-${clash.day}`}>{clash.message}</li>)}</ul></div>}
-              <WeeklyGrid boxes={offeringScheduleBoxes(offering.slots, course.code || '', clashes)} caption={`Weekly schedule for ${course.code || idOf(offering.courseId)}`} />
+              {filtered && !groupRows.length ? <p className="muted" role="status">No sessions match these filters. Try a different type or day.</p> : (
+                <WeeklyGrid boxes={offeringScheduleBoxes(calendarGroups, course.code || '', clashes)} caption={`Weekly schedule for ${course.code || idOf(offering.courseId)}`} />
+              )}
             </section>
             <section className="panel offering-groups" aria-labelledby="offering-groups-heading">
               <div className="panel-header offering-panel-header"><div><h2 id="offering-groups-heading">Teaching groups</h2><p className="muted">Capacity is shown for each group, not summed across different teaching components.</p></div>
                 <div className="offering-actions">{SLOT_TYPES.map((type) => <Link key={type} className="button button-secondary button-small" to={`/course-offerings/${encodeURIComponent(offeringId)}/groups/new?${new URLSearchParams({ type, returnTo: listPath })}`}><Plus size={15} aria-hidden="true" />Add {type.toLowerCase()} group</Link>)}</div>
               </div>
-              <DataTable columns={columns} rows={groupRows} rowKey="_id" caption={`Teaching groups for ${course.code || idOf(offering.courseId)}`} emptyTitle="No teaching groups yet" emptyDescription="Add a lecture, tutorial or lab group and its weekly sessions. Course-specific required components appear under publication readiness." />
+              <DataTable columns={columns} rows={groupRows} rowKey="_id" caption={`Teaching groups for ${course.code || idOf(offering.courseId)}`} emptyTitle={filtered ? 'No teaching groups match these filters' : 'No teaching groups yet'} emptyDescription={filtered ? 'Try a different teaching type or day, or clear the schedule filters.' : 'Add a lecture, tutorial or lab group and its weekly sessions. Course-specific required components appear under publication readiness.'} />
             </section>
           </>}
           <ConfirmationDialog open={Boolean(confirmation)} title={titles[action] || 'Confirm change'} confirmLabel={isPublication ? action === 'publish' ? 'Publish offering' : 'Unpublish offering' : action === 'delete-group' ? 'Delete group' : 'Delete offering'} onConfirm={performAction} onCancel={() => { if (!busy) { setConfirmation(null); setRequestError(null); } }} busy={busy} error={requestError ? <RequestError error={requestError} role={null} /> : null} tone={action === 'publish' ? 'neutral' : 'danger'}>

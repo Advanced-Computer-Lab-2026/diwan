@@ -1,4 +1,5 @@
-export const awaitingRequestDto = (type, label, status, date) => ({
+export const awaitingRequestDto = (type, label, status, date, id) => ({
+  ...(id ? { id: String(id) } : {}),
   type,
   label,
   status,
@@ -31,18 +32,19 @@ export const buildAwaitingRequests = ({
   }
   for (const request of slotChanges) {
     if (request.status === 'Pending') {
-      awaiting.push(awaitingRequestDto('Slot change', 'Pending slot-change request', 'Pending', request.createdAt));
+      awaiting.push(awaitingRequestDto('Slot change', 'Pending slot-change request', 'Pending', request.createdAt, request._id));
     }
   }
   for (const request of extraHours) {
     if (request.status === 'Pending') {
-      awaiting.push(awaitingRequestDto('Extra-hours approval', 'Pending extra-hours request', 'Pending', request.createdAt));
+      awaiting.push(awaitingRequestDto('Extra-hours approval', 'Pending extra-hours request', 'Pending', request.createdAt, request._id));
     } else if (request.status === 'Approved' && request.settlementStatus === 'Awaiting Payment Choice') {
       awaiting.push(awaitingRequestDto(
         'Extra-hours payment',
         'Extra-hours payment choice',
         'Awaiting Payment Choice',
         request.decidedAt ?? request.updatedAt ?? request.createdAt,
+        request._id,
       ));
     }
   }
@@ -53,12 +55,13 @@ export const buildAwaitingRequests = ({
         'Pending mandatory-course removal',
         'Pending',
         request.createdAt,
+        request._id,
       ));
     }
   }
   for (const request of exitExams) {
     if (request.status === 'Pending') {
-      awaiting.push(awaitingRequestDto('Exit exam', 'Pending exit-exam request', 'Pending', request.createdAt));
+      awaiting.push(awaitingRequestDto('Exit exam', 'Pending exit-exam request', 'Pending', request.createdAt, request._id));
     }
   }
   for (const request of graduationPlans) {
@@ -68,6 +71,7 @@ export const buildAwaitingRequests = ({
         'Graduation plan awaiting Coordinator decision',
         'Submitted',
         request.submittedAt ?? request.updatedAt ?? request.createdAt,
+        request._id,
       ));
     }
   }

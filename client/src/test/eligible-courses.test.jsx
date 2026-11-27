@@ -111,9 +111,11 @@ describe('requirement 70 read-only eligible courses', () => {
     expect(screen.getByRole('heading', { name: student.fullName })).toBeInTheDocument();
     expect(screen.getByRole('combobox', { name: 'Academic term' })).toHaveValue(WINTER);
     const rows = within(table).getAllByRole('row');
-    expect(within(rows[1]).getAllByRole('cell').map((cell) => cell.textContent)).toEqual([
-      'CSEN 701', 'Advanced Computing', '6', 'Core', '7', 'CSEN 401 - Computing Foundations', 'Eligible', 'Subject to hour allowance', 'Add to draft',
+    expect(within(rows[1]).getAllByRole('cell').slice(0, -1).map((cell) => cell.textContent)).toEqual([
+      'CSEN 701', 'Advanced Computing', '6', 'Core', '7', 'CSEN 401 - Computing Foundations', 'Eligible', 'Subject to hour allowance',
     ]);
+    expect(within(rows[1]).getByRole('link', { name: 'View slots for CSEN 701' })).toHaveTextContent('View slots');
+    expect(within(rows[1]).getByRole('button', { name: 'Add CSEN 701 to draft' })).toHaveTextContent('Add to draft');
     expect(within(rows[2]).getByRole('cell', { name: 'Humanities' })).toBeInTheDocument();
     expect(within(rows[2]).getByRole('cell', { name: 'None' })).toBeInTheDocument();
     expect(within(rows[2]).getByRole('cell', { name: 'Selected in schedule' })).toBeInTheDocument();

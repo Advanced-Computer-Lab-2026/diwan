@@ -112,22 +112,19 @@ try {
   await expect(page.getByRole('dialog')).not.toBeVisible();
   expect(termWrites).toBe(1);
 
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 960 });
-    await page.goto(`${base}forgot-password`);
-    await page.getByLabel('GUC email').fill('student@example.com');
-    await page.getByRole('button', { name: 'Send reset code' }).click();
-    await expect(page.getByLabel('Reset code')).toBeFocused();
-    await page.getByLabel('Reset code').fill('012345');
-    await page.getByLabel('New password', { exact: true }).fill('new-password');
-    await page.getByLabel('Confirm new password').fill('new-password');
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    await page.getByRole('button', { name: 'Reset password', exact: true }).click();
-    await expect(page).toHaveURL(`${base}login`);
-    await expect(page.getByRole('heading', { name: 'Sign in to Diwan' })).toBeVisible();
-  }
-  expect(resets).toBe(2);
-  console.log('Chromium passed: native modal focus/Escape/return focus, pending lock, blockers, term pending-save navigation barrier and reload warning, desktop/mobile reset. All APIs mocked.');
+  await page.goto(`${base}forgot-password`);
+  await page.getByLabel('GUC email').fill('student@example.com');
+  await page.getByRole('button', { name: 'Send reset code' }).click();
+  await expect(page.getByLabel('Reset code')).toBeFocused();
+  await page.getByLabel('Reset code').fill('012345');
+  await page.getByLabel('New password', { exact: true }).fill('new-password');
+  await page.getByLabel('Confirm new password').fill('new-password');
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.getByRole('button', { name: 'Reset password', exact: true }).click();
+  await expect(page).toHaveURL(`${base}login`);
+  await expect(page.getByRole('heading', { name: 'Sign in to Diwan' })).toBeVisible();
+  expect(resets).toBe(1);
+  console.log('Chromium passed: native modal focus/Escape/return focus, pending lock, blockers, term pending-save navigation barrier and reload warning, desktop reset. All APIs mocked.');
 } finally {
   await browser?.close();
   await server.close();

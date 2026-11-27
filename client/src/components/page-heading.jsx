@@ -1,7 +1,7 @@
 import { ArrowLeft } from 'lucide-react';
 import { Link } from 'react-router-dom';
 
-export function PageHeading({ eyebrow, title, description, actions, backTo, backLabel = 'Back' }) {
+export function PageHeading({ eyebrow, title, description, actions, backTo = '/', backLabel = backTo === '/' ? 'Back to overview' : 'Back' }) {
   return (
     <header className="page-heading">
       {backTo && <Link className="back-link" to={backTo}><ArrowLeft size={15} aria-hidden="true" />{backLabel}</Link>}

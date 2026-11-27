@@ -1,13 +1,14 @@
 import { useState } from 'react';
 import { ArrowRight, CreditCard, Undo2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
+import { NoteField } from './note-field.jsx';
 import ConfirmationDialog from './confirmation-dialog.jsx';
 import { DataTable } from './data-table.jsx';
 import { ResourceState } from './resource-state.jsx';
 import { StatusBadge } from './status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { createReversalRequest, listRequestFinancialRecords } from '../services/financial-record-service.js';
+import { createReversalRequest, financialRecordStatus, listRequestFinancialRecords } from '../services/financial-record-service.js';
 import { formatDateTime, formatEgp } from '../utils/format.js';
 import '../styles/payments.css';
 
@@ -51,8 +52,8 @@ function StaffSettlement({ request }) {
       : row.reference) },
     { key: 'option', label: 'Settlement option', render: (row) => row.settlementOption },
     { key: 'amount', label: 'Amount', render: (row) => formatEgp(row.amount) },
-    { key: 'status', label: 'Status', render: (row) => <StatusBadge status={row.status} /> },
-    { key: 'cancellation', label: 'Cancellation', render: (row) => {
+    { key: 'status', label: 'Status', render: (row) => <StatusBadge status={financialRecordStatus(row)} /> },
+    { key: 'cancellation', label: 'Request info', render: (row) => {
       if (!row.reversal) return 'Not requested';
       return row.reversal.decidedAt ? `Completed by ${row.reversal.decidedBy}` : `Requested by ${row.reversal.requestedBy}`;
     } },
@@ -86,8 +87,14 @@ function StaffSettlement({ request }) {
       </ResourceState>
       <ConfirmationDialog open={asking} title="Request cancellation of this charge?" confirmLabel="Request cancellation" tone="danger" onCancel={() => setAsking(false)} onConfirm={confirmAsk}>
         <p>A Coordinator will {live?.kind === 'Payment' ? 'refund the payment to the student\'s wallet' : 'remove the deferred charge from the next installment'} and remove the extra hours. The request cannot be taken back.</p>
-        <label htmlFor="reversal-request-note">Reason</label>
-        <textarea id="reversal-request-note" className="payment-note" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
+        <NoteField
+          id="reversal-request-note"
+          label="Reason"
+          placeholder="Explain why the charge should be cancelled."
+          required
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
       </ConfirmationDialog>
     </section>
   );

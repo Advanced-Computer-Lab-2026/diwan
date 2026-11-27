@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { CircleCheck, CircleX, Pencil } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { GraduationPlanTerms } from '../components/graduation-plan-terms.jsx';
@@ -8,6 +9,7 @@ import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
+import { usePendingWorkBackLink } from '../hooks/use-pending-work-back-link.js';
 import { useResource } from '../hooks/use-resource.js';
 import { decideGraduationPlan, getGraduationPlan } from '../services/graduation-plan-service.js';
 import { formatDateTime } from '../utils/format.js';
@@ -21,6 +23,7 @@ const HISTORY_COLUMNS = [
 
 // /graduation-plans/:planId (reqs 110, 113): one plan, and the Coordinator's decision
 export default function GraduationPlanDetailPage() {
+  const pendingWorkBack = usePendingWorkBackLink();
   const { planId } = useParams();
   const { user } = useAuth();
   const { data, status, error, retry } = useResource(getGraduationPlan, [planId]);
@@ -50,7 +53,7 @@ export default function GraduationPlanDetailPage() {
         title={plan ? `Graduation plan for ${plan.student.fullName}` : 'Graduation plan'}
         description="Acceptance confirms the student can complete the remaining graduation requirements within one year. Rejection returns the plan to its Advisor."
         backTo="/graduation-plans"
-        backLabel="Back to graduation plans"
+        backLabel="Back to graduation plans" {...pendingWorkBack}
         actions={(canDecide && (
           <>
             <button type="button" className="button button-secondary" onClick={() => setDecision('Rejected')}><CircleX size={16} aria-hidden="true" />Reject plan</button>
@@ -99,8 +102,14 @@ export default function GraduationPlanDetailPage() {
             ? 'The student will see this plan. An accepted plan cannot be changed.'
             : 'The plan goes back to its Advisor as a private draft to correct and resubmit.'} The student and the Advisor are notified.
         </p>
-        <label htmlFor="graduation-plan-response-note">Response note (required)</label>
-        <textarea id="graduation-plan-response-note" className="graduation-plan-note" value={responseNote} maxLength={500} onChange={(event) => setResponseNote(event.target.value)} />
+        <NoteField
+          id="graduation-plan-response-note"
+          label="Response note (required)"
+          placeholder="Summarize your assessment of this plan."
+          required
+          value={responseNote}
+          onChange={(event) => setResponseNote(event.target.value)}
+        />
       </ConfirmationDialog>
     </section>
   );

@@ -1,5 +1,5 @@
-import { useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { Check, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useParams, useSearchParams } from 'react-router-dom';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -41,6 +41,9 @@ export default function StudentCourseSlotsPage() {
   const { data: loaded, status, error, retry } = useResource(getStudentCourseSlots, [studentId, courseId, termId]);
   const [saved, setSaved] = useState(null);
   const [focusedId, setFocusedId] = useState(null);
+  const opener = useRef(null);
+  const inspectorHeading = useRef(null);
+  const focusInspector = useRef(false);
   const [confirming, setConfirming] = useState(null);
   const [saving, setSaving] = useState(false);
   const [message, setMessage] = useState(null);
@@ -50,10 +53,31 @@ export default function StudentCourseSlotsPage() {
   const data = saved?.loaded === loaded ? saved.data : loaded;
   const course = data?.course;
   const groups = data?.groups ?? [];
+  const requiredGroups = (course?.requiredTypes ?? []).map((type) => ({
+    type, assigned: groups.filter((group) => group.type === type && group.assigned),
+  }));
   const focused = groups.find(({ id }) => id === focusedId) ?? null;
   const locked = saving || Boolean(uncertain);
   const backQuery = new URLSearchParams({ termId, ...(returnTo ? { returnTo } : {}) });
   const backTo = `/eligible-courses/${encodeURIComponent(studentId)}?${backQuery}`;
+
+  function closeInspector() {
+    setFocusedId(null);
+    opener.current?.focus({ preventScroll: true });
+  }
+
+  useEffect(() => {
+    if (focusedId && focusInspector.current) inspectorHeading.current?.focus({ preventScroll: true });
+  }, [focusedId]);
+
+  useEffect(() => {
+    if (!focusedId || confirming) return;
+    function onEscape(event) {
+      if (event.key === 'Escape') closeInspector();
+    }
+    document.addEventListener('keydown', onEscape);
+    return () => document.removeEventListener('keydown', onEscape);
+  }, [focusedId, confirming]);
 
   const boxes = groups.flatMap((group) => group.sessions.filter(placeable).map((session, index) => ({
     key: `${group.id}-${index}`,
@@ -62,10 +86,16 @@ export default function StudentCourseSlotsPage() {
     group: groupCode(group),
     course: `${course.code ?? course.id} ${SHORT[group.type] ?? ''}`.trim(),
     room: session.room ?? 'Not available',
-    // WeeklyGrid turns state into a grid-box-<state> class (app.css, schedule.css, slot-assignment.css)
-    state: group.assigned ? 'selected' : group.id === focusedId ? 'focused'
-      : allowed(group) ? (group.type ?? 'plain').toLowerCase() : 'blocked',
-    onClick: () => { setFocusedId(group.id); setMessage(null); },
+    state: group.assigned ? 'selected' : allowed(group) ? (group.type ?? 'plain').toLowerCase() : 'blocked',
+    assigned: group.assigned,
+    inspected: group.id === focusedId,
+    inspectorId: 'slot-group-details',
+    onClick: (event) => {
+      opener.current = event.currentTarget;
+      focusInspector.current = event.detail === 0;
+      setFocusedId(group.id === focusedId ? null : group.id);
+      setMessage(null);
+    },
   })));
   const unplaced = groups.filter((group) => !group.sessions.some(placeable));
 
@@ -107,7 +137,11 @@ export default function StudentCourseSlotsPage() {
       <PageHeading
         eyebrow="Advising system"
         title={course ? `Slots for ${course.code ?? course.id}` : 'Course slots'}
-        description="Click a group on the calendar to see its seats, then assign, change or remove it. Each change saves immediately and clashing groups cannot be assigned."
+        description={course && <span className="slot-assignment-context">
+          <strong>{data.workspace.student.fullName ?? 'Not available'}</strong>
+          <span>{data.workspace.student.studentId}</span>
+          <span>{data.workspace.term.season} {data.workspace.term.academicYear}</span>
+        </span>}
         backTo={backTo}
         backLabel="Back to eligible courses"
       />
@@ -122,47 +156,49 @@ export default function StudentCourseSlotsPage() {
       <ResourceState status={saved ? 'success' : status} error={error} onRetry={retry}>
         {course && (
           <>
-            <section className="panel" aria-labelledby="slot-calendar-heading">
-              <div className="panel-header">
-                <h2 id="slot-calendar-heading">{course.name ?? 'Unavailable course'}: weekly groups</h2>
-                <span className="muted">{groups.length} groups</span>
-              </div>
-              {!course.selected && <div className="notice">Preview only. Add this course to the draft from the eligible courses before assigning its groups.</div>}
-              {!data.transactionsSupported && <div className="notice">Slot changes are read-only on this server: MongoDB must run as a replica set.</div>}
-              {data.blockingReasons.length > 0 && <ul className="slot-assignment-reasons">{data.blockingReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
-              <WeeklyGrid boxes={boxes} caption={`Weekly groups of ${course.code ?? course.id}`} />
-              <div className="schedule-legend slot-assignment-legend" aria-hidden="true">
-                <span className="legend-assigned">Assigned</span>
-                <span className="legend-lecture">Lecture</span>
-                <span className="legend-tutorial">Tutorial</span>
-                <span className="legend-lab">Lab</span>
-                <span className="legend-blocked">Not available</span>
-              </div>
-              {unplaced.length > 0 && <p className="muted">Not on the calendar (no valid sessions): {unplaced.map(groupName).join(', ')}.</p>}
-            </section>
-
-            <section className="panel" aria-labelledby="slot-group-heading">
-              <div className="panel-header"><h2 id="slot-group-heading">{focused ? groupName(focused) : 'Choose a group'}</h2></div>
-              {focused ? <GroupDetails group={focused} groups={groups} course={course} locked={locked}
-                onAction={(action) => setConfirming({ group: focused, action })} />
-                : <p className="muted">Click a box on the calendar to see that group&apos;s seats and what you can do with it.</p>}
-            </section>
-
-            <section className="panel" aria-labelledby="slot-summary-heading">
-              <div className="panel-header"><h2 id="slot-summary-heading">Assigned groups</h2></div>
-              <p className="muted">Required: {course.requiredTypes.join(', ') || 'None'}. An incomplete schedule stays a Draft.</p>
-              <dl className="detail-grid">
-                {course.requiredTypes.map((type) => {
-                  const assigned = groups.filter((group) => group.type === type && group.assigned);
-                  return (
-                    <div className="detail-item" key={type}>
-                      <dt className="detail-label">{type}</dt>
-                      <dd className="detail-value">{assigned.length ? assigned.map(groupName).join(', ') : 'Not assigned'}</dd>
-                    </div>
-                  );
-                })}
+            <section className="panel slot-assignment-summary" aria-labelledby="slot-summary-heading">
+              <h2 id="slot-summary-heading">Assigned groups</h2>
+              {requiredGroups.length === 0 && <p className="muted">No groups required.</p>}
+              <dl>
+                {requiredGroups.map(({ type, assigned }) => (
+                  <div className="detail-item" key={type}>
+                    <dt className={assigned.length ? 'sr-only' : 'detail-label'}>{type}</dt>
+                    <dd>{assigned.length > 0 && <Check size={14} aria-hidden="true" />}{assigned.length ? assigned.map(groupName).join(', ') : 'Not assigned'}</dd>
+                  </div>
+                ))}
               </dl>
+              {course.selected && requiredGroups.some(({ assigned }) => !assigned.length) && <p className="muted">An incomplete schedule stays a draft.</p>}
             </section>
+            <div className="slot-assignment-workspace">
+              <section className="panel" aria-labelledby="slot-calendar-heading">
+                <div className="panel-header">
+                  <h2 id="slot-calendar-heading">{course.name ?? 'Unavailable course'}: weekly groups</h2>
+                  <span className="muted">{groups.length} groups</span>
+                </div>
+                {!course.selected && <div className="notice">Preview only. Add this course to the draft from the eligible courses before assigning its groups.</div>}
+                {data.blockingReasons.length > 0 && <ul className="slot-assignment-reasons">{data.blockingReasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>}
+                <WeeklyGrid boxes={boxes} caption={`Weekly groups of ${course.code ?? course.id}`} />
+                <div className="schedule-legend slot-assignment-legend" aria-hidden="true">
+                  <span className="legend-assigned"><Check size={14} aria-hidden="true" /> Assigned</span>
+                  <span className="legend-inspected">Inspecting</span>
+                  <span className="legend-lecture">Lecture</span>
+                  <span className="legend-tutorial">Tutorial</span>
+                  <span className="legend-lab">Lab</span>
+                  <span className="legend-blocked">Not available</span>
+                </div>
+                {unplaced.length > 0 && <p className="muted">Not on the calendar (no valid sessions): {unplaced.map(groupName).join(', ')}.</p>}
+              </section>
+
+              <section id="slot-group-details" className="panel slot-assignment-inspector" aria-labelledby="slot-group-heading">
+                <div className="panel-header">
+                  <h2 id="slot-group-heading" ref={inspectorHeading} tabIndex={-1}>{focused ? groupName(focused) : 'Choose a group'}</h2>
+                  {focused && <button type="button" className="button button-quiet" aria-label="Close group details" onClick={closeInspector}><X size={16} aria-hidden="true" /></button>}
+                </div>
+                {focused ? <GroupDetails group={focused} groups={groups} course={course} locked={locked}
+                  onAction={(action) => setConfirming({ group: focused, action })} />
+                  : <p className="muted">Click a box on the calendar to see the group’s seats and weekly sessions.</p>}
+              </section>
+            </div>
           </>
         )}
       </ResourceState>
@@ -214,13 +250,14 @@ function GroupDetails({ group, groups, course, locked, onAction }) {
         </dd></div>
       </dl>
       {reasons.length > 0 && (
-        <div className="notice">
+        <div className="notice notice-warning" id="slot-action-reasons">
           <p>{group.assigned ? 'This group cannot be removed right now:' : 'This group cannot be assigned right now:'}</p>
           <ul className="slot-assignment-reasons">{reasons.map((reason) => <li key={reason}>{reason}</li>)}</ul>
         </div>
       )}
       <div className="button-row">
         <button type="button" className={`button ${action === 'remove' ? 'button-secondary' : 'button-primary'}`}
+          aria-describedby={reasons.length ? 'slot-action-reasons' : undefined}
           disabled={locked || !allowed(group) || (!course.selected && action !== 'remove')} onClick={() => onAction(action)}>
           <Icon size={16} aria-hidden="true" />{label}
         </button>

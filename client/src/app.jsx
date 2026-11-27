@@ -66,6 +66,7 @@ import WorkflowDashboardPage from './pages/workflow-dashboard-page.jsx';
 import TermDetailPage from './pages/term-detail-page.jsx';
 import LecturePairingsPage from './pages/lecture-pairings-page.jsx';
 import LecturePairingDetailPage from './pages/lecture-pairing-detail-page.jsx';
+import MyRequestsPage from './pages/my-requests-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -168,6 +169,7 @@ export default function App() {
               <Route path="swap-requests" element={<SwapRequestsRedirect />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student']} />}>
+              <Route path="my-requests" element={<MyRequestsPage />} />
               <Route path="my-advisor" element={<MyAdvisorPage />} />
               <Route path="my-extra-hours-requests" element={<MyExtraHoursRequestsPage />} />
               <Route path="my-exit-exam-requests" element={<MyExitExamRequestsPage />} />

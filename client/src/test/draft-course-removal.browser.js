@@ -452,7 +452,11 @@ try {
     expect(data.selectedCourses.find(({ id }) => id === String(orphanId))).toEqual({ id: String(orphanId), code: null, name: null,
       creditHours: null, explicitlySelected: true, assignedSlotCount: 0, mandatory: false, canRemove: true, blockingReasons: [] });
     const orphanRow = selectedTable(page).getByRole('row').filter({ has: page.getByRole('cell', { name: String(orphanId), exact: true }) });
-    await expect(orphanRow.getByRole('cell')).toHaveText([String(orphanId), 'Unavailable course', 'Unavailable', 'Non-mandatory', '0', 'Remove']);
+    const cells = orphanRow.getByRole('cell');
+    await expect(cells).toHaveCount(6);
+    expect((await cells.allTextContents()).slice(0, 5)).toEqual([String(orphanId), 'Unavailable course', 'Unavailable', 'Non-mandatory', '0']);
+    await expect(cells.last().getByRole('link', { name: `View slots for ${orphanId}`, exact: true })).toHaveText('View slots');
+    await expect(cells.last().getByRole('button', { name: `Remove ${orphanId} from draft`, exact: true })).toHaveText('Remove course');
     expect(await page.evaluate(() => document.querySelector('table').compareDocumentPosition(
       [...document.querySelectorAll('h2')].find((heading) => heading.textContent === 'Eligibility unavailable')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
     expect(writes()).toEqual([]);
@@ -671,40 +675,33 @@ try {
       await denied.context().close();
     }
   });
-  await scenario('1440px desktop and 390px mobile contain both keyboard-scrollable tables and the assigned-removal confirmation dialog', async () => {
-    for (const width of [1440, 390]) {
-      await coordinatorPage.setViewportSize({ width, height: 960 });
-      await readCourses(coordinatorPage, students.shared);
-      await coordinatorPage.evaluate(async () => { await document.fonts.ready; });
-      expect(await coordinatorPage.evaluate(() => [document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth])).toEqual([width, width, width]);
-      for (const name of ['Selected courses', 'Other eligible courses']) {
-        const region = coordinatorPage.getByRole('region', { name, exact: true });
-        await expect(region).toHaveAttribute('tabindex', '0');
-        const bounds = await region.evaluate((element) => {
-          const box = element.getBoundingClientRect();
-          return { left: box.left, right: box.right, client: element.clientWidth, scroll: element.scrollWidth, overflow: getComputedStyle(element).overflowX };
-        });
-        expect(bounds.left).toBeGreaterThanOrEqual(0);
-        expect(bounds.right).toBeLessThanOrEqual(width);
-        expect(bounds.overflow).toBe('auto');
-        if (width === 390) {
-          expect(bounds.scroll).toBeGreaterThan(bounds.client);
-          await region.focus();
-          await expect(region).toBeFocused();
-          await region.evaluate((element) => { element.scrollLeft = element.scrollWidth; });
-          expect(await region.evaluate((element) => element.scrollLeft)).toBeGreaterThan(0);
-        }
-      }
-      await openRemoval(coordinatorPage, 'assigned', true);
-      const box = await dialog(coordinatorPage).boundingBox();
-      expect(box.x).toBeGreaterThanOrEqual(0);
-      expect(box.x + box.width).toBeLessThanOrEqual(width);
-      expect(box.y).toBeGreaterThanOrEqual(0);
-      expect(box.y + box.height).toBeLessThanOrEqual(960);
-      expect(await dialog(coordinatorPage).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
-      await coordinatorPage.keyboard.press('Escape');
-      await expect(dialog(coordinatorPage)).toHaveCount(0);
+  await scenario('1440px desktop contains both keyboard-scrollable tables and the assigned-removal confirmation dialog', async () => {
+    const width = 1440;
+    await readCourses(coordinatorPage, students.shared);
+    await coordinatorPage.evaluate(async () => { await document.fonts.ready; });
+    expect(await coordinatorPage.evaluate(() => [document.documentElement.scrollWidth, document.body.scrollWidth, innerWidth])).toEqual([width, width, width]);
+    for (const name of ['Selected courses', 'Other eligible courses']) {
+      const region = coordinatorPage.getByRole('region', { name, exact: true });
+      await expect(region).toHaveAttribute('tabindex', '0');
+      const bounds = await region.evaluate((element) => {
+        const box = element.getBoundingClientRect();
+        return { left: box.left, right: box.right, overflow: getComputedStyle(element).overflowX };
+      });
+      expect(bounds.left).toBeGreaterThanOrEqual(0);
+      expect(bounds.right).toBeLessThanOrEqual(width);
+      expect(bounds.overflow).toBe('auto');
+      await region.focus();
+      await expect(region).toBeFocused();
     }
+    await openRemoval(coordinatorPage, 'assigned', true);
+    const box = await dialog(coordinatorPage).boundingBox();
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(width);
+    expect(box.y).toBeGreaterThanOrEqual(0);
+    expect(box.y + box.height).toBeLessThanOrEqual(960);
+    expect(await dialog(coordinatorPage).evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+    await coordinatorPage.keyboard.press('Escape');
+    await expect(dialog(coordinatorPage)).toHaveCount(0);
   });
   await scenario('Only intentional schedule revisions and unique-slot decrements persist; finance, academics, workflow and every unrelated document stay exact', async () => {
     expect(await snapshot()).toEqual(expectedDb);
@@ -743,4 +740,4 @@ if (failure) {
   console.error(`FAIL: ${scenarioCount} passed; ${failures.length} failed scenarios. Pageerrors: ${JSON.stringify(pageErrors)}; API 5xx: ${JSON.stringify(apiFailures)}`);
   throw failure;
 }
-console.log(`Chromium passed: ${scenarioCount} real fullstack requirement 72 scenarios; one-node replica set; 1440px and 390px; no API mocks; only intended schedule/counter changes; all resources closed.`);
+console.log(`Chromium passed: ${scenarioCount} real fullstack requirement 72 scenarios; one-node replica set; 1440px; no API mocks; only intended schedule/counter changes; all resources closed.`);

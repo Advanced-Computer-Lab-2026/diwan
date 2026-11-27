@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { Banknote, CircleX } from 'lucide-react';
-import { useParams } from 'react-router-dom';
+import { useParams, useSearchParams } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -8,7 +9,7 @@ import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { getFinancialRecord, reverseFinancialRecord } from '../services/financial-record-service.js';
+import { financialRecordStatus, financialRecordsReturnPath, getFinancialRecord, reverseFinancialRecord } from '../services/financial-record-service.js';
 import { formatCreditHours, formatDateTime, formatEgp } from '../utils/format.js';
 import '../styles/financial-records.css';
 
@@ -28,6 +29,7 @@ const Item = ({ label, children }) => (
 // /financial-records/:recordId (req 101-102)
 export default function FinancialRecordDetailPage() {
   const { recordId } = useParams();
+  const [params] = useSearchParams();
   const { user } = useAuth();
   const { data, status, error, retry } = useResource(getFinancialRecord, [recordId]);
   const [reversing, setReversing] = useState(false);
@@ -37,6 +39,7 @@ export default function FinancialRecordDetailPage() {
   const record = data?.record;
   const isPayment = record?.kind === 'Payment';
   const verb = isPayment ? 'Refund payment' : 'Cancel deferred charge';
+  const displayStatus = record && financialRecordStatus(record);
 
   async function confirmReversal() {
     await reverseFinancialRecord(user, recordId, { responseNote });
@@ -52,8 +55,10 @@ export default function FinancialRecordDetailPage() {
       <PageHeading
         eyebrow="Finance"
         title={record ? `${record.reference} for ${record.student.fullName}` : 'Financial record'}
-        description="A paid charge is refunded to the wallet once; an unpaid deferred charge is cancelled without a wallet credit. Both remove the extra hours."
-        backTo="/financial-records"
+        description={record?.canReverse
+          ? isPayment ? 'The refund credits the student’s wallet and removes the extra hours.' : 'Cancelling removes the charge from the next installment and removes the extra hours.'
+          : 'Review the charge and the courses it covers.'}
+        backTo={financialRecordsReturnPath(params.get('returnTo'))}
         backLabel="Back to financial records"
         actions={record?.canReverse && (
           <button type="button" className="button button-primary" onClick={() => setReversing(true)}>
@@ -66,7 +71,7 @@ export default function FinancialRecordDetailPage() {
         {record && (
           <>
             <section className="panel" aria-labelledby="record-details">
-              <div className="panel-header"><h2 id="record-details">Record details</h2><span className="financial-record-status"><StatusBadge status={record.status} />{record.canReverse && <StatusBadge status={isPayment ? 'Refund requested' : 'Cancellation requested'} />}</span></div>
+              <div className="panel-header"><h2 id="record-details">Record details</h2><StatusBadge status={displayStatus} /></div>
               <dl className="detail-grid">
                 <Item label="Student">{record.student.fullName} ({record.student.studentId})</Item>
                 <Item label="Student email">{record.student.email}</Item>
@@ -79,12 +84,12 @@ export default function FinancialRecordDetailPage() {
                 {isPayment && <Item label="Gateway reference">{record.gatewayReference ?? 'Not available'}</Item>}
                 {!isPayment && <Item label="Installment">{record.installment.season} {record.installment.academicYear}</Item>}
                 <Item label={isPayment ? 'Payment date' : 'Confirmation date'}><time dateTime={record.date}>{formatDateTime(record.date)}</time></Item>
-                <Item label="Request payment status"><StatusBadge status={record.request.settlementStatus} /></Item>
+                {!record.canReverse && record.request.settlementStatus !== displayStatus && <Item label="Request payment status"><StatusBadge status={record.request.settlementStatus} /></Item>}
               </dl>
             </section>
-            <section className="panel" aria-labelledby="record-reversal">
-              <div className="panel-header"><h2 id="record-reversal">Cancellation and refund</h2></div>
-              {record.reversal ? (
+            {record.reversal && (
+              <section className="panel" aria-labelledby="record-reversal">
+                <div className="panel-header"><h2 id="record-reversal">Request info</h2></div>
                 <dl className="detail-grid">
                   <Item label="Requested by">{record.reversal.requestedBy ?? 'Not available'}</Item>
                   <Item label="Requested on"><time dateTime={record.reversal.requestedAt}>{formatDateTime(record.reversal.requestedAt)}</time></Item>
@@ -93,10 +98,8 @@ export default function FinancialRecordDetailPage() {
                   <Item label="Completed on">{record.reversal.decidedAt ? <time dateTime={record.reversal.decidedAt}>{formatDateTime(record.reversal.decidedAt)}</time> : 'Not yet'}</Item>
                   <Item label="Response note">{record.reversal.responseNote || 'Not available'}</Item>
                 </dl>
-              ) : (
-                <p className="muted">No cancellation was requested. The student&apos;s Advisor asks for one from the extra-hours request page.</p>
-              )}
-            </section>
+              </section>
+            )}
             <section className="panel" aria-labelledby="record-courses">
               <div className="panel-header"><h2 id="record-courses">Courses</h2><span className="muted">{formatCreditHours(record.request.totalHours)}</span></div>
               <DataTable caption="Courses in this charge" columns={COURSE_COLUMNS} rows={record.request.courses} />
@@ -118,8 +121,13 @@ export default function FinancialRecordDetailPage() {
             : 'The amount is removed from the next installment; the wallet is not credited.'}
           {' '}The extra hours and their courses are removed from the student&apos;s schedule. This cannot be undone.
         </p>
-        <label htmlFor="reversal-note">Response note (optional)</label>
-        <textarea id="reversal-note" className="financial-record-note" value={responseNote} maxLength={500} onChange={(event) => setResponseNote(event.target.value)} />
+        <NoteField
+          id="reversal-note"
+          label="Response note (optional)"
+          placeholder="Add any details about the reversal decision."
+          value={responseNote}
+          onChange={(event) => setResponseNote(event.target.value)}
+        />
       </ConfirmationDialog>
     </section>
   );

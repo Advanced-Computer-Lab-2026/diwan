@@ -43,8 +43,8 @@ export default function MyExtraHoursRequestsPage() {
         eyebrow="Requests"
         title="My extra-hours requests"
         description="Your Advisor requests extra hours for you. Open a request to see its prices and history."
-        backTo="/"
-        backLabel="Back to overview"
+        backTo="/my-requests"
+        backLabel="Back to my requests"
       />
       <ResourceState status={status} error={error} onRetry={retry} empty={items.length === 0} emptyTitle="No extra-hours requests yet" emptyDescription="A request appears here when your Advisor sends one for you.">
         <section className="panel">

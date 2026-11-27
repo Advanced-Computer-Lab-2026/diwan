@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { CoursePreview, EligibleGroupsEditor, InstructorPicker, OfferingField, RequestError, courseFor, fieldErrorsFrom, fieldProps, formatTerm, idOf, offeringDetailPath, offeringListPath } from '../components/course-offering-forms.jsx';
+import { FilterBar } from '../components/filter-bar.jsx';
 import { UnsavedChangesGuard } from '../components/unsaved-changes-guard.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -122,10 +123,18 @@ function OfferingMetadataForm({ setup, offering }) {
           </div>
           {!editing && <>
             <ResourceState status={existing.status} error={existing.error} onRetry={existing.retry} />
-            <div className="offering-form-grid offering-course-filters">
-              <OfferingField id="offering-course-search" label="Find a course"><input id="offering-course-search" type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Course code or name" /></OfferingField>
-              <OfferingField id="offering-availability" label="Course availability"><select id="offering-availability" value={availability} onChange={(event) => setAvailability(event.target.value)}><option value="all">All catalogue courses</option><option value="available">Available in this term</option></select></OfferingField>
-            </div>
+            <FilterBar
+              search={search}
+              onSearch={setSearch}
+              searchLabel="Find a course"
+              placeholder="Course code or name"
+              filters={[{
+                key: 'availability', label: 'Course availability', value: availability, defaultValue: 'all',
+                options: [{ value: 'all', label: 'All catalogue courses' }, { value: 'available', label: 'Available in this term' }],
+              }]}
+              onFilterChange={(_key, value) => setAvailability(value)}
+              onClear={() => { setSearch(''); setAvailability('all'); }}
+            />
             <OfferingField id="offering-course" label="Course" error={errors.courseId}>
               <select {...fieldProps('offering-course', errors.courseId)} required value={form.courseId} disabled={existing.status !== 'success'} onChange={(event) => {
                 const selected = setup.courses.find((record) => idOf(record) === event.target.value);

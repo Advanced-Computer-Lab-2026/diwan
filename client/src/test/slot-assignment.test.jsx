@@ -43,7 +43,8 @@ function workspace({ version = 4, assigned = [], selected = true } = {}) {
 function slotData({ assigned = [], version = 4, courseId = 'course-a', selected = true, transactionsSupported = true } = {}) {
   const selectedHere = selected && courseId === 'course-a';
   const course = courseId === 'course-a' ? courseA : courseB;
-  const global = !transactionsSupported ? ['Configure a replica set to change slots.'] : !selectedHere ? ['Select the course before assigning groups.'] : [];
+  const global = !selectedHere ? ['Select the course before assigning groups.'] : [];
+  const actionReasons = transactionsSupported ? global : [...global, 'Slot changes are unavailable.'];
   return {
     workspace: workspace({ version, assigned, selected }),
     course: { id: course.id, code: course.code, name: course.name, selected: selectedHere, requiredTypes: ['Lecture', 'Tutorial', 'Lab'] },
@@ -53,8 +54,8 @@ function slotData({ assigned = [], version = 4, courseId = 'course-a', selected 
       const currentSlotId = definitions.find((group) => group.type === definition.type && assigned.includes(group.id))?.id ?? null;
       const parentMissing = definition.lectureGroup !== null && !assigned.includes('lecture-1');
       const dependent = definition.type === 'Lecture' && assigned.some((id) => ['tutorial-1', 'lab-1'].includes(id));
-      const blockingReasons = [...global, ...(parentMissing ? ['Assign Lecture 1 first.'] : []), ...(dependent && definition.id === 'lecture-2' ? ['Remove dependent groups first.'] : [])];
-      const removalBlockingReasons = own ? [...global, ...(dependent ? ['Remove dependent groups first.'] : [])] : [];
+      const blockingReasons = [...actionReasons, ...(parentMissing ? ['Assign Lecture 1 first.'] : []), ...(dependent && definition.id === 'lecture-2' ? ['Remove dependent groups first.'] : [])];
+      const removalBlockingReasons = own ? [...actionReasons, ...(dependent ? ['Remove dependent groups first.'] : [])] : [];
       return { ...definition, sessions: definition.sessions.map((session) => ({ ...session })), maxCapacity: 3, assignedCount: own ? 1 : 0, remainingCapacity: own ? 2 : 3,
         assigned: own, currentSlotId, definitionToken: `token-${definition.id}-${version}`,
         canAssign: !own && currentSlotId === null && blockingReasons.length === 0,
@@ -110,7 +111,7 @@ describe('requirements 75-78 course slots calendar page', () => {
     const fetch = mockApi({ role });
     mount(`/eligible-courses/PUBLIC-A?termId=${TERM}`);
     await screen.findByRole('table', { name: 'Selected courses' });
-    fireEvent.click(screen.getAllByRole('link', { name: 'Open slots for CSEN 701' })[0]);
+    fireEvent.click(screen.getAllByRole('link', { name: 'View slots for CSEN 701' })[0]);
     expect(await screen.findByRole('heading', { name: 'Slots for CSEN 701' })).toBeInTheDocument();
     expect(screen.getByLabelText('Current route')).toHaveTextContent(PAGE);
     expect(screen.getByRole('table', { name: 'Weekly groups of CSEN 701' })).toBeInTheDocument();
@@ -159,9 +160,43 @@ describe('requirements 75-78 course slots calendar page', () => {
     expect(path).toBe('/api/slot-assignments/students/PUBLIC-A/courses/course-a');
     expect(JSON.parse(options.body)).toEqual({ termId: TERM, version: 4, slotId: 'lecture-1', definitionToken: 'token-lecture-1-4' });
     expect(options.method).toBe('POST');
-    expect(box(lecture1)).toHaveAttribute('aria-pressed', 'true');
+    expect(box(lecture1)).toHaveAccessibleDescription('Assigned');
     expect(screen.getByRole('button', { name: 'Remove Lecture 1' })).toBeEnabled();
     expect(screen.queryByText(/cannot be removed right now/)).not.toBeInTheDocument();
+  });
+
+  it('clears a focused assigned group without removing its seats or making a write', async () => {
+    const fetch = mockApi({ getSlots: () => response(slotData({ assigned: ['lecture-1'] })) });
+    mount();
+    await screen.findByRole('table', { name: 'Weekly groups of CSEN 701' });
+    fireEvent.click(box(lecture1));
+    expect(screen.getByRole('button', { name: 'Remove Lecture 1' })).toBeEnabled();
+    fireEvent.click(box(lecture1));
+    expect(screen.getByRole('heading', { name: 'Choose a group' })).toBeVisible();
+    expect(within(screen.getByRole('region', { name: 'Assigned groups' })).getByText('Lecture 1')).toBeVisible();
+    expect(writes(fetch)).toHaveLength(0);
+  });
+
+  it('keeps the assignment when inspection moves and returns focus to the opener on Escape', async () => {
+    const fetch = mockApi({ getSlots: () => response(slotData({ assigned: ['lecture-1'] })) });
+    mount();
+    await screen.findByRole('table', { name: 'Weekly groups of CSEN 701' });
+    expect(screen.getByText('Slot Student').parentElement).toHaveTextContent('PUBLIC-A');
+    expect(screen.getByText('Slot Student').parentElement).toHaveTextContent('Winter 2026/2027');
+    const summary = screen.getByRole('region', { name: 'Assigned groups' });
+    expect(within(summary).getAllByText('Not assigned')).toHaveLength(2);
+    fireEvent.click(box(lecture1));
+    expect(box('L001 CSEN 701 Lecture C2')).toHaveAttribute('aria-expanded', 'true');
+    fireEvent.click(box(lecture2));
+    expect(box(lecture1)).toHaveAccessibleDescription('Assigned');
+    expect(box(lecture1)).toHaveAttribute('aria-expanded', 'false');
+    expect(box(lecture2)).toHaveAccessibleDescription('Not assigned');
+    expect(box(lecture2)).toHaveAttribute('aria-expanded', 'true');
+    expect(screen.getByRole('heading', { name: 'Lecture 2' })).toHaveFocus();
+    fireEvent.keyDown(document.activeElement, { key: 'Escape' });
+    expect(box(lecture2)).toHaveFocus();
+    expect(box(lecture2)).toHaveAttribute('aria-expanded', 'false');
+    expect(writes(fetch)).toHaveLength(0);
   });
 
   it('changes to another group of the same type, naming the group it replaces', async () => {
@@ -225,7 +260,7 @@ describe('requirements 75-78 course slots calendar page', () => {
     expect(await screen.findByText(/The server may already have saved this change/)).toBeInTheDocument();
     expect(screen.getByRole('button', { name: 'Assign Lecture 1' })).toBeDisabled();
     fireEvent.click(screen.getByRole('button', { name: 'Reload slots' }));
-    await waitFor(() => expect(box(lecture1)).toHaveAttribute('aria-pressed', 'true'));
+    await waitFor(() => expect(box(lecture1)).toHaveAccessibleDescription('Assigned'));
     expect(screen.getByRole('button', { name: 'Remove Lecture 1' })).toBeEnabled();
     expect(writes(fetch)).toHaveLength(1);
   });
@@ -241,9 +276,12 @@ describe('requirements 75-78 course slots calendar page', () => {
   it('is read-only when the server has no transactions', async () => {
     mockApi({ getSlots: () => response(slotData({ transactionsSupported: false })) });
     mount();
-    expect(await screen.findByText(/MongoDB must run as a replica set/)).toBeInTheDocument();
+    await screen.findByRole('table', { name: 'Weekly groups of CSEN 701' });
+    expect(screen.queryByText('Slot changes are unavailable.')).not.toBeInTheDocument();
     fireEvent.click(box(lecture1));
     expect(screen.getByRole('button', { name: 'Assign Lecture 1' })).toBeDisabled();
+    expect(screen.getByText('Slot changes are unavailable.')).toBeInTheDocument();
+    expect(screen.queryByText(/MongoDB|replica[ -]set/i)).not.toBeInTheDocument();
   });
 
   it('summarises the assigned group of each required type', async () => {

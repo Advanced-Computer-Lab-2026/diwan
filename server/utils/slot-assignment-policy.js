@@ -53,7 +53,6 @@ export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
   if (!(deadline instanceof Date || typeof deadline === 'string') || !Number.isFinite(new Date(deadline).getTime())) {
     base.push('A valid advising deadline is required.');
   } else if (!isDeadlineOpen(new Date(deadline))) base.push('The advising period is closed.');
-  if (!transactionsSupported) base.push('Group changes require a replica-set MongoDB transaction.');
 
   const courseId = idOf(course._id);
   const selected = courseIds.some((id) => idOf(id) === courseId);
@@ -134,6 +133,10 @@ export const getSlotAssignmentPolicy = (context, course, offering, groups) => {
       const current = sameType.length === 1 ? sameType[0] : null;
       const reasons = [...assignment];
       const removalReasons = [...base];
+      if (!transactionsSupported) {
+        reasons.push('Slot changes are unavailable.');
+        removalReasons.push('Slot changes are unavailable.');
+      }
       if (!assigned) removalReasons.push('This group is not assigned in the draft.');
       if (!Object.hasOwn(COMPONENTS, slot.type) || !Number.isSafeInteger(slot.groupNumber) || slot.groupNumber < 1 ||
           (slot.lectureGroup != null && (slot.type === 'Lecture' || !Number.isSafeInteger(slot.lectureGroup) || slot.lectureGroup < 1))) {

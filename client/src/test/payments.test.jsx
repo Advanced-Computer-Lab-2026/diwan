@@ -117,6 +117,19 @@ describe('extra-hours payments', () => {
     expect(await screen.findByRole('link', { name: 'Retry payment' })).toHaveAttribute('href', '/my-extra-hours-requests/request-1/payment');
   });
 
+  it('opens payment history from the wallet balance and returns to the wallet', async () => {
+    mockApi(student, {
+      'GET /api/wallet': () => response({ balance: 1200, transactions: [] }),
+      'GET /api/payments/me': () => response({ items: [] }),
+      'GET /api/extra-hours-requests/me': () => response({ items: [] }),
+    });
+    mount('/wallet');
+    fireEvent.click(await screen.findByRole('link', { name: 'View payments' }));
+    expect(await screen.findByRole('heading', { name: 'My payments' })).toBeVisible();
+    fireEvent.click(within(screen.getByRole('main')).getByRole('link', { name: 'My wallet' }));
+    expect(await screen.findByText('EGP 1,200.00')).toBeVisible();
+  });
+
   it('lists the payment history and what still waits for a choice', async () => {
     mockApi(student, {
       'GET /api/payments/me': () => response({ items: [record(), deferred] }),
@@ -145,9 +158,51 @@ describe('extra-hours financial records', () => {
     mount('/financial-records');
     expect(await screen.findByText('PAY-00000000A1')).toBeInTheDocument();
     expect(within(screen.getByRole('table')).getByText('Refund requested')).toBeInTheDocument();
+    expect(within(screen.getByRole('table')).queryByText('Paid')).not.toBeInTheDocument();
     expect(within(screen.getByRole('table')).getByText('Deferred to Next Installment')).toBeInTheDocument();
+    expect(screen.getByRole('navigation', { name: 'Financial record pages' }).compareDocumentPosition(screen.getByRole('table')) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     fireEvent.change(screen.getByLabelText('Settlement option'), { target: { value: 'Next Installment' } });
     await vi.waitFor(() => expect(fetch).toHaveBeenCalledWith('/api/financial-records?settlementOption=Next+Installment&page=1', expect.anything()));
+  });
+
+  it('hides request information for an ordinary paid record and keeps the filtered return path', async () => {
+    mockApi(coordinator, { 'GET /api/financial-records/payment-1': () => response({ record: record() }) });
+    const returnTo = '/financial-records?status=Paid&page=2';
+    mount(`/financial-records/payment-1?${new URLSearchParams({ returnTo })}`);
+    expect(await screen.findByText('Paid')).toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: 'Request info' })).not.toBeInTheDocument();
+    expect(screen.getByRole('link', { name: 'Back to financial records' })).toHaveAttribute('href', returnTo);
+  });
+
+  it('pages through filtered financial records and returns from the detail to the same page', async () => {
+    mockApi(coordinator, {
+      'GET /api/financial-records?status=Paid&page=1': () => response({ items: [record()], total: 26, page: 1, pageSize: 25 }),
+      'GET /api/financial-records?status=Paid&page=2': () => response({ items: [record({ id: 'payment-2', reference: 'PAY-2' })], total: 26, page: 2, pageSize: 25 }),
+      'GET /api/financial-records/payment-2': () => response({ record: record({ id: 'payment-2', reference: 'PAY-2' }) }),
+    });
+    mount('/financial-records?status=Paid');
+    fireEvent.click(await screen.findByRole('button', { name: 'Next page' }));
+    expect(await screen.findByText('Page 2 of 2')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Next page' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('link', { name: 'Open PAY-2 for Sara Ali' }));
+    await screen.findByRole('heading', { name: 'PAY-2 for Sara Ali' });
+    fireEvent.click(screen.getByRole('link', { name: 'Back to financial records' }));
+    expect(await screen.findByText('Page 2 of 2')).toBeVisible();
+    expect(screen.getByLabelText('Status')).toHaveValue('Paid');
+    fireEvent.click(screen.getByRole('button', { name: 'Previous page' }));
+    expect(await screen.findByText('Page 1 of 2')).toBeVisible();
+    expect(screen.getByRole('button', { name: 'Previous page' })).toBeDisabled();
+  });
+
+  it('recovers a bookmarked financial results page after the number of matching records falls', async () => {
+    mockApi(coordinator, {
+      'GET /api/financial-records?status=Paid&page=3': () => response({ items: [], total: 26, pageSize: 25, page: 3 }),
+      'GET /api/financial-records?status=Paid&page=2': () => response({ items: [record()], total: 26, pageSize: 25, page: 2 }),
+    });
+    mount('/financial-records?status=Paid&page=3');
+    expect(await screen.findByText('PAY-00000000A1')).toBeVisible();
+    expect(screen.getByText('Page 2 of 2')).toBeVisible();
+    expect(screen.getByLabelText('Status')).toHaveValue('Paid');
   });
 
   it('refunds a charge whose cancellation was requested, after confirmation', async () => {
@@ -157,6 +212,9 @@ describe('extra-hours financial records', () => {
       'PATCH /api/financial-records/payment-1/reversal': () => response({ record: { ...requested, status: 'Refunded', canReverse: false } }),
     });
     mount('/financial-records/payment-1');
+    await screen.findByRole('heading', { name: 'Request info' });
+    expect(screen.getByText('Refund requested')).toBeInTheDocument();
+    expect(screen.queryByText('Paid')).not.toBeInTheDocument();
     fireEvent.click(await screen.findByRole('button', { name: 'Refund payment' }));
     fireEvent.click(screen.getAllByRole('button', { name: 'Refund payment' }).at(-1));
     expect(await screen.findByText(/was refunded to the student's wallet/)).toBeInTheDocument();

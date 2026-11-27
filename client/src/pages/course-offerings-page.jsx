@@ -117,7 +117,11 @@ function OfferingTable({ offerings, term, setup, notice, report, onSaved }) {
   const [busy, setBusy] = useState(false);
   const [requestError, setRequestError] = useState(null);
   const submitting = useRef(false);
-  useEffect(() => { setSelection({ context, ids: [] }); setConfirmation(null); setRequestError(null); }, [context]);
+  useEffect(() => {
+    setSelection((current) => current.context === context ? current : { context, ids: [] });
+    setConfirmation(null);
+    setRequestError(null);
+  }, [context]);
   const search = params.get('search') ?? '';
   const status = ['draft', 'published'].includes(params.get('status')) ? params.get('status') : '';
   const major = MAJORS.includes(params.get('major')) ? params.get('major') : '';

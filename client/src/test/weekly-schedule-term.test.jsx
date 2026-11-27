@@ -51,6 +51,15 @@ describe('weekly schedule for a chosen term', () => {
     expect(await screen.findByText(/for the current term, with your registered courses/)).toBeInTheDocument();
   });
 
+  it.each([true, false])('honors slot-change availability (%s) when opened from a term notification', async (canRequestSlotChange) => {
+    mockApi({ [`GET /api/schedules/me?termId=${springTermId}`]: () => response({ ...view('Spring'), canRequestSlotChange }) });
+    mount(`/schedule?termId=${springTermId}`);
+    await screen.findByRole('heading', { name: 'Weekly calendar' });
+    const link = screen.queryByRole('link', { name: 'Request a slot change' });
+    if (canRequestSlotChange) expect(link).toHaveAttribute('href', '/slot-change-requests');
+    else expect(link).not.toBeInTheDocument();
+  });
+
   // Req 49: Download and Print only appear when the server marks the schedule as downloadable
   it('hides download when canDownload is false and shows it when true', async () => {
     mockApi({ [`GET /api/schedules/me?termId=${springTermId}`]: () => response(view('Spring')) });

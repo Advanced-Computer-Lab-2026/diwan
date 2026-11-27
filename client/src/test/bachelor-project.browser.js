@@ -177,84 +177,80 @@ try {
 
   await scenario('Advisor signs in through /login with a real httpOnly session cookie', () => login(page, advisor));
 
-  for (const width of [1440, 390]) {
-    await page.setViewportSize({ width, height: 960 });
-    await scenario(`${width}px: eligible student detail, Winter/Spring options, no horizontal overflow`, async () => {
-      await page.goto(`${base}${detailPath}`);
-      const project = panel(page);
-      await expect(page.getByRole('heading', { name: eligible.fullName, exact: true })).toBeVisible();
-      await expect(project.getByRole('heading', { name: 'Eligible for the bachelor project', exact: true })).toBeVisible();
-      await expect(project.getByLabel('Bachelor-project term').locator('option')).toHaveText([
-        `Winter ${academicYear}`, `Spring ${academicYear}`,
-      ]);
-      await expect(project.getByRole('button', { name: 'Add bachelor project', exact: true })).toBeEnabled();
-      await page.evaluate(async () => { await document.fonts.ready; });
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    });
+  const width = 1440;
+  await scenario(`${width}px: eligible student detail, Winter/Spring options, no horizontal overflow`, async () => {
+    await page.goto(`${base}${detailPath}`);
+    const project = panel(page);
+    await expect(page.getByRole('heading', { name: eligible.fullName, exact: true })).toBeVisible();
+    await expect(project.getByRole('heading', { name: 'Eligible for the bachelor project', exact: true })).toBeVisible();
+    await expect(project.getByLabel('Bachelor-project term').locator('option')).toHaveText([
+      `Winter ${academicYear}`, `Spring ${academicYear}`,
+    ]);
+    await expect(project.getByRole('button', { name: 'Add bachelor project', exact: true })).toBeEnabled();
+    await page.evaluate(async () => { await document.fonts.ready; });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
 
-    for (const term of [winter, spring]) {
-      await scenario(`${width}px: advisor saves ${term.season}; database attribution and reload persistence`, () =>
-        toggleProject(page, term, true, advisor));
+  for (const term of [winter, spring]) {
+    await scenario(`${width}px: advisor saves ${term.season}; database attribution and reload persistence`, () =>
+      toggleProject(page, term, true, advisor));
 
-      if (term === winter) {
-        await scenario(`${width}px: current Winter project appears separately in the staff weekly schedule`, async () => {
-          const [response] = await Promise.all([
-            page.waitForResponse((response) =>
-              new URL(response.url()).pathname === `/api/schedules/students/${eligible.studentId}`),
-            page.getByRole('region', { name: 'Student details', exact: true }).getByRole('link', { name: 'Weekly schedule', exact: true }).click(),
-          ]);
-          expect(response.status(), await response.text()).toBe(200);
-          expect(await response.json()).toMatchObject({
-            term: { id: String(winter._id), season: 'Winter', academicYear }, status: 'Draft',
-            bachelorProject: { season: 'Winter', academicYear }, totalCreditHours: 0, courses: [], calendar: [], canDownload: false,
+    if (term === winter) {
+      await scenario(`${width}px: current Winter project appears separately in the staff weekly schedule`, async () => {
+        const [response] = await Promise.all([
+          page.waitForResponse((response) =>
+            new URL(response.url()).pathname === `/api/schedules/students/${eligible.studentId}`),
+          page.getByRole('region', { name: 'Student details', exact: true }).getByRole('link', { name: 'Weekly schedule', exact: true }).click(),
+        ]);
+        expect(response.status(), await response.text()).toBe(200);
+        expect(await response.json()).toMatchObject({
+          term: { id: String(winter._id), season: 'Winter', academicYear }, status: 'Draft',
+          bachelorProject: { season: 'Winter', academicYear }, totalCreditHours: 0, courses: [], calendar: [], canDownload: false,
+        });
+        await expect(page.getByText(`Bachelor project: Winter ${academicYear}. This separate activity is not included in course credit hours or the weekly calendar.`, { exact: true })).toBeVisible();
+        await expect(page.getByRole('heading', { name: 'Weekly calendar', exact: true })).toBeVisible();
+        await expect(page.getByRole('button', { name: 'Download PDF', exact: true })).toHaveCount(0);
+        expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+      });
+
+      await scenario(`${width}px: separately authenticated student cannot read their own Winter Draft`, async () => {
+        if (!studentRequest) {
+          studentRequest = await request.newContext({ baseURL: base });
+          const loginResponse = await studentRequest.post('/api/auth/login', { data: { email: eligible.email, password } });
+          expect(loginResponse.status(), await loginResponse.text()).toBe(200);
+        }
+        const me = await studentRequest.get('/api/auth/me');
+        expect(me.status(), await me.text()).toBe(200);
+        expect((await me.json()).user).toMatchObject({ role: 'student', studentId: eligible.studentId });
+        for (const path of ['/api/schedules/me', `/api/schedules/me?termId=${winter._id}`]) {
+          const response = await studentRequest.get(path);
+          expect(response.status(), await response.text()).toBe(404);
+          expect(await response.json()).toEqual({
+            message: `Your Winter ${academicYear} schedule is not ready yet. It appears here once your advisor completes it`,
           });
-          await expect(page.getByText(`Bachelor project: Winter ${academicYear}. This separate activity is not included in course credit hours or the weekly calendar.`, { exact: true })).toBeVisible();
-          await expect(page.getByRole('heading', { name: 'Weekly calendar', exact: true })).toBeVisible();
-          await expect(page.getByRole('button', { name: 'Download PDF', exact: true })).toHaveCount(0);
-          expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-        });
-
-        await scenario(`${width}px: separately authenticated student cannot read their own Winter Draft`, async () => {
-          if (!studentRequest) {
-            studentRequest = await request.newContext({ baseURL: base });
-            const loginResponse = await studentRequest.post('/api/auth/login', { data: { email: eligible.email, password } });
-            expect(loginResponse.status(), await loginResponse.text()).toBe(200);
-          }
-          const me = await studentRequest.get('/api/auth/me');
-          expect(me.status(), await me.text()).toBe(200);
-          expect((await me.json()).user).toMatchObject({ role: 'student', studentId: eligible.studentId });
-          for (const path of ['/api/schedules/me', `/api/schedules/me?termId=${winter._id}`]) {
-            const response = await studentRequest.get(path);
-            expect(response.status(), await response.text()).toBe(404);
-            expect(await response.json()).toEqual({
-              message: `Your Winter ${academicYear} schedule is not ready yet. It appears here once your advisor completes it`,
-            });
-          }
-        });
-        await page.goto(`${base}${detailPath}`);
-      }
-
-      await scenario(`${width}px: advisor removes ${term.season}; removal survives reload`, () =>
-        toggleProject(page, term, false, advisor));
+        }
+      });
+      await page.goto(`${base}${detailPath}`);
     }
 
-    await scenario(`${width}px: missing RPW history explains ineligibility and disables both terms`, async () => {
-      await page.goto(`${base}students/${ineligible.studentId}`);
-      const project = panel(page);
-      await expect(project.getByRole('heading', { name: 'Not eligible for the bachelor project', exact: true })).toBeVisible();
-      await expect(project.getByText('All four English courses, including RPW, must be passed.', { exact: true })).toBeVisible();
-      await project.getByText('Incomplete English courses (including RPW) (1)', { exact: true }).click();
-      await expect(project.getByText('RPW 401 - Research Paper Writing', { exact: true })).toBeVisible();
-      for (const term of [winter, spring]) {
-        await project.getByLabel('Bachelor-project term').selectOption(String(term._id));
-        await expect(project.getByRole('button', { name: 'Add bachelor project', exact: true })).toBeDisabled();
-      }
-      expect(await StudentSchedule.countDocuments({ studentId: ineligible._id })).toBe(0);
-      expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
-    });
-    // Restore the eligible detail without changing fixture data between viewport runs.
-    await page.goto(`${base}${detailPath}`);
+    await scenario(`${width}px: advisor removes ${term.season}; removal survives reload`, () =>
+      toggleProject(page, term, false, advisor));
   }
+
+  await scenario(`${width}px: missing RPW history explains ineligibility and disables both terms`, async () => {
+    await page.goto(`${base}students/${ineligible.studentId}`);
+    const project = panel(page);
+    await expect(project.getByRole('heading', { name: 'Not eligible for the bachelor project', exact: true })).toBeVisible();
+    await expect(project.getByText('All four English courses, including RPW, must be passed.', { exact: true })).toBeVisible();
+    await project.getByText('Incomplete English courses (including RPW) (1)', { exact: true }).click();
+    await expect(project.getByText('RPW 401 - Research Paper Writing', { exact: true })).toBeVisible();
+    for (const term of [winter, spring]) {
+      await project.getByLabel('Bachelor-project term').selectOption(String(term._id));
+      await expect(project.getByRole('button', { name: 'Add bachelor project', exact: true })).toBeDisabled();
+    }
+    expect(await StudentSchedule.countDocuments({ studentId: ineligible._id })).toBe(0);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  });
 
   const coordinatorContext = await browser.newContext({ viewport: { width: 1440, height: 960 } });
   coordinatorContext.on('page', trackPage);
@@ -295,4 +291,4 @@ if (failure) {
   console.error(`FAIL after ${scenarioCount} passed scenarios. Pageerrors: ${JSON.stringify(pageErrors)}; API 5xx: ${JSON.stringify(apiFailures)}`);
   throw failure;
 }
-console.log(`Chromium passed: ${scenarioCount} real fullstack requirement 60 scenarios; desktop 1440px and mobile 390px; no API mocks; all resources closed.`);
+console.log(`Chromium passed: ${scenarioCount} real fullstack requirement 60 scenarios; desktop 1440px; no API mocks; all resources closed.`);

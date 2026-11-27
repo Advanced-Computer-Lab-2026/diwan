@@ -33,8 +33,8 @@ export default function MyExitExamRequestsPage() {
         eyebrow="Graduation"
         title="My exit-exam requests"
         description="Your Advisor requests an exit exam when your one remaining failed course cannot be repeated before graduation."
-        backTo="/"
-        backLabel="Back to overview"
+        backTo="/my-requests"
+        backLabel="Back to my requests"
       />
       <ResourceState status={status} error={error} onRetry={retry} empty={items.length === 0} emptyTitle="No exit-exam requests" emptyDescription="A request appears here when your Advisor sends one for you.">
         <section className="panel">

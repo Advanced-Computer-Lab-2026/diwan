@@ -1,12 +1,32 @@
 /* Course slots calendar (pages/student-course-slots-page.jsx, reqs 75-78) */
-.slot-assignment-page .grid-box.grid-box-blocked { background: var(--surface); border-color: var(--border); color: var(--muted); opacity: .55; }
-.slot-assignment-page .grid-box.grid-box-focused { background: var(--surface); border: 2px solid var(--navy); color: var(--text); }
-.slot-assignment-page .grid-box.grid-box-focused .course-code, .slot-assignment-page .grid-box.grid-box-focused .grid-box-room { color: var(--text); }
-.slot-assignment-legend { margin-top: var(--space-3); flex-wrap: wrap; }
-.slot-assignment-legend .legend-assigned::before { background: var(--teal); border-color: var(--teal); }
-.slot-assignment-legend .legend-blocked::before { background: var(--surface); border-color: var(--border); }
+.slot-assignment-context, .slot-assignment-summary, .slot-assignment-summary dl, .slot-assignment-summary .detail-item, .slot-assignment-summary dd { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-2); }
+.slot-assignment-context { gap: var(--space-1) var(--space-3); }
+.slot-assignment-context > span { border-inline-start: 1px solid var(--border); padding-inline-start: var(--space-3); }
+.slot-assignment-summary { gap: var(--space-2) var(--space-5); padding: var(--space-3) var(--space-4); }
+.slot-assignment-summary h2 { font: inherit; font-size: 13px; font-weight: 600; }
+.slot-assignment-summary > p { margin: 0; }
+.slot-assignment-summary dl { gap: var(--space-2) var(--space-4); margin: 0; }
+.slot-assignment-summary dd, .slot-assignment-summary dt { margin: 0; }
+.slot-assignment-summary dd { gap: var(--space-1); font-size: 12px; }
+.slot-assignment-summary dd svg { color: var(--teal); }
+.slot-assignment-workspace { display: grid; grid-template-columns: minmax(0, 1fr) minmax(230px, 28%); align-items: start; gap: var(--space-4); }
+.slot-assignment-workspace > .panel { min-width: 0; padding: var(--space-4); }
+.slot-assignment-workspace .panel-header { gap: var(--space-2); margin-bottom: var(--space-3); }
+.slot-assignment-workspace .weekly-grid { min-width: 540px; }
+.slot-assignment-workspace .weekly-grid td, .slot-assignment-workspace .weekly-grid th, .slot-assignment-workspace .grid-box { padding: var(--space-1); }
+.slot-assignment-workspace .grid-box-group { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.slot-assignment-page .grid-box.grid-box-blocked { background: var(--surface); border: 1px dashed var(--muted); color: var(--text); }
+.slot-assignment-page .grid-box[aria-expanded="true"] { outline: 2px solid var(--navy); outline-offset: 1px; }
+.slot-assignment-page .grid-box:focus-visible { box-shadow: 0 0 0 4px var(--teal-light); outline: 2px solid var(--teal-hover); outline-offset: 2px; }
+.slot-assignment-inspector { position: sticky; top: var(--space-4); }
+.slot-assignment-inspector .detail-grid { grid-template-columns: 1fr; gap: var(--space-3); }
+.slot-assignment-inspector .detail-label { margin-bottom: var(--space-1); }
+.slot-assignment-inspector .notice { margin-block: var(--space-3); }
+.slot-assignment-legend { display: flex; margin-top: var(--space-3); gap: var(--space-2) var(--space-3); flex-wrap: wrap; align-items: center; }
+.slot-assignment-legend .legend-assigned { display: inline-flex; align-items: center; gap: var(--space-1); color: var(--teal); }
+.slot-assignment-legend .legend-assigned::before { display: none; }
+.slot-assignment-legend .legend-inspected::before { border: 2px solid var(--navy); }
+.slot-assignment-legend .legend-blocked::before { border: 1px dashed var(--muted); }
 .slot-assignment-sessions { margin: 0; padding-left: var(--space-4); display: grid; gap: var(--space-1); font-size: 12px; }
-.slot-assignment-reasons { margin: var(--space-2) 0 0; padding-left: var(--space-4); color: var(--muted); font-size: 12px; overflow-wrap: anywhere; }
-.slot-assignment-open { margin-left: var(--space-2); }
-@media (max-width: 850px) { .slot-assignment-legend { gap: var(--space-3); } }
-@media (max-width: 600px) { .slot-assignment-page .button-row .button { width: 100%; justify-content: center; } .slot-assignment-open { margin-left: 0; } }
+.slot-assignment-reasons { margin: var(--space-2) 0 0; padding-left: var(--space-4); color: var(--text); font-size: 12px; overflow-wrap: anywhere; }
+.slot-assignment-open { white-space: nowrap; margin-inline-end: var(--space-2); }

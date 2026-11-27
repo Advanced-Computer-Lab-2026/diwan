@@ -1,0 +1,23 @@
+/* Shared search and filters (components/filter-bar.jsx) */
+.filter-toolbar { display: grid; gap: var(--space-3); margin-bottom: var(--space-4); }
+.filter-toolbar-row { display: flex; flex-wrap: wrap; align-items: flex-end; gap: var(--space-3); }
+.filter-toolbar-search { flex: 3 1 230px; min-width: 0; }
+.filter-toolbar-row > .filter-toolbar-field { flex: 1 1 148px; }
+.filter-toolbar-field { min-width: 0; }
+.filter-toolbar-field label, .filter-toolbar-search label { margin-bottom: var(--space-1); color: var(--muted); font-weight: 600; }
+.filter-toolbar-field input, .filter-toolbar-field select, .filter-toolbar-search input { min-width: 0; border-color: var(--border); }
+.filter-toolbar-toggle { white-space: nowrap; }
+.filter-toolbar-toggle[aria-expanded='true'] { border-color: var(--teal); background: var(--teal-light); color: var(--teal); }
+.filter-toolbar-toggle[aria-expanded='true'] > svg:last-child { transform: rotate(180deg); }
+.filter-toolbar-count { min-width: var(--space-5); padding: 0 var(--space-1); border-radius: var(--radius); background: var(--teal-light); color: var(--teal); text-align: center; }
+.filter-toolbar-toggle[aria-expanded='true'] .filter-toolbar-count { background: var(--surface); }
+.filter-toolbar-applied { display: flex; align-items: center; gap: var(--space-2); flex-wrap: wrap; }
+.filter-toolbar-chips { display: flex; flex-wrap: wrap; gap: var(--space-2); min-width: 0; margin: 0; padding: 0; list-style: none; }
+.filter-toolbar-chips li { max-width: 100%; }
+.filter-toolbar-chip { display: inline-flex; align-items: center; gap: var(--space-2); min-height: var(--space-6); max-width: 100%; padding: var(--space-1) var(--space-3); border: 1px solid var(--border); border-radius: var(--radius); background: var(--teal-light); color: var(--teal); font-size: 12px; text-align: left; overflow-wrap: anywhere; }
+.filter-toolbar-chip:hover { border-color: var(--teal); color: var(--teal-hover); }
+.filter-toolbar-clear { min-height: var(--space-6); margin-left: auto; padding: var(--space-1) var(--space-2); }
+.filter-toolbar-advanced { display: grid; gap: var(--space-4); border-block: 1px solid var(--border); padding: var(--space-4) 0; }
+.filter-toolbar-group { min-width: 0; margin: 0; padding: 0; border: 0; }
+.filter-toolbar-group legend { margin-bottom: var(--space-2); padding: 0; color: var(--navy); font-size: 13px; font-weight: 600; }
+.filter-toolbar-fields { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 220px), 1fr)); gap: var(--space-3); }

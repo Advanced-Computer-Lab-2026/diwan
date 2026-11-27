@@ -1,11 +1,13 @@
 import { useState } from 'react';
 import { CircleCheck, CircleX } from 'lucide-react';
 import { useParams } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
+import { usePendingWorkBackLink } from '../hooks/use-pending-work-back-link.js';
 import { useResource } from '../hooks/use-resource.js';
 import { decideMandatoryCourseRemoval, getMandatoryCourseRemoval } from '../services/mandatory-course-removal-service.js';
 import { formatCreditHours, formatDateTime } from '../utils/format.js';
@@ -13,6 +15,7 @@ import '../styles/mandatory-course-removals.css';
 
 // /mandatory-course-removals/:removalId (req 68-69)
 export default function MandatoryCourseRemovalDetailPage() {
+  const pendingWorkBack = usePendingWorkBackLink();
   const { removalId } = useParams();
   const { user } = useAuth();
   const { data, status, error, retry } = useResource(getMandatoryCourseRemoval, [removalId]);
@@ -40,7 +43,7 @@ export default function MandatoryCourseRemovalDetailPage() {
         title={removal ? `Removal request for ${removal.student.fullName}` : 'Removal request'}
         description="Approval removes the course from the mandatory list and any unprocessed draft. Rejection leaves it mandatory."
         backTo="/mandatory-course-removals"
-        backLabel="Back to mandatory-course removals"
+        backLabel="Back to mandatory-course removals" {...pendingWorkBack}
         actions={isPending && (
           <>
             <button type="button" className="button button-secondary" onClick={() => setDecision('Rejected')}><CircleX size={16} aria-hidden="true" />Reject request</button>
@@ -78,8 +81,14 @@ export default function MandatoryCourseRemovalDetailPage() {
         onConfirm={confirmDecision}
       >
         <p>{decision === 'Approved' ? 'The course will stop being mandatory and leave any unprocessed draft.' : 'The course will stay mandatory.'} A decided request cannot be changed.</p>
-        <label htmlFor="response-note">Response note</label>
-        <textarea id="response-note" className="mandatory-course-removal-note" value={responseNote} maxLength={500} onChange={(event) => setResponseNote(event.target.value)} />
+        <NoteField
+          id="response-note"
+          label="Response note"
+          placeholder="Explain your decision on the course removal."
+          required
+          value={responseNote}
+          onChange={(event) => setResponseNote(event.target.value)}
+        />
       </ConfirmationDialog>
     </section>
   );

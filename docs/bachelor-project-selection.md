@@ -94,5 +94,5 @@ DOTENV_CONFIG_PATH=/dev/null node src/test/bachelor-project.browser.js
 The browser script starts the real API and frontend on ephemeral ports with an
 isolated disposable MongoDB. It verifies real login, eligibility, Winter/Spring
 selection, removal and reload persistence, Coordinator access, student Draft
-visibility, the weekly schedule summary, and desktop/mobile layouts without API
+visibility, the weekly schedule summary, and desktop layouts without API
 mocks or development-database writes.

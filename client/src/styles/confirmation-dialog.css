@@ -5,4 +5,3 @@
 .confirmation-dialog-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 10px; margin-top: 22px; }
 .button-danger { background: var(--danger); color: white; }
 .button-danger:hover:not(:disabled) { background: #8c2b2b; }
-@media (max-width: 600px) { .confirmation-dialog { padding: 20px; } }

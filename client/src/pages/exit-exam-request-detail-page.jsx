@@ -1,10 +1,12 @@
 import { useState } from 'react';
 import { CircleCheck, CircleX } from 'lucide-react';
 import { useParams } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
+import { usePendingWorkBackLink } from '../hooks/use-pending-work-back-link.js';
 import { useResource } from '../hooks/use-resource.js';
 import { decideExitExamRequest, getExitExamRequest } from '../services/exit-exam-service.js';
 import { formatCreditHours, formatDateTime } from '../utils/format.js';
@@ -12,6 +14,7 @@ import '../styles/exit-exam-requests.css';
 
 // /exit-exam-requests/:requestId (req 109): the Coordinator approves or rejects with a note
 export default function ExitExamRequestDetailPage() {
+  const pendingWorkBack = usePendingWorkBackLink();
   const { requestId } = useParams();
   const { data, status, error, retry } = useResource(getExitExamRequest, [requestId]);
   const [decision, setDecision] = useState(null);
@@ -39,7 +42,7 @@ export default function ExitExamRequestDetailPage() {
         title={request ? `Exit exam for ${request.student.fullName}` : 'Exit-exam request'}
         description="Approval lets the course be covered by an exit exam. Rejection means the Advisor must place it in a valid term."
         backTo="/exit-exam-requests"
-        backLabel="Back to exit-exam requests"
+        backLabel="Back to exit-exam requests" {...pendingWorkBack}
         actions={isPending && (
           <>
             <button type="button" className="button button-secondary" onClick={() => setDecision('Rejected')}><CircleX size={16} aria-hidden="true" />Reject request</button>
@@ -79,8 +82,14 @@ export default function ExitExamRequestDetailPage() {
               ? `${request.course.code} can then be covered by an exit exam in the graduation plan.`
               : `The Advisor will have to place ${request.course.code} in a valid term.`} The student is notified, and a decision cannot be changed.
           </p>
-          <label htmlFor="exit-exam-response-note">Response note (required)</label>
-          <textarea id="exit-exam-response-note" className="exit-exam-request-reason" value={responseNote} maxLength={500} onChange={(event) => setResponseNote(event.target.value)} />
+          <NoteField
+            id="exit-exam-response-note"
+            label="Response note (required)"
+            placeholder="Explain your decision on the exit exam."
+            required
+            value={responseNote}
+            onChange={(event) => setResponseNote(event.target.value)}
+          />
         </ConfirmationDialog>
       )}
     </section>

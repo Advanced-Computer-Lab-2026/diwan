@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Send } from 'lucide-react';
 import { Link, useParams } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import ConfirmationDialog from '../components/confirmation-dialog.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -92,16 +93,15 @@ export default function ExitExamRequestFormPage() {
                 <div><dt className="detail-label">Credit hours</dt><dd className="detail-value">{formatCreditHours(options.course.creditHours)}</dd></div>
               </dl>
             )}
-            <label htmlFor="exit-exam-reason">Why can this course not be placed in the next Winter, Spring or Summer term?</label>
-            <textarea
+            <NoteField
               id="exit-exam-reason"
-              className="exit-exam-request-reason"
+              label="Why can this course not be placed in the next Winter, Spring or Summer term?"
+              hint={`At least ${MIN_REASON} characters.`}
+              required
               value={reason}
-              maxLength={500}
               disabled={Boolean(options.blockingReason)}
               onChange={(event) => { setFormError(null); setReason(event.target.value); }}
             />
-            <p className="muted">{reason.trim().length}/500 characters, at least {MIN_REASON}.</p>
             <div className="course-form-actions">
               <Link className="button button-secondary" to={backTo}>Cancel</Link>
               <button className="button button-primary" type="submit" disabled={Boolean(options.blockingReason) || submitting}>

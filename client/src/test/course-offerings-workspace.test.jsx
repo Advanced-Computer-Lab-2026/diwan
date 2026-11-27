@@ -410,6 +410,23 @@ describe('List, sections and exact publication scope', () => {
     expect(screen.queryByText('Seats assigned')).not.toBeInTheDocument();
   });
 
+  it('filters the full schedule and the editable group list together', async () => {
+    workspace('/course-offerings/offering1?tab=schedule');
+    const schedule = () => within(screen.getByRole('region', { name: 'Weekly schedule for CSEN 301' }));
+    const groups = () => within(screen.getByRole('region', { name: 'Teaching groups for CSEN 301' }));
+    await screen.findByRole('combobox', { name: 'Teaching type' });
+    expect(schedule().getByText('Lecture 2')).toBeInTheDocument();
+    change('Teaching type', 'Tutorial');
+    expect(schedule().queryByText('Lecture 2')).not.toBeInTheDocument();
+    expect(groups().getByRole('link', { name: 'Edit Tutorial group 3' })).toBeInTheDocument();
+    expect(groups().queryByRole('link', { name: 'Edit Lecture group 2' })).not.toBeInTheDocument();
+    change('Session day', 'Thursday');
+    expect(screen.getByText(/No sessions match these filters/)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: 'Clear filters' }));
+    expect(schedule().getByText('Lecture 2')).toBeInTheDocument();
+    expect(groups().getByRole('link', { name: 'Edit Lecture group 2' })).toBeInTheDocument();
+  });
+
   it('requires selection, confirms exact affected items and keeps publication errors in the open dialog', async () => {
     const other = { ...offering, _id: 'offering2', courseId: labCourse };
     const { fetch } = workspace('/course-offerings?term=term1', { 'PATCH /publish': () => json(409, { message: 'Some offerings cannot be published.', errors: ['CSEN 301: scheduling conflict.'] }) }, [offering, other]);

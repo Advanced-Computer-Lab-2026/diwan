@@ -801,6 +801,8 @@ test('standalone slot previews remain readable and writes refuse before starting
   await t.test('GET exposes the support gap and all writes are unchanged 503s', async (t) => {
     const view = expect(await f.get());
     assert.equal(view.transactionsSupported, false);
+    assert.ok(!view.blockingReasons.includes('Slot changes are unavailable.'));
+    assert.ok(view.groups[0].blockingReasons.includes('Slot changes are unavailable.'));
     assert.equal(view.groups[0].canAssign, false);
     const body = await f.body();
     const before = await f.snapshot();

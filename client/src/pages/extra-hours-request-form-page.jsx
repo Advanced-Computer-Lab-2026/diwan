@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { flushSync } from 'react-dom';
 import { Send } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
+import { NoteField } from '../components/note-field.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -120,8 +121,13 @@ export default function ExtraHoursRequestFormPage() {
               emptyTitle="No courses can be requested yet"
               emptyDescription="Courses appear here when they have a published offering in this term."
             />
-            <label htmlFor="extra-hours-note">Note (optional)</label>
-            <textarea id="extra-hours-note" className="extra-hours-request-note" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
+            <NoteField
+              id="extra-hours-note"
+              label="Note (optional)"
+              placeholder="Add context for the coordinator reviewing this request."
+              value={note}
+              onChange={(event) => setNote(event.target.value)}
+            />
             <div className="course-form-actions">
               <Link className="button button-secondary" to={backTo}>Cancel</Link>
               <button className="button button-primary" type="submit" disabled={submitting || options.isProbation}><Send size={16} aria-hidden="true" />{submitting ? 'Sending...' : 'Send request'}</button>

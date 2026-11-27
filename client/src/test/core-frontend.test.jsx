@@ -304,6 +304,9 @@ describe('Shared confirmations', () => {
     await waitFor(() => expect(fetch.mock.calls.filter(([, options]) => options.method === 'PATCH')).toHaveLength(2));
     expect(fetch.mock.calls.filter(([, options]) => options.method === 'PATCH').map(([, options]) => JSON.parse(options.body))).toEqual([{ isActive: false }, { isActive: true }]);
     expect(screen.getByLabelText('Role')).toHaveValue(role);
+    fireEvent.click(screen.getByRole('button', { name: /Remove Role filter/ }));
+    expect(screen.getByLabelText('Role')).toHaveValue('all');
+    expect(screen.queryByRole('button', { name: 'Clear filters' })).not.toBeInTheDocument();
   });
 
   it('keeps status failures inside the student popup, retries using Mongo ID and retains the results URL', async () => {

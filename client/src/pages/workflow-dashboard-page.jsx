@@ -1,4 +1,4 @@
-import { useSearchParams } from 'react-router-dom';
+import { Link, useSearchParams } from 'react-router-dom';
 import { DataTable } from '../components/data-table.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -6,6 +6,7 @@ import { ResourceState } from '../components/resource-state.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { useResource } from '../hooks/use-resource.js';
 import { getWorkflowDashboard } from '../services/workflow-dashboard-service.js';
+import { formatCount, formatDateTime } from '../utils/format.js';
 import '../styles/workflow-dashboard.css';
 
 const GROUP_OPTIONS = [
@@ -58,9 +59,36 @@ const summarizeAwaiting = (awaiting) => {
   return [...counts].map(([label, count]) => (count === 1 ? label : `${count} ${AWAITING_PLURALS[label] ?? `× ${label}`}`)).join(', ');
 };
 
-const COLUMNS = [
+const REVIEW_PATHS = {
+  'Slot change': '/slot-change-requests',
+  'Extra-hours approval': '/extra-hours-requests',
+  'Extra-hours payment': '/extra-hours-requests',
+  'Mandatory-course removal': '/mandatory-course-removals',
+  'Exit exam': '/exit-exam-requests',
+  'Graduation plan': '/graduation-plans',
+};
+
+function AwaitingLinks({ requests, query }) {
+  const summary = summarizeAwaiting(requests);
+  if (!requests.some((request) => request.id && REVIEW_PATHS[request.type])) return summary || 'None';
+  function reviewLink(request) {
+    const path = REVIEW_PATHS[request.type];
+    return path && request.id
+      ? <Link className="inline-link" to={`${path}/${encodeURIComponent(request.id)}?${query}`}>{request.label}</Link>
+      : request.label;
+  }
+  if (requests.length === 1) return reviewLink(requests[0]);
+  return <details className="workflow-dashboard-requests">
+    <summary>{summary}</summary>
+    <ul>{requests.map((request, index) => <li key={request.id ?? index}>
+      {reviewLink(request)} {request.date && <time dateTime={request.date}>{formatDateTime(request.date)}</time>}
+    </li>)}</ul>
+  </details>;
+}
+
+const dashboardColumns = (query) => [
   { key: 'studentId', label: 'Student ID' },
-  { key: 'fullName', label: 'Student name' },
+  { key: 'fullName', label: 'Student name', render: (row) => <Link className="inline-link" to={`/students/${encodeURIComponent(row.studentId)}?${query}`}>{row.fullName}</Link> },
   { key: 'studentType', label: 'Student type' },
   { key: 'advisor', label: 'Advisor', render: (row) => row.advisor?.fullName ?? 'Unassigned' },
   { key: 'workflowStatus', label: 'Workflow status', render: (row) => <StatusBadge status={row.workflowStatus} /> },
@@ -68,7 +96,7 @@ const COLUMNS = [
   {
     key: 'awaiting',
     label: 'Awaiting action',
-    render: (row) => (row.awaiting.length ? summarizeAwaiting(row.awaiting) : 'None'),
+    render: (row) => <AwaitingLinks requests={row.awaiting} query={query} />,
   },
 ];
 
@@ -103,6 +131,9 @@ export default function WorkflowDashboardPage() {
     setParams(next, { replace: true });
   }
 
+  const returnParams = new URLSearchParams(params);
+  if (data?.term?.id) returnParams.set('termId', data.term.id);
+  const columns = dashboardColumns(new URLSearchParams({ returnTo: `/workflow-dashboard?${returnParams}` }));
   const rows = data?.items ?? [];
   const groups = data?.groups?.[filters.group] ?? [];
   const pageCount = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
@@ -127,10 +158,10 @@ export default function WorkflowDashboardPage() {
           searchLabel="Search pending work"
           placeholder="Student ID or name"
           filters={[
-            ...(termOptions.length ? [{ key: 'termId', label: 'Term', value: filters.termId || data?.term?.id || '', options: termOptions }] : []),
+            ...(termOptions.length ? [{ key: 'termId', label: 'Term', value: filters.termId || data?.term?.id || '', options: termOptions, removable: false }] : []),
             { key: 'status', label: 'Workflow status', value: filters.status, options: STATUS_OPTIONS },
-            { key: 'requestType', label: 'Request type', value: filters.requestType, options: REQUEST_TYPE_OPTIONS },
-            { key: 'group', label: 'Group by', value: filters.group, options: GROUP_OPTIONS },
+            { key: 'requestType', label: 'Request type', value: filters.requestType, options: REQUEST_TYPE_OPTIONS, group: 'Pending work' },
+            { key: 'group', label: 'Group by', value: filters.group, options: GROUP_OPTIONS, group: 'Display', removable: false },
           ]}
           onFilterChange={change}
           onClear={isFiltered ? clearFilters : undefined}
@@ -139,7 +170,7 @@ export default function WorkflowDashboardPage() {
           {data && (
             <>
               <p className="muted" role="status">
-                {data.term ? `${termName(data.term)}: ` : ''}{data.totals.students} students, {data.totals.awaitingRequests} awaiting requests.
+                {data.term ? `${termName(data.term)}: ` : ''}{formatCount(data.totals.students, 'student')}, {formatCount(data.totals.awaitingRequests, 'awaiting request')}.
               </p>
               {groups.length > 0 && (
                 <div className="workflow-dashboard-summary-grid">
@@ -166,7 +197,7 @@ export default function WorkflowDashboardPage() {
               )}
               {rows.length === 0 ? (
                 <DataTable
-                  columns={COLUMNS}
+                  columns={columns}
                   rows={[]}
                   rowKey="studentId"
                   caption="Pending work"
@@ -177,7 +208,7 @@ export default function WorkflowDashboardPage() {
                 />
               ) : (
                 <DataTable
-                  columns={COLUMNS}
+                  columns={columns}
                   rows={rows}
                   rowKey="studentId"
                   caption="Pending work"

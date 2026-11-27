@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Send } from 'lucide-react';
+import { NoteField } from './note-field.jsx';
 import { Badge } from './badge.jsx';
 import ConfirmationDialog from './confirmation-dialog.jsx';
 import { ResourceState } from './resource-state.jsx';
@@ -67,8 +68,14 @@ export default function MandatoryCoursesPanel({ studentId }) {
       <select id="removal-reason" value={reason} onChange={(event) => setReason(event.target.value)}>
         {REMOVAL_REASONS.map((option) => <option key={option} value={option}>{option}</option>)}
       </select>
-      <label htmlFor="removal-note">Explanation</label>
-      <textarea id="removal-note" className="mandatory-course-removal-note" value={note} maxLength={500} onChange={(event) => setNote(event.target.value)} />
+      <NoteField
+        id="removal-note"
+        label="Explanation"
+        placeholder="Explain how the selected reason applies to this course."
+        required
+        value={note}
+        onChange={(event) => setNote(event.target.value)}
+      />
     </ConfirmationDialog>
   </section>;
 }

@@ -1,3 +1,5 @@
+import { ArrowRight } from 'lucide-react';
+import { Link } from 'react-router-dom';
 import { Badge } from '../components/badge.jsx';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -40,6 +42,7 @@ export default function WalletPage() {
                 <p className="eyebrow">Wallet</p>
                 <h2 id="wallet-heading">Balance and transactions</h2>
               </div>
+              <Link className="button button-secondary" to="/my-payments">View payments<ArrowRight size={16} aria-hidden="true" /></Link>
             </div>
             <dl className="metric-grid">
               <div className="metric"><dt className="detail-label">Current balance</dt><dd>{formatEgp(wallet.balance)}</dd></div>

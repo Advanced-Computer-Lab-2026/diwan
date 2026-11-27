@@ -86,20 +86,14 @@ export default function ScheduleActivityPage() {
           onSearch={(value) => change('q', value)}
           searchLabel="Search history"
           placeholder="Student ID, staff name or GUC email"
-          filters={[{ key: 'action', label: 'Action', value: filters.action, options: actionOptions }]}
+          filters={[
+            { key: 'action', label: 'Action', value: filters.action, options: actionOptions },
+            { key: 'from', label: 'From date', value: filters.from, type: 'date', max: filters.to || undefined, group: 'Date range' },
+            { key: 'to', label: 'To date', value: filters.to, type: 'date', min: filters.from || undefined, group: 'Date range' },
+          ]}
           onFilterChange={change}
           onClear={isFiltered ? clearFilters : undefined}
         />
-        <div className="schedule-activity-date-filters">
-          <div>
-            <label htmlFor="schedule-activity-from">From date</label>
-            <input id="schedule-activity-from" type="date" value={filters.from} max={filters.to || undefined} onChange={(event) => change('from', event.target.value)} />
-          </div>
-          <div>
-            <label htmlFor="schedule-activity-to">To date</label>
-            <input id="schedule-activity-to" type="date" value={filters.to} min={filters.from || undefined} onChange={(event) => change('to', event.target.value)} />
-          </div>
-        </div>
         <ResourceState status={status} error={error} onRetry={retry}>
           {data && (
             <>

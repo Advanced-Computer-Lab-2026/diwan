@@ -17,6 +17,3 @@
 .schedule-lifecycle-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: var(--space-3); margin-top: var(--space-5); }
 .schedule-lifecycle-actions .muted { margin-right: auto; }
 .schedule-lifecycle-notice { margin-bottom: var(--space-4); }
-.schedule-lifecycle-reason { width: 100%; min-height: 96px; margin-top: var(--space-2); padding: var(--space-2) var(--space-3); border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--text); font: inherit; font-size: 12px; resize: vertical; }
-@media (max-width: 850px) { .schedule-lifecycle-steps { flex-direction: column; } }
-@media (max-width: 600px) { .schedule-lifecycle-issue-list li { flex-wrap: wrap; } .schedule-lifecycle-actions { justify-content: stretch; } }

@@ -94,6 +94,28 @@ test('schedule visibility API', async (t) => {
     assert.equal(mine.status, 200);
     assert.equal(mine.body.status, 'Ready for Student Review');
     assert.equal(mine.body.canDownload, false);
+    assert.equal(mine.body.canRequestSlotChange, true);
+  });
+
+  await t.test('a review-ready schedule remains visible after the advising deadline but no longer accepts slot changes', async () => {
+    await AcademicTerm.updateOne({ _id: term._id }, { $set: { advisingDeadline: new Date(Date.now() - 2 * day) } });
+    const mine = await call('GET', mePath, advising);
+    assert.equal(mine.status, 200);
+    assert.equal(mine.body.status, 'Ready for Student Review');
+    assert.equal(mine.body.canRequestSlotChange, false);
+  });
+
+  await t.test('a future term with an open deadline stays viewable but cannot start a current-term slot change', async () => {
+    const later = await AcademicTerm.create({
+      season: 'Spring', academicYear: term.academicYear, createdBy: admin._id,
+      termStart: new Date(Date.now() + 110 * day), termEnd: new Date(Date.now() + 200 * day),
+      teachingStart: new Date(Date.now() + 111 * day), teachingEnd: new Date(Date.now() + 190 * day),
+      advisingDeadline: new Date(Date.now() + 120 * day), swapDeadline: new Date(Date.now() + 125 * day),
+    });
+    await StudentSchedule.create({ studentId: advising._id, termId: later._id, status: 'Ready for Student Review' });
+    const future = await call('GET', `/api/schedules/me?termId=${later._id}`, advising);
+    assert.equal(future.status, 200);
+    assert.equal(future.body.canRequestSlotChange, false);
   });
 
   await t.test('Processed schedules can be downloaded and normal students use /me', async () => {
@@ -101,6 +123,7 @@ test('schedule visibility API', async (t) => {
     const mine = await call('GET', mePath, advising);
     assert.equal(mine.status, 200);
     assert.equal(mine.body.canDownload, true);
+    assert.equal(mine.body.canRequestSlotChange, false);
 
     const normalMine = await call('GET', `/api/schedules/me?termId=${term._id}`, normal);
     assert.equal(normalMine.status, 200);
