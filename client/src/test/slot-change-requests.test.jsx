@@ -216,18 +216,28 @@ describe('slot-change decision (Reqs 46–48)', () => {
 
     expect(await screen.findByText('Tutorial 1 · C7.01')).toBeInTheDocument();
     expect(screen.getByText('Timetable clash with MATH 501 Lecture group 1 (Saturday 10:00-11:30)')).toBeInTheDocument();
-    const clashOption = screen.getByRole('radio', { name: /Tutorial 2/ });
-    expect(clashOption).toBeDisabled();
-    fireEvent.click(screen.getByRole('radio', { name: /Tutorial 3/ }));
+    // A clashing group is listed under Unavailable and cannot be chosen
+    expect(screen.queryByRole('radio', { name: /Tutorial 2/ })).not.toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Unavailable tutorial groups' })).getByText(/Tutorial 2/)).toBeInTheDocument();
+    const clearOption = screen.getByRole('radio', { name: /Tutorial 3/ });
+    fireEvent.click(clearOption);
     expect(screen.getByText('Tutorial 3 · C7.03')).toBeInTheDocument();
+    // Choosing it again, or Show original schedule, clears the choice
+    fireEvent.click(clearOption);
+    expect(clearOption).not.toBeChecked();
+    expect(screen.queryByText('Tutorial 3 · C7.03')).not.toBeInTheDocument();
+    fireEvent.click(clearOption);
+    fireEvent.click(screen.getByRole('button', { name: 'Show original schedule' }));
+    expect(screen.queryByText('Tutorial 3 · C7.03')).not.toBeInTheDocument();
+    fireEvent.click(clearOption);
 
     fireEvent.click(screen.getByRole('button', { name: 'Approve request' }));
     const dialog = screen.getByRole('dialog', { name: 'Approve this request?' });
     expect(within(dialog).queryByLabelText('Replacement group')).not.toBeInTheDocument();
-    expect(dialog).toHaveTextContent('Current tutorial group');
+    expect(dialog).toHaveTextContent('Tutorial group to change');
     expect(dialog).toHaveTextContent('CSEN 501 Tutorial 1');
     expect(dialog).toHaveTextContent('Saturday, 10:00–11:30, room C7.01');
-    expect(dialog).toHaveTextContent('New tutorial group');
+    expect(dialog).toHaveTextContent('Replacement tutorial group');
     expect(dialog).toHaveTextContent('CSEN 501 Tutorial 3');
     expect(dialog).toHaveTextContent('Monday, 11:45–13:15, room C7.03');
     expect(dialog).toHaveTextContent('This decision cannot be changed.');
@@ -236,5 +246,79 @@ describe('slot-change decision (Reqs 46–48)', () => {
     expect(await screen.findByRole('status')).toHaveTextContent('The request was approved and the student\'s schedule was updated.');
     const decision = fetch.mock.calls.find(([path]) => path === '/api/slot-change-requests/request-1/decision');
     expect(JSON.parse(decision[1].body)).toEqual({ decision: 'Approved', replacementSlotId: 'slot-clear', responseNote: '' });
+  });
+});
+
+describe('decided slot-change request (Reqs 41, 47)', () => {
+  const clear = {
+    id: 'slot-clear', course: { code: 'CSEN 501', name: 'Test Course' }, type: 'Tutorial', groupNumber: 3,
+    sessions: [{ day: 'Monday', startTime: '11:45', endTime: '13:15', room: 'C7.03' }], remainingCapacity: 18, clashes: [],
+  };
+  const open = (request) => {
+    mockApi(advisor, {
+      'GET /api/slot-change-requests/request-1': () => response({
+        request, scheduleStatus: 'Ready for Student Review', canApprove: false, canReject: false, alternatives: [clear],
+      }),
+      'GET /api/schedules/students/64-12345': () => response(schedule),
+    });
+    mount('/slot-change-requests/request-1');
+  };
+
+  it('shows an approved request as a before-and-after outcome, with nothing to choose', async () => {
+    open({ ...pending, status: 'Approved', replacementSlotId: 'slot-clear', replacementSlot: clear, responseNote: 'Moved to a free group.', decidedAt: '2026-11-20T10:00:00.000Z' });
+    const outcome = await screen.findByRole('region', { name: 'Decision' });
+    expect(screen.getByRole('heading', { name: 'Outcome' })).toBeInTheDocument();
+    expect(outcome).toHaveTextContent('Tutorial group before');
+    expect(outcome).toHaveTextContent('CSEN 501 Tutorial 1');
+    expect(outcome).toHaveTextContent('Approved replacement tutorial group');
+    expect(outcome).toHaveTextContent('CSEN 501 Tutorial 3');
+    expect(outcome).toHaveTextContent('Moved to a free group.');
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+    expect(screen.queryByText('Available alternatives')).not.toBeInTheDocument();
+    expect(screen.queryByRole('button', { name: 'Approve request' })).not.toBeInTheDocument();
+  });
+
+  it('says a rejected or withdrawn request left the schedule unchanged', async () => {
+    open({ ...pending, status: 'Withdrawn' });
+    expect(await screen.findByText('The student withdrew the request, so no change was made.')).toBeInTheDocument();
+    expect(screen.queryByRole('radio')).not.toBeInTheDocument();
+  });
+});
+
+describe('staff slot-change request list (Reqs 43-45)', () => {
+  const list = {
+    items: [], total: 0, page: 1, pageSize: 25,
+    filterOptions: {
+      advisor: [{ value: '', label: 'All advisors' }, { value: 'advisor-id', label: 'Rania Fouad' }],
+      course: [{ value: '', label: 'All courses' }, { value: 'CSEN 501', label: 'CSEN 501' }],
+    },
+  };
+  function mockList(user) {
+    const fetch = vi.fn(async (path) => {
+      if (path === '/api/auth/me') return response({ user });
+      if (path === '/api/notifications') return response({ notifications: [] });
+      if (path.startsWith('/api/slot-change-requests?')) return response(list);
+      throw new Error(`Unexpected request: ${path}`);
+    });
+    vi.stubGlobal('fetch', fetch);
+    return fetch;
+  }
+
+  it('hides the Advisor filter from an Advisor, ignores it in the URL, and shows Course in the main row', async () => {
+    const fetch = mockList(advisor);
+    mount('/slot-change-requests?advisor=other-advisor');
+    expect(await screen.findByLabelText('Course')).toBeVisible();
+    expect(screen.getByLabelText('Status')).toBeVisible();
+    expect(screen.queryByLabelText('Advisor')).not.toBeInTheDocument();
+    const paths = fetch.mock.calls.map(([path]) => path).filter((path) => path.startsWith('/api/slot-change-requests?'));
+    expect(paths.length).toBeGreaterThan(0);
+    expect(paths.every((path) => !new URL(path, 'https://diwan.test').searchParams.get('advisor'))).toBe(true);
+  });
+
+  it('keeps the Advisor filter for the Coordinator', async () => {
+    mockList({ ...advisor, _id: 'coordinator-id', role: 'coordinator', fullName: 'Test Coordinator' });
+    mount('/slot-change-requests');
+    expect(await screen.findByLabelText('Advisor')).toBeVisible();
+    expect(screen.getByLabelText('Course')).toBeVisible();
   });
 });
