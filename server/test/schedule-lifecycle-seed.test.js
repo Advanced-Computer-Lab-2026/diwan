@@ -53,7 +53,7 @@ const EXPECTED = {
   },
   D: { status: 'Draft', canMarkReady: false, issues: ['CSEN 202 has no lab group assigned'] },
   E: {
-    status: 'Draft', canMarkReady: false, issues: ['The draft has 25 credit hours but the student may take 24'],
+    status: 'Draft', canMarkReady: false, issues: ['The draft has 26 credit hours but the student may take 24'],
     blockers: ["1 approved extra-hours request still waiting for the student's payment choice"],
   },
   F: { status: 'Draft', canMarkReady: true, issues: [] },

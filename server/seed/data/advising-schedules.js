@@ -40,8 +40,16 @@ export const offerings = [
       { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: [at('Thursday', '13:45', '15:15', 'C6.204')] },
     ],
   },
+  {
+    code: 'DE 404', instructorEmail: 'amr.fathy@guc.edu.eg',
+    eligibleGroups: [{ major: 'CS', semester: 4 }, { major: 'DMET', semester: 4 }],
+    slots: [
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 100, sessions: [
+        at('Thursday', '08:15', '09:45', 'H20'), at('Thursday', '10:00', '11:30', 'H20'),
+      ] },
+    ],
+  },
   ...[
-    ['DE 404', 'Thursday', 'H20'],
     ['CSIS 402', 'Wednesday', 'H21'],
     ['ELCT 401', 'Tuesday', 'H22'],
   ].map(([code, day, room]) => ({

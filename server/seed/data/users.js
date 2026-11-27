@@ -52,13 +52,15 @@ export const advisingStudents = [
   // Team members' real GUC inboxes, so emailed features (e.g. the req 2 reset code) can be demoed live
   // Reassigned from Dina to Rania; his returned graduation draft still has Dina as createdBy (reqs 14, 106)
   { fullName: 'Abdelrahman Wasfy', email: 'abdelrahman.wasfy@student.guc.edu.eg', studentId: '58-18101', major: 'CS', currentSemester: 7, gpa: 2.3, advisingReasons: ['failedCourses'], advisorEmail: 'rania.fouad@guc.edu.eg', previousAdvisorEmail: 'dina.mansour@guc.edu.eg', isActive: true },
-  { fullName: 'Hussein Elrayes', email: 'hussein.elrayes@student.guc.edu.eg', studentId: '61-18102', major: 'DMET', currentSemester: 6, gpa: 3.75, advisingReasons: ['probation'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
+  { fullName: 'Hussein Elrayes', email: 'hussein.elrayes@student.guc.edu.eg', studentId: '61-18102', major: 'DMET', currentSemester: 6, gpa: 3.70, advisingReasons: ['probation'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
   { fullName: 'Ahmed Makhlouf', email: 'ahmed.ahmedmakhlouf@student.guc.edu.eg', studentId: '58-18103', major: 'CS', currentSemester: 11, gpa: 2.0, advisingReasons: ['unattendedCourses'], advisorEmail: 'dina.mansour@guc.edu.eg', isActive: true },
   { fullName: 'Bassel Abouyoussef', email: 'bassel.abouyoussef@student.guc.edu.eg', studentId: '64-18104', major: 'DMET', currentSemester: 4, gpa: 2.8, advisingReasons: ['transfer'], advisorEmail: null, isActive: true },
   // Req 108 exit-exam demo: with Youssef, Salma and Hussein, every case is under one Advisor (Sherif Galal)
   { fullName: 'Yara Mostafa', email: 'yara.mostafa@student.guc.edu.eg', studentId: '58-10321', major: 'CS', currentSemester: 9, gpa: 2.2, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
   { fullName: 'Tamer Adel', email: 'tamer.adel@student.guc.edu.eg', studentId: '58-10654', major: 'CS', currentSemester: 9, gpa: 2.6, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
   { fullName: 'Nada Hamed', email: 'nada.hamed@student.guc.edu.eg', studentId: '58-10765', major: 'CS', currentSemester: 9, gpa: 2.4, advisingReasons: ['failedCourses'], advisorEmail: 'sherif.galal@guc.edu.eg', isActive: true },
+  { fullName: 'Rima Amin', email: 'rima.amin@student.guc.edu.eg', studentId: '61-19101', major: 'CS', currentSemester: 7, gpa: null, advisingReasons: ['failedCourses'], advisorEmail: 'rania.fouad@guc.edu.eg', isActive: true },
+  { fullName: 'Yasmin Sami', email: 'yasmin.sami@student.guc.edu.eg', studentId: '61-19102', major: 'CS', currentSemester: 7, gpa: 3.69, advisingReasons: ['failedCourses'], advisorEmail: 'rania.fouad@guc.edu.eg', isActive: true },
   // Rania Fouad's semester-11 showcase (reqs 103-115): exit exams and graduation plans that pass Accept
   { fullName: 'Mahmoud Reda', email: 'mahmoud.reda@student.guc.edu.eg', studentId: '58-18201', major: 'CS', currentSemester: 11, gpa: 2.4, advisingReasons: ['failedCourses'], advisorEmail: 'rania.fouad@guc.edu.eg', isActive: true },
   { fullName: 'Sara Nabil', email: 'sara.nabil@student.guc.edu.eg', studentId: '58-18202', major: 'CS', currentSemester: 11, gpa: 2.4, advisingReasons: ['failedCourses'], advisorEmail: 'rania.fouad@guc.edu.eg', isActive: true },

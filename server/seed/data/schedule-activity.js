@@ -9,7 +9,9 @@ export const scheduleActivity = (schedule) => {
     );
   }
   if (schedule.status === 'Processed') {
-    entries.push({ action: 'Processed', staffId: schedule.studentId.advisorId, date: schedule.updatedAt });
+    const assignment = schedule.studentId.advisorHistory?.find(({ assignedAt, endedAt }) =>
+      assignedAt <= schedule.updatedAt && (!endedAt || schedule.updatedAt < endedAt));
+    entries.push({ action: 'Processed', staffId: assignment?.advisorId ?? schedule.studentId.advisorId, date: schedule.updatedAt });
   }
   return entries;
 };

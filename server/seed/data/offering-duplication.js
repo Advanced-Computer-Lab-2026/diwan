@@ -24,7 +24,7 @@ export const pastSpringOfferings = [
     ],
   },
   {
-    code: 'CSEN 602',
+    code: 'CSEN 602', reviewStudentId: '61-19101',
     instructorEmail: 'hesham.kamel@guc.edu.eg',
     eligibleGroups: [{ major: 'CS', semester: 6 }, { major: 'DMET', semester: 6 }],
     slots: [
@@ -42,3 +42,13 @@ export const pastSpringOfferings = [
     ],
   },
 ];
+
+export const pastSummerOfferings = [{
+  code: 'CHEMt 102',
+  instructorEmail: 'nadia.samir@guc.edu.eg',
+  eligibleGroups: [{ major: 'CS', semester: 1 }, { major: 'DMET', semester: 1 }],
+  slots: [
+    { type: 'Lecture', groupNumber: 1, maxCapacity: 50, sessions: [at('Sunday', '08:15', '09:45', 'H13')] },
+    { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: [at('Monday', '10:00', '11:30', 'C6.210')] },
+  ],
+}];

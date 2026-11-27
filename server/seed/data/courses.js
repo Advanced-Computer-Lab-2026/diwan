@@ -27,7 +27,7 @@ export const courses = [
   course('CSEN 102', 'Introduction to Computer Science', [2, 2, 2], both(1)),
   course('MATH 103', 'Maths', [4, 4, 0], both(1)),
   course('CHEMp 102', 'Chemistry', [0, 0, 2], both(1)),
-  course('CHEMt 102', 'Chemistry', [2, 2, 0], both(1)),
+  { ...course('CHEMt 102', 'Chemistry', [2, 2, 0], both(1)), offeringSeasons: ['Winter', 'Summer'] },
   course('PHYS 101', 'Physics', [3, 2, 0], both(1)),
   course('EDPT 201', 'Production Technology', [1, 2, 0], both(1)),
 

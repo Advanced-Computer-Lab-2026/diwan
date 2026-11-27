@@ -121,6 +121,11 @@ export const advisingSchedules = [
     groups: ['MATH 501 Lecture 1', 'MATH 501 Tutorial 2', 'CSEN 501 Lecture 1', 'CSEN 501 Tutorial 1', 'CSEN 501 Lab 1', 'CSEN 503 Lecture 1', 'CSEN 503 Tutorial 2'],
   },
   {
+    // Yasmine processed this schedule before removal. Ahmed and the Coordinator retain the history.
+    studentId: '64-16702', status: 'Processed', processedDaysAgo: 14,
+    groups: ['CSEN 605 Lecture 1', 'CSEN 605 Tutorial 1'],
+  },
+  {
     // Laila Ibrahim: final, so she can also download and print it
     studentId: '64-14421',
     status: 'Processed',

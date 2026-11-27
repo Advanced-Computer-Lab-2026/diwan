@@ -13,6 +13,11 @@ export const extraGroups = [
     code: 'CSEN 503', type: 'Tutorial', groupNumber: 3, lectureGroup: 1, maxCapacity: 1,
     sessions: [{ day: 'Wednesday', startTime: '10:00', endTime: '11:30', room: 'C6.220' }],
   },
+  {
+    // Omar and Hassan can both move here. The first approval fills the last seat.
+    code: 'CSEN 503', type: 'Tutorial', groupNumber: 5, lectureGroup: 1, maxCapacity: 1,
+    sessions: [{ day: 'Sunday', startTime: '15:45', endTime: '17:15', room: 'C6.222' }],
+  },
 ];
 
 // Ready for Student Review, so these students can still submit a new request.

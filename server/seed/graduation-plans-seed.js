@@ -48,7 +48,7 @@ export const seedGraduationPlans = async ({ coordinatorId }) => {
   const notAcceptable = [];
   for (const {
     studentId, status, returned = false, responseNote = '', submittedDaysAgo = 1, decidedDaysAgo = 0,
-    createdByEmail = null,
+    createdByEmail = null, unplacedCourseCode = null, readyForSubmission = false,
   } of graduationPlans) {
     const student = await Student.findOne({ studentId, studentType: 'Advising' }).lean();
     if (!student?.advisorId && !createdByEmail) {
@@ -63,8 +63,9 @@ export const seedGraduationPlans = async ({ coordinatorId }) => {
     const exitExam = await ExitExamRequest.findOne({ studentId: student._id, status: 'Approved' }).select('courseId').lean();
     const exitExamCourseId = exitExam && remaining.some((course) => idOf(course) === idOf(exitExam.courseId)) ? idOf(exitExam.courseId) : null;
     const allowance = getAllowance(student);
-    const entries = placeCourses(remaining.filter((course) => idOf(course) !== exitExamCourseId), terms, allowance);
-    if (status !== 'Draft') {
+    const planned = remaining.filter((course) => idOf(course) !== exitExamCourseId && course.code !== unplacedCourseCode);
+    const entries = placeCourses(planned, terms, allowance);
+    if (status !== 'Draft' || readyForSubmission) {
       const limits = Object.fromEntries(terms.map((term) => [idOf(term), allowance]));
       if (planIssues({ remaining, terms, entries, limits, exitExamCourseId }).length) notAcceptable.push(studentId);
     }

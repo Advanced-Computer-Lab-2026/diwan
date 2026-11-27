@@ -41,6 +41,9 @@ export const lifecycleOfferings = [
       { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: at(['Thursday', '10:00', '11:30', 'C3.101']) },
       { type: 'Tutorial', groupNumber: 2, lectureGroup: 1, maxCapacity: 25, sessions: at(['Sunday', '11:45', '13:15', 'C3.104']) },
       { type: 'Lab', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: at(['Thursday', '11:45', '13:15', 'C3.201']) },
+      // Cases D and G can both choose Tutorial 4 and compete for the last seat in its paired lab.
+      { type: 'Tutorial', groupNumber: 4, lectureGroup: 1, maxCapacity: 25, sessions: at(['Monday', '13:45', '15:15', 'C3.106']) },
+      { type: 'Lab', groupNumber: 4, lectureGroup: 1, maxCapacity: 1, sessions: at(['Monday', '15:45', '17:15', 'C3.206']) },
       // Meets at the same time as Lecture 1, to show a clash
       { type: 'Lab', groupNumber: 2, lectureGroup: 1, maxCapacity: 20, sessions: at(['Thursday', '08:15', '09:45', 'C3.202']) },
       // One seat only, occupied by case C
@@ -62,9 +65,10 @@ export const lifecycleOfferings = [
     slots: [{ type: 'Lecture', groupNumber: 1, maxCapacity: 60, sessions: at(['Saturday', '08:15', '09:45', 'H19'], ['Saturday', '10:00', '11:30', 'H19']) }],
   },
   {
-    code: 'PHYS 202', instructorEmail: 'amr.fathy@guc.edu.eg', isPublished: true,
+    code: 'COMM 401', instructorEmail: 'amr.fathy@guc.edu.eg', isPublished: true,
     slots: [
-      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: at(['Saturday', '11:45', '13:15', 'H19'], ['Saturday', '13:45', '15:15', 'H19']) },
+      { type: 'Lecture', groupNumber: 1, maxCapacity: 120, sessions: at(['Saturday', '11:45', '13:15', 'H19']) },
+      { type: 'Lab', groupNumber: 1, lectureGroup: 1, maxCapacity: 20, sessions: at(['Saturday', '13:45', '15:15', 'C7.206']) },
       { type: 'Tutorial', groupNumber: 1, lectureGroup: 1, maxCapacity: 25, sessions: at(['Sunday', '08:15', '09:45', 'C3.105']) },
     ],
   },
@@ -90,12 +94,12 @@ const student = (fullName, email, studentId, extra = {}) => ({
 // Groups are "<course code> <type> <group number>"
 const COMPLETE = ['CSEN 202 Lecture 1', 'CSEN 202 Tutorial 1', 'CSEN 202 Lab 1', 'MATH 203 Lecture 1', 'MATH 203 Tutorial 1'];
 const BASE_COURSES = ['CSEN 202', 'MATH 203'];
-// A semester 8 student (allowance 24) taking 25 credit hours
+// A semester 8 student (allowance 24) taking 26 credit hours
 const HEAVY = {
   profile: { currentSemester: 8, gpa: 2.4 },
-  passed: [...passedCourses, 'PHYS 101'],
-  courses: [...BASE_COURSES, 'DE 202', 'PHYS 202', 'SM 101'],
-  groups: [...COMPLETE, 'DE 202 Lecture 1', 'PHYS 202 Lecture 1', 'PHYS 202 Tutorial 1', 'SM 101 Lecture 1'],
+  passed: passedCourses,
+  courses: [...BASE_COURSES, 'DE 202', 'COMM 401', 'SM 101'],
+  groups: [...COMPLETE, 'DE 202 Lecture 1', 'COMM 401 Lecture 1', 'COMM 401 Tutorial 1', 'COMM 401 Lab 1', 'SM 101 Lecture 1'],
 };
 
 export const lifecycleCases = [

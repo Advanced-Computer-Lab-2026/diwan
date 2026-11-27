@@ -113,30 +113,37 @@ const createExtraHours = async ({ student, term, advisor, coordinatorId, courseI
   const isRepeated = Boolean(await AcademicRecord.exists({ studentId: student._id, courseId, result: { $in: ['failed', 'unattended'] } }));
   const price = pricePerHour(isRepeated);
   const deferred = settlement === 'Deferred to Next Installment';
-  const request = await ExtraHoursRequest.create({
+  const submittedAt = new Date(Date.now() - 3 * DAY);
+  const approvedAt = new Date(Date.now() - 2 * DAY);
+  const confirmedAt = new Date(Date.now() - DAY);
+  const [request] = await ExtraHoursRequest.insertMany([{
     studentId: student._id, termId: term._id, requestedBy: advisor._id,
     courses: [{ courseId, creditHours, isRepeated, pricePerHour: price }],
     note: 'The student needs one more course this term.',
-    status: 'Approved', decidedBy: coordinatorId, decidedAt: new Date(), responseNote: 'Eligibility and cost confirmed.',
+    status: 'Approved', decidedBy: coordinatorId, decidedAt: approvedAt, responseNote: 'Eligibility and cost confirmed.',
     settlementOption: deferred ? 'Next Installment' : null,
-    settlementStatus: settlement,
+    settlementStatus: settlement, createdAt: submittedAt, updatedAt: deferred ? confirmedAt : approvedAt,
     history: [
-      { status: 'Pending', actor: advisor._id },
-      { status: 'Approved', actor: coordinatorId, note: 'Eligibility and cost confirmed.' },
-      { status: 'Awaiting Payment Choice', actor: null },
-      ...(deferred ? [{ status: 'Deferred to Next Installment', actor: student._id }] : []),
+      { status: 'Pending', actor: advisor._id, at: submittedAt },
+      { status: 'Approved', actor: coordinatorId, note: 'Eligibility and cost confirmed.', at: approvedAt },
+      { status: 'Awaiting Payment Choice', actor: null, at: approvedAt },
+      ...(deferred ? [{ status: 'Deferred to Next Installment', actor: student._id, at: confirmedAt }] : []),
     ],
+  }], { timestamps: false });
+  const event = (scope, state, at) => ({
+    studentId: student._id, termId: term._id, referenceId: String(request._id), scope, state, createdAt: at, updatedAt: at,
   });
-  const event = { studentId: student._id, termId: term._id, referenceId: String(request._id) };
-  await StudentWorkflowEvent.create({ ...event, scope: 'approval', state: 'Resolved' });
-  await StudentWorkflowEvent.create({ ...event, scope: 'paymentChoice', state: 'Awaiting Payment Choice' });
+  await StudentWorkflowEvent.insertMany([
+    event('approval', 'Pending', submittedAt), event('approval', 'Resolved', approvedAt),
+    event('paymentChoice', 'Awaiting Payment Choice', approvedAt),
+    ...(deferred ? [event('paymentChoice', settlement, confirmedAt)] : []),
+  ], { timestamps: false });
   if (deferred) {
     const _id = new mongoose.Types.ObjectId();
-    await DeferredCharge.create({
+    await DeferredCharge.insertMany([{
       _id, studentId: student._id, termId: term._id, requestId: request._id, amount: creditHours * price,
-      reference: makeReference('DEF', _id), installment: nextInstallment(term), confirmedAt: new Date(),
-    });
-    await StudentWorkflowEvent.create({ ...event, scope: 'paymentChoice', state: 'Deferred to Next Installment' });
+      reference: makeReference('DEF', _id), installment: nextInstallment(term), confirmedAt, createdAt: confirmedAt, updatedAt: confirmedAt,
+    }], { timestamps: false });
   }
 };
 

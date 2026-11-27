@@ -3,6 +3,8 @@
 Every seeded account uses the password in `server/.env` (`SEED_PASSWORD`, example `Diwan@2026`).
 Run `npm run seed` in `server/` first (it wipes the local database).
 
+Use the [requirement-by-requirement guide](demo-requirements.md) for starting accounts, boundary cases and expected results for all 128 requirements.
+
 ## Primary logins
 
 | Role | Email | Student ID |
@@ -13,7 +15,24 @@ Run `npm run seed` in `server/` first (it wipes the local database).
 | Advising student | `nour.adel@student.guc.edu.eg` | `64-11872` |
 | Normal student | `mohamed.mohamedasser@student.guc.edu.eg` | `64-18105` |
 
-Companions (same password): Omar `64-10234` (probation), Sara Nabil `58-18202` (Accepted graduation plan), Abdelrahman `58-18101` (reassigned draft + payments), Dalia `58-18204` (bachelor project + Submitted plan), Ali `67-10112` (no group), Ahmed Samir `64-16702` (advisor removed), lifecycle `64-190xx`.
+### Companions
+
+These students use the same seed password. Find their login email by student ID in the directory.
+
+| Student | ID | Starting case |
+| --- | --- | --- |
+| Karim Mostafa | `61-13390` | EGP 3,200 wallet balance and a payable approval for exactly that amount |
+| Rima Amin | `61-19101` | Exactly 157 completed hours, three unresolved failures and a past Spring schedule ready to process |
+| Yasmin Sami | `61-19102` | GPA 3.69 and bachelor eligibility with two failed non-English courses |
+| Kareem Fawzy | `58-18203` | Complete graduation draft with courses in the next Spring, Summer and Winter |
+| Omar Hassan | `64-10234` | Probation and a review-ready schedule |
+| Sara Nabil | `58-18202` | Accepted graduation plan and approved exit exam |
+| Abdelrahman Wasfy | `58-18101` | Reassigned private draft and a pending request with new and repeated course prices |
+| Dalia Mounir | `58-18204` | Bachelor project, settled companions and a Submitted graduation plan |
+| Ali Mahmoud | `67-10112` | Normal student without an assigned group |
+| Ahmed Samir | `64-16702` | Former advisor’s schedule activity is retained after removal |
+| Ahmed Makhlouf | `58-18103` | Pending cancellation of an unpaid deferred charge |
+| Amr Gamal and Nadine Sherif | `64-19013`, `64-19010` | Editable Spring schedules that can compete for the last seat in CSEN 202 Lab 4 |
 
 ---
 
@@ -22,7 +41,7 @@ Companions (same password): Omar `64-10234` (probation), Sara Nabil `58-18202` (
 | Feature | Case | Where |
 | --- | --- | --- |
 | User accounts | Active and inactive users; Yasmine Nabil (removed advisor) | Administration → User accounts |
-| Terms | Winter teaching term, upcoming Spring advising term, and a past Spring for duplication | Administration → Terms |
+| Terms | Winter teaching term, upcoming Spring advising term, and past Spring and Summer terms for duplication | Administration → Terms |
 | Catalogue | Full course set | Administration → Catalogue |
 | Course offerings / duplicate (req 24) | Duplicate past Spring → current Spring: copies CSEN 602, MATH 401; skips CSEN 401 and CSEN 403 ("Already offered") | Course offerings → Duplicate |
 | Lecture pairing conflict | CSEN 502 Tutorial 3 in Winter and CSEN 202 Lab 2 in Spring each clash with their paired lecture | Notifications → Open, or Lecture pairing in the relevant term |
@@ -46,8 +65,8 @@ Live only: create/edit terms, publish offerings, CSV import, activate/deactivate
 | Extra-hours requests | Pending (Nour MNGT 601 + Laila), Approved, Rejected, Withdrawn | Extra-hours requests |
 | Exit-exam requests | Pending (Mahmoud `58-18201` + Yara), Approved, Rejected | Exit-exam requests |
 | Graduation plans | Submitted: Dalia `58-18204` and Ahmed Makhlouf `58-18103` (both pass every rule, so Accept or Reject either) | Graduation plans |
-| Terms for plans | Next Spring 2026/2027, Summer 2026/2027 and Winter 2027/2028 (no offerings in Summer or the following Winter) | Graduation plan editor |
-| Financial reversals | Pending refund (Nour CSEN 403 + Nada) | Financial records |
+| Terms for plans | Next Spring 2026/2027, Summer 2026/2027 and Winter 2027/2028 with published offerings for the complete plans | Graduation plan editor |
+| Financial reversals | Pending refund (Nour CSEN 403 + Nada) and pending unpaid deferral cancellation (Ahmed Makhlouf) | Financial records |
 | Templates | Create Tutorial 2 for CS semester 5 (left empty on purpose) | Schedule templates |
 | Notifications | Pending actions + advising deadline reminders (7-day reminder on a fresh seed, with the 3-day and 1-day reminders due later); Open links to real rows. Seed sends no emails | Notifications |
 | Lecture pairing | CSEN 502 Tutorial 3 time conflict with Lecture 1 (Winter); lifecycle CSEN 202 Lab 2 clash (Spring) | Lecture pairing |

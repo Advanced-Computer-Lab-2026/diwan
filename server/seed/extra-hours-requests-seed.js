@@ -12,12 +12,18 @@ export const seedExtraHoursRequests = async ({ coordinatorId }) => {
   const term = await AcademicTerm.findOne({ season: 'Spring' }).sort({ termStart: -1 }).lean();
   if (!term) throw new Error('Extra-hours requests: no Spring term');
 
-  for (const { studentId, courseCode, note, status, responseNote = '' } of extraHoursRequests) {
+  for (const { studentId, courseCode, courseCodes = [courseCode], note, status, responseNote = '' } of extraHoursRequests) {
     const student = await Student.findOne({ studentId, studentType: 'Advising' }).select('advisorId').lean();
     if (!student?.advisorId) throw new Error(`Extra-hours requests: no assigned advising student ${studentId}`);
-    const course = await Course.findOne({ code: courseCode }).select('creditHours').lean();
-    if (!course) throw new Error(`Extra-hours requests: no course ${courseCode}`);
-    const isRepeated = Boolean(await AcademicRecord.exists({ studentId: student._id, courseId: course._id, result: { $in: ['failed', 'unattended'] } }));
+    const courses = [];
+    for (const code of courseCodes) {
+      const course = await Course.findOne({ code }).select('creditHours').lean();
+      if (!course) throw new Error(`Extra-hours requests: no course ${code}`);
+      const isRepeated = Boolean(await AcademicRecord.exists({
+        studentId: student._id, courseId: course._id, result: { $in: ['failed', 'unattended'] },
+      }));
+      courses.push({ courseId: course._id, creditHours: course.creditHours, isRepeated, pricePerHour: pricePerHour(isRepeated) });
+    }
     const decided = ['Approved', 'Rejected'].includes(status);
     const submittedAt = new Date(Date.now() - (status === 'Pending' ? 1 : 23) * 86400000);
     const resolvedAt = new Date(submittedAt.getTime() + 3600000);
@@ -32,7 +38,7 @@ export const seedExtraHoursRequests = async ({ coordinatorId }) => {
       studentId: student._id,
       termId: term._id,
       requestedBy: student.advisorId,
-      courses: [{ courseId: course._id, creditHours: course.creditHours, isRepeated, pricePerHour: pricePerHour(isRepeated) }],
+      courses,
       note,
       status,
       responseNote,

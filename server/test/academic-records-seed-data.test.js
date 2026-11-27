@@ -44,8 +44,15 @@ test('academic record seed data is internally consistent', () => {
   for (const student of advisingStudents) {
     const studentRecords = academicRecords.filter(({ studentId }) => studentId === student.studentId);
     if (student.advisingReasons?.includes('failedCourses')) {
-      assert.ok(studentRecords.some(({ result }) => result === 'failed'),
-        `${student.studentId} needs a failed record`);
+      const seasons = new Map();
+      for (const { academicYear, season, result, courseCode } of studentRecords) {
+        if (result !== 'failed') continue;
+        const key = `${academicYear} ${season}`;
+        if (!seasons.has(key)) seasons.set(key, new Set());
+        seasons.get(key).add(courseCode);
+      }
+      assert.ok([...seasons.values()].some((codes) => codes.size > 2),
+        `${student.studentId} needs a season with more than two failed courses`);
     }
     if (student.advisingReasons?.includes('unattendedCourses')) {
       assert.ok(studentRecords.some(({ result }) => result === 'unattended'),

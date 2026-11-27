@@ -4,6 +4,11 @@
 // reversal: the Advisor's cancellation request; with decision, the Coordinator has already acted on it
 // daysAgo: how many Cairo days before today the financial record is dated, so the date filter can be tried
 export const settledExtraHoursRequests = [
+  // Karim can spend this refund on his later CSEN 401 approval, down to a zero balance.
+  {
+    studentId: '61-13390', courseCode: 'CSEN 401', settlement: 'gateway-paid', daysAgo: 30,
+    reversal: { note: 'The student postponed registration.', decision: 'Refunded', responseNote: 'Returned to the student wallet.' },
+  },
   // Dalia's bachelor companions are activated through settlement.
   { studentId: '58-18204', courseCode: 'HUMA 1001', settlement: 'deferred', daysAgo: 8 },
   { studentId: '58-18204', courseCode: 'CSEN 1001', settlement: 'gateway-paid', daysAgo: 7 },
@@ -13,7 +18,10 @@ export const settledExtraHoursRequests = [
   },
   // Paid with the refund credited by the line above (EGP 4,000 back for a repeated course, EGP 3,200 paid for a new one)
   { studentId: '58-18101', courseCode: 'CSEN 403', settlement: 'wallet-paid', daysAgo: 14 },
-  { studentId: '58-18103', courseCode: 'CSEN 401', settlement: 'deferred', daysAgo: 10 },
+  {
+    studentId: '58-18103', courseCode: 'CSEN 401', settlement: 'deferred', daysAgo: 10,
+    reversal: { note: 'Please remove the extra-hours charge from the next installment.' },
+  },
   {
     studentId: '58-10321', courseCode: 'CSEN 1001', settlement: 'deferred', daysAgo: 7,
     reversal: { note: 'The student no longer needs the extra course.', decision: 'Cancelled', responseNote: 'Removed from the next installment.' },
