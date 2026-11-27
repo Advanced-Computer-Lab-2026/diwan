@@ -413,7 +413,7 @@ describe('requirement 70 read-only eligible courses', () => {
     }
   });
 
-  it('adds the academic action while preserving the details page bachelor-project work and results filters', async () => {
+  it('adds the academic action beside the bachelor-project link and preserves results filters', async () => {
     const returnTo = '/students?q=Ada&major=CS&page=2';
     for (const role of ['advisor', 'coordinator']) {
       const fetch = mockApi({ role });
@@ -422,14 +422,15 @@ describe('requirement 70 read-only eligible courses', () => {
       // The link also remembers the details page, so its back link returns there
       const detailsUrl = withResultsUrl('/students/PUBLIC-A', returnTo);
       expect(link).toHaveAttribute('href', `${withResultsUrl('/eligible-courses/PUBLIC-A', returnTo)}&${new URLSearchParams({ back: detailsUrl })}`);
-      await screen.findByRole('heading', { name: 'No bachelor-project terms available' });
+      // The bachelor project has its own page, linked from the same Student pages panel
+      expect(screen.getByRole('link', { name: 'Bachelor project' })).toHaveAttribute('href', expect.stringContaining('/students/PUBLIC-A/bachelor-project?'));
       fireEvent.click(link);
       await screen.findByRole('table', { name: 'Other eligible courses' });
       const back = screen.getByRole('link', { name: 'Back to student details' });
       expect(back).toHaveAttribute('href', withResultsUrl('/students/PUBLIC-A', returnTo));
       fireEvent.click(back);
       expect(await screen.findByRole('link', { name: 'Back to student results' })).toHaveAttribute('href', returnTo);
-      expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/bachelor-projects/'))).toBe(true);
+      expect(fetch.mock.calls.some(([path]) => path.startsWith('/api/bachelor-projects/'))).toBe(false);
       view.unmount();
     }
   });

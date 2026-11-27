@@ -14,6 +14,7 @@ const PAGE_LABELS = [
   [/^\/students\/[^/]+$/, 'Student details'],
   [/^\/students\/[^/]+\/schedule$/, 'Weekly schedule'],
   [/^\/students\/[^/]+\/advising-schedule$/, 'Draft schedule'],
+  [/^\/students\/[^/]+\/bachelor-project$/, 'Bachelor project'],
   [/^\/students\/[^/]+\/graduation-plan$/, 'Graduation plan'],
   [/^\/students\/[^/]+\/exit-exam-requests\/new$/, 'Exit-exam request'],
   [/^\/students\/[^/]+\/extra-hours-requests\/new$/, 'Extra-hours request'],
