@@ -1,0 +1,72 @@
+/* Tablet and phone layout for the whole site, layered over app.css (which stays untouched).
+   Breakpoints: 850px (tablet: sidebar becomes a drawer) and 600px (phone: one column).
+   Screen only, so printouts keep the desktop layout. hooks/use-media-query.js repeats the 850px query. */
+
+/* A table's screen-reader labels are positioned absolute; without this they escape the scroll box
+   and stretch the whole page sideways on narrow screens */
+.table-scroll { position: relative; }
+
+@media screen and (max-width: 850px) {
+  /* Shell: one column; the sidebar slides in over the page (components/app-shell.jsx) */
+  .app-shell { grid-template-columns: minmax(0, 1fr); }
+  .app-shell .sidebar { position: fixed; inset: 0 auto 0 0; z-index: 40; width: min(280px, 85vw); height: 100dvh; transform: translateX(-100%); visibility: hidden; transition: transform .22s ease, visibility 0s linear .22s; }
+  .app-shell.is-drawer-open .sidebar { transform: none; visibility: visible; box-shadow: 8px 0 24px var(--shadow-strong); transition: transform .22s ease; }
+  .app-shell-backdrop { position: fixed; inset: 0; z-index: 35; background: var(--backdrop); animation: responsive-fade-in .2s ease; }
+  @keyframes responsive-fade-in { from { opacity: 0; } to { opacity: 1; } }
+
+  .topbar { gap: var(--space-3); min-height: 60px; padding: 10px 20px; }
+  .topbar-account { gap: var(--space-1); }
+  .main-content { padding: 24px 20px 36px; }
+  .workspace-footer { padding: 14px 20px; }
+
+  .overview-hero, .overview-bottom { grid-template-columns: minmax(0, 1fr); }
+  .overview-hero { min-height: 0; padding: 28px 24px; }
+  .detail-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: var(--space-5); }
+  .metric { padding: 0 var(--space-4); }
+  .metric:nth-child(2n) { border-right: 0; }
+  .preference-grid { grid-template-columns: minmax(0, 1fr); }
+  .transcript-paper { padding: 24px; }
+
+  /* Feature grids with fixed column counts */
+  .workflow-dashboard-summary-grid, .course-hours-grid, .offering-hour-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .student-pages-links { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .semester-gpa-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .offering-session-row, .offering-session-row-custom { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+
+  /* Sign-in pages: the brand panel becomes a short header above the form */
+  .login-layout { grid-template-columns: minmax(0, 1fr); }
+  .login-story { padding: 24px 24px 28px; }
+  .login-story-content { padding: 28px 0 0; }
+  .login-story h1 { font-size: 34px; }
+  .login-story-content > p { max-width: none; }
+  .academic-illustration, .login-story-footer { display: none; }
+  .login-form-section { padding: 32px 20px 40px; }
+}
+
+@media screen and (max-width: 600px) {
+  /* Top bar: icons only; the name and role move to the profile page */
+  .topbar { padding: 8px 12px; }
+  .app-shell .app-shell-profile > span:not(.user-avatar) { display: none; }
+
+  .main-content { padding: 20px 16px 32px; }
+  .workspace-footer { padding: 12px 16px; }
+  .page-stack { gap: 18px; }
+  .back-link { margin-bottom: 16px; }
+  .panel { padding: 18px 16px; }
+  .panel-header, .section-heading { flex-wrap: wrap; gap: var(--space-3); }
+  .student-banner { flex-wrap: wrap; }
+  .resource-state, .empty-state { padding: 40px 16px; }
+  .planned-state { padding: 40px 16px; }
+
+  .detail-grid, .workspace-links { grid-template-columns: minmax(0, 1fr); }
+  .semester-gpa-fields, .offering-session-row, .offering-session-row-custom, .offering-group-row { grid-template-columns: minmax(0, 1fr); }
+  /* Tables keep readable columns and scroll sideways inside their own box instead of squeezing to one word per line */
+  .table-scroll > table { min-width: 560px; }
+  .workspace-link { padding: 18px; gap: var(--space-3); }
+  .metric dd { font-size: 26px; }
+  .overview-hero { padding: 24px 20px; }
+
+  .login-story h1 { font-size: 30px; }
+  .login-form-section .login-theme-toggle { top: var(--space-3); right: var(--space-3); }
+}

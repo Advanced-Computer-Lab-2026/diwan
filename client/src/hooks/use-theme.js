@@ -58,7 +58,8 @@ export function useTheme() {
     return () => query.removeEventListener('change', update);
   }, []);
 
-  useEffect(() => {
+  // Subscribed during commit (layout effect), so a click right after the first render is not missed
+  useLayoutEffect(() => {
     const sync = () => { setSaved(readSavedTheme()); setPalettes(readSavedPalettes()); };
     window.addEventListener(APPEARANCE_EVENT, sync);
     return () => window.removeEventListener(APPEARANCE_EVENT, sync);

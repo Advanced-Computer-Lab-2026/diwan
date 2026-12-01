@@ -7,6 +7,7 @@ import './styles/tokens.css';
 import './styles/app.css';
 import './styles/theme.css';
 import './styles/palettes.css';
+import './styles/responsive.css';
 
 const router = createBrowserRouter([{ path: '*', element: <AuthProvider><App /></AuthProvider> }]);
 
