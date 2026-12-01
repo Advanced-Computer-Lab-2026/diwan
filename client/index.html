@@ -6,6 +6,16 @@
     <meta name="description" content="Diwan university scheduling and advising workspace." />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Diwan | Academic Workspace</title>
+    <script>
+      // Sets the theme before the first paint so a reload never flashes white (same rule as src/utils/theme.js)
+      (function () {
+        var saved = null;
+        try { saved = localStorage.getItem('diwan:theme'); } catch (error) { /* storage blocked */ }
+        var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
+        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0c141d');
+      })();
+    </script>
   </head>
   <body>
     <div id="root"></div>

@@ -7,6 +7,7 @@ import { ROLE_LABELS } from '../services/access.js';
 import { Brand } from './brand.jsx';
 import { PageHeadingContext } from '../context/page-heading-context.jsx';
 import { pageTrail } from '../utils/page-trail.js';
+import { ThemeToggle } from './theme-toggle.jsx';
 import '../styles/app-shell.css';
 
 const HEADER_TITLES = {
@@ -87,6 +88,7 @@ export default function AppShell() {
             </nav>
           </div>
           <div className="topbar-account">
+            <ThemeToggle />
             <NavLink className="icon-button app-shell-notifications" to="/notifications" aria-label="Notifications" title="Notifications"><Bell size={18} aria-hidden="true" /></NavLink>
             <NavLink className="app-shell-profile" to="/profile" aria-label="My profile" aria-describedby="workspace-role" title="My profile">
               <span className="user-avatar" aria-hidden="true">{user.fullName[0]}</span>

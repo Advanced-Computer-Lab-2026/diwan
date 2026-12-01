@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { BookOpen, Eye, EyeOff } from 'lucide-react';
 import { Brand } from '../components/brand.jsx';
+import { ThemeToggle } from '../components/theme-toggle.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { forgotPassword, resetPassword } from '../services/auth-service.js';
 
@@ -100,7 +101,7 @@ export default function ForgotPasswordPage() {
       <div className="login-story-content"><span className="login-edition">UNIVERSITY LIFE, SIMPLIFIED</span><h1>A fresh start.<br /><em>Back on your path.</em></h1><p>Reset your password securely to return to your academic workspace.</p><div className="academic-illustration" aria-hidden="true"><span className="illustration-line" /><div className="illustration-book"><BookOpen size={58} strokeWidth={1} /></div><span className="illustration-label">LEARN. PLAN. MOVE FORWARD.</span></div></div>
       <div className="login-story-footer"><span>DIWAN / ACADEMIC WORKSPACE</span></div>
     </section>
-    <section className="login-form-section" aria-labelledby="reset-heading"><div className="login-form-wrap">
+    <section className="login-form-section" aria-labelledby="reset-heading"><ThemeToggle className="login-theme-toggle" /><div className="login-form-wrap">
       <p className="eyebrow">Account recovery</p><h2 id="reset-heading">{step === 'email' ? 'Forgot your password?' : 'Set a new password'}</h2>
       <p className="page-description">{step === 'email' ? 'Enter your GUC email to request a six-digit reset code.' : 'Enter the code from your email and choose a new password. The code expires after 10 minutes and stops working after 5 wrong tries.'}</p>
       {message && <p className="notice" role="status">{message}</p>}

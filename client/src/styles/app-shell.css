@@ -6,7 +6,7 @@
 .app-shell .app-shell-role { display: inline-block; padding: 0 var(--space-2); border-radius: 5px; background: var(--teal-light); color: var(--teal); font-size: 10px; font-weight: 600; white-space: nowrap; }
 
 /* Collapsed sidebar opened by pointing at it: it floats over the page instead of pushing it */
-.app-shell.is-peeking .sidebar { width: 245px; z-index: 30; box-shadow: 8px 0 24px #0b1a2a33; }
+.app-shell.is-peeking .sidebar { width: 245px; z-index: 30; box-shadow: 8px 0 24px var(--shadow-strong); }
 .app-shell.is-peeking .brand-link { padding: 31px 26px; }
 .app-shell.is-peeking .primary-navigation { padding: 0 15px; }
 .app-shell.is-peeking .nav-link { justify-content: flex-start; padding: 11px 13px; }

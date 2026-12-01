@@ -1,0 +1,20 @@
+/* Dark-theme touches that tokens alone cannot express (hooks/use-theme.js, tokens.css). Screen only, like the dark tokens. */
+@media screen {
+  :root[data-theme='dark'] .sidebar { border-right: 1px solid var(--border); }
+  :root[data-theme='dark'] .overview-hero { border: 1px solid var(--border); }
+  :root[data-theme='dark'] .login-story { border-right: 1px solid var(--border); }
+  :root[data-theme='dark'] .panel, :root[data-theme='dark'] .workspace-link { box-shadow: 0 1px 2px var(--shadow); }
+  :root[data-theme='dark'] select { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12' fill='none'%3E%3Cpath d='M2.5 4.5 6 8l3.5-3.5' stroke='%239aa6b2' stroke-width='1.4' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E"); }
+}
+
+/* Theme switch as a reveal (View Transitions API, started in hooks/use-theme.js): the old page stays
+   still underneath while the new theme grows out of the toggle (top right) until it reaches the
+   bottom-left corner. The circle itself is animated from the hook, which knows the toggle's position. */
+:root[data-theme-reveal]::view-transition-old(root), :root[data-theme-reveal]::view-transition-new(root) { animation: none; mix-blend-mode: normal; }
+:root[data-theme-reveal]::view-transition-old(root) { z-index: 1; }
+:root[data-theme-reveal]::view-transition-new(root) { z-index: 2; }
+
+/* Theme toggle (components/theme-toggle.jsx) */
+.theme-toggle[aria-pressed='true'] { color: var(--teal); }
+.login-form-section { position: relative; }
+.login-form-section .login-theme-toggle { position: absolute; top: var(--space-5); right: var(--space-5); }

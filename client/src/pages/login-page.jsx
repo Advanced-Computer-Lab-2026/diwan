@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { ArrowRight, BookOpen, Eye, EyeOff, LoaderCircle } from 'lucide-react';
 import { Link, Navigate, useLocation } from 'react-router-dom';
 import { Brand } from '../components/brand.jsx';
+import { ThemeToggle } from '../components/theme-toggle.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 
 export default function LoginPage() {
@@ -37,6 +38,7 @@ export default function LoginPage() {
         <div className="login-story-footer"><span>DIWAN / ACADEMIC WORKSPACE</span></div>
       </section>
       <section className="login-form-section" aria-labelledby="login-heading">
+        <ThemeToggle className="login-theme-toggle" />
         <div className="login-form-wrap">
           <p className="eyebrow">Welcome to your workspace</p>
           <h2 id="login-heading">Sign in to Diwan</h2>
