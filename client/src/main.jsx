@@ -6,6 +6,7 @@ import { AuthProvider } from './context/auth-context.jsx';
 import './styles/tokens.css';
 import './styles/app.css';
 import './styles/theme.css';
+import './styles/palettes.css';
 
 const router = createBrowserRouter([{ path: '*', element: <AuthProvider><App /></AuthProvider> }]);
 

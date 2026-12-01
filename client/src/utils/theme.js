@@ -1,7 +1,8 @@
-// Light or dark theme. index.html runs the same rule before React loads, so a reload never
-// flashes the other theme. Keep THEME_STORAGE_KEY and resolveTheme in step with that script.
+import { readSavedPalette, resolvePalette } from './palettes.js';
+
+// Light or dark theme, plus that mode's colour palette (utils/palettes.js). index.html runs the
+// same rule before React loads, so a reload never flashes the other theme. Keep THEME_STORAGE_KEY and resolveTheme in step with that script.
 export const THEME_STORAGE_KEY = 'diwan:theme';
-const BROWSER_BAR_COLORS = { light: '#182b43', dark: '#0c141d' };
 const DARK_QUERY = '(prefers-color-scheme: dark)';
 
 // A saved choice wins; with none, the theme follows the operating system
@@ -23,7 +24,10 @@ export function systemThemeQuery() {
   return typeof window.matchMedia === 'function' ? window.matchMedia(DARK_QUERY) : null;
 }
 
-export function applyTheme(theme) {
+// `paletteId` defaults to the palette saved for this mode
+export function applyTheme(theme, paletteId) {
+  const palette = paletteId ? resolvePalette(theme, paletteId) : readSavedPalette(theme);
   document.documentElement.dataset.theme = theme;
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', BROWSER_BAR_COLORS[theme]);
+  document.documentElement.dataset.palette = palette.id;
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', palette.browserBar);
 }

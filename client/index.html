@@ -7,13 +7,20 @@
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>Diwan | Academic Workspace</title>
     <script>
-      // Sets the theme before the first paint so a reload never flashes white (same rule as src/utils/theme.js)
+      // Sets the theme and its palette before the first paint so a reload never flashes the wrong colours
+      // (same rules as src/utils/theme.js and src/utils/palettes.js)
       (function () {
         var saved = null;
         try { saved = localStorage.getItem('diwan:theme'); } catch (error) { /* storage blocked */ }
         var dark = saved === 'dark' || (saved !== 'light' && window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches);
-        document.documentElement.dataset.theme = dark ? 'dark' : 'light';
-        if (dark) document.querySelector('meta[name="theme-color"]').setAttribute('content', '#0c141d');
+        var mode = dark ? 'dark' : 'light';
+        var bars = { light: { diwan: '#182b43', sage: '#1d3a2d', lavender: '#2d2349' }, dark: { midnight: '#0c141d', forest: '#0a120e', plum: '#120d18' } };
+        var palette = null;
+        try { palette = localStorage.getItem('diwan:palette-' + mode); } catch (error) { /* storage blocked */ }
+        if (!bars[mode].hasOwnProperty(palette)) palette = dark ? 'midnight' : 'diwan';
+        document.documentElement.dataset.theme = mode;
+        document.documentElement.dataset.palette = palette;
+        document.querySelector('meta[name="theme-color"]').setAttribute('content', bars[mode][palette]);
       })();
     </script>
   </head>

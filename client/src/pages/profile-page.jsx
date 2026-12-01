@@ -1,3 +1,4 @@
+import { AppearancePanel } from '../components/appearance-panel.jsx';
 import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
@@ -16,7 +17,7 @@ export default function ProfilePage() {
       <PageHeading
         eyebrow="Workspace"
         title="My profile"
-        description="Your account and academic information, available only to you."
+        description="Your account, academic information, and appearance settings, available only to you."
         backTo="/"
         backLabel="Back to overview"
       />
@@ -117,6 +118,7 @@ export default function ProfilePage() {
           </>
         )}
       </ResourceState>
+      <AppearancePanel />
     </section>
   );
 }
