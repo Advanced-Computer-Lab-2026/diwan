@@ -1,6 +1,10 @@
 /* Shared workspace navigation (components/app-shell.jsx) */
 .app-shell .app-shell-toggle { flex-shrink: 0; }
 .app-shell .app-shell-notifications[aria-current='page'] { color: var(--teal); background: var(--teal-light); }
+/* Red dot on the bell while anything is unread; the ring matches the top bar so it reads as cut out */
+.app-shell .app-shell-notifications { position: relative; }
+.app-shell .app-shell-unread-dot { position: absolute; top: 7px; right: 8px; width: 9px; height: 9px; border-radius: 50%; background: var(--alert-dot); box-shadow: 0 0 0 2px var(--surface); animation: app-shell-dot-in .25s ease-out; }
+@keyframes app-shell-dot-in { from { transform: scale(0); } to { transform: scale(1); } }
 .app-shell .app-shell-profile { display: inline-flex; align-items: center; gap: var(--space-2); border-radius: 7px; padding: var(--space-1); text-decoration: none; }
 .app-shell .app-shell-profile:hover, .app-shell .app-shell-profile[aria-current='page'] { background: var(--teal-light); }
 .app-shell .app-shell-role { display: inline-block; padding: 0 var(--space-2); border-radius: 5px; background: var(--teal-light); color: var(--teal); font-size: 10px; font-weight: 600; white-space: nowrap; }

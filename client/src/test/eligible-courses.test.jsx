@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createMemoryRouter, Link, RouterProvider, useLocation, useNavigate } from 'react-router-dom';
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
+import { pageCalls } from './shell-requests.js';
 import { getStudentEligibleCourses } from '../services/eligible-course-service.js';
 import { withResultsUrl } from '../services/student-service.js';
 
@@ -125,7 +126,7 @@ describe('requirement 70 read-only eligible courses', () => {
     expect(within(screen.getByRole('table', { name: 'Selected courses' })).getByRole('button', { name: 'Remove HUMA 701 from draft' })).toBeDisabled();
     expect(screen.getByText(/Completed courses, mandatory courses/)).toHaveTextContent('Prerequisites are checked against passed academic results.');
     expect(screen.getByText(/exact recorded major and semester cohort/)).toHaveTextContent('No promotion to a future cohort is assumed.');
-    expect(fetch.mock.calls.map(([path]) => path)).toEqual([
+    expect(pageCalls(fetch).map(([path]) => path)).toEqual([
       '/api/auth/me', '/api/terms', `/api/eligible-courses/students/PUBLIC-A?termId=${WINTER}`,
     ]);
     expect(fetch).toHaveBeenCalledWith('/api/terms', expect.objectContaining({ credentials: 'include', signal: expect.any(AbortSignal) }));
@@ -136,7 +137,7 @@ describe('requirement 70 read-only eligible courses', () => {
     const fetch = mockApi({ role, studentType });
     mount();
     await screen.findByRole('heading', { name: 'This page is not available to your role.' });
-    expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/api/auth/me']);
+    expect(pageCalls(fetch).map(([path]) => path)).toEqual(['/api/auth/me']);
     expect(screen.queryByRole('combobox')).not.toBeInTheDocument();
     assertReadOnly(fetch);
   });

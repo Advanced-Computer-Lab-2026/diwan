@@ -8,6 +8,7 @@ import { Brand } from './brand.jsx';
 import { PageHeadingContext } from '../context/page-heading-context.jsx';
 import { pageTrail } from '../utils/page-trail.js';
 import { ThemeToggle } from './theme-toggle.jsx';
+import { useUnreadNotifications } from '../hooks/use-unread-notifications.js';
 import '../styles/app-shell.css';
 
 const HEADER_TITLES = {
@@ -21,6 +22,7 @@ const HEADER_TITLES = {
 export default function AppShell() {
   const { user, logout } = useAuth();
   const location = useLocation();
+  const hasUnread = useUnreadNotifications(user);
   // The sidebar stays collapsed on every page unless the toggle pins it open
   const [collapsed, setCollapsed] = useState(true);
   // Collapsed sidebar opens while the mouse (or keyboard focus) is on it, and closes when it leaves
@@ -89,7 +91,10 @@ export default function AppShell() {
           </div>
           <div className="topbar-account">
             <ThemeToggle />
-            <NavLink className="icon-button app-shell-notifications" to="/notifications" aria-label="Notifications" title="Notifications"><Bell size={18} aria-hidden="true" /></NavLink>
+            <NavLink className="icon-button app-shell-notifications" to="/notifications" aria-label="Notifications" aria-describedby={hasUnread ? 'workspace-unread' : undefined} title={hasUnread ? 'Notifications (unread)' : 'Notifications'}>
+              <Bell size={18} aria-hidden="true" />
+              {hasUnread && <><span className="app-shell-unread-dot" aria-hidden="true" /><span className="sr-only" id="workspace-unread">You have unread notifications</span></>}
+            </NavLink>
             <NavLink className="app-shell-profile" to="/profile" aria-label="My profile" aria-describedby="workspace-role" title="My profile">
               <span className="user-avatar" aria-hidden="true">{user.fullName[0]}</span>
               <span><strong>{user.fullName.split(' ')[0]}</strong><span className="app-shell-role" id="workspace-role">{ROLE_LABELS[user.role]}</span></span>

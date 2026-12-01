@@ -32,6 +32,7 @@
   --danger-hover: #8c2b2b;
   --danger-light: #fceeee;
   --danger-border: #ebc9c9;
+  --alert-dot: #d93636;
   --success: #276338;
   --success-light: #d8efdc;
   --success-text: #16635d;
@@ -98,6 +99,7 @@
     --danger-hover: #f5a5a5;
     --danger-light: #351e22;
     --danger-border: #5b2f34;
+    --alert-dot: #ff5a5a;
     --success: #86d29a;
     --success-light: #1a3324;
     --success-text: #86d29a;

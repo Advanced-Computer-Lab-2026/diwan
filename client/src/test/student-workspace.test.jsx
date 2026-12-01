@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { MemoryRouter, useLocation } from 'react-router-dom';
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
+import { pageCalls } from './shell-requests.js';
 import { STUDENT_FILTERS } from '../services/student-service.js';
 
 const account = { _id: 'account-id', role: 'coordinator', fullName: 'Test Staff', email: 'staff@example.com' };
@@ -580,6 +581,6 @@ describe('academic authorization and unavailable data', () => {
     if (user.advisor) expect(screen.getByRole('link', { name: user.advisor.email })).toHaveAttribute('href', `mailto:${user.advisor.email}`);
     else expect(screen.getByText('Assigned advisor').nextElementSibling.textContent).toBe(advisorLabel);
     expect(fetch.mock.calls.filter(([path]) => path === '/api/auth/me')).toHaveLength(2);
-    expect(fetch.mock.calls.every(([path, options]) => path === '/api/auth/me' && options.credentials === 'include')).toBe(true);
+    expect(pageCalls(fetch).every(([path, options]) => path === '/api/auth/me' && options.credentials === 'include')).toBe(true);
   });
 });

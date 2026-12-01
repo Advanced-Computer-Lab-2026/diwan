@@ -39,6 +39,12 @@ test('notification API', async (t) => {
 
   await t.test('requires a login', async () => {
     assert.equal((await call('GET', '/api/notifications')).status, 401);
+    assert.equal((await call('GET', '/api/notifications/unread-count')).status, 401);
+  });
+
+  await t.test('counts only my own unread notifications', async () => {
+    assert.deepEqual((await call('GET', '/api/notifications/unread-count', advisor)).body, { unreadCount: 2 });
+    assert.deepEqual((await call('GET', '/api/notifications/unread-count', coordinator)).body, { unreadCount: 1 });
   });
 
   await t.test('lists only my notifications, newest first, with their link', async () => {
@@ -63,6 +69,7 @@ test('notification API', async (t) => {
     assert.equal(status, 200);
     assert.equal(body.notification.isRead, true);
     assert.equal(body.notification.link, '/slot-change-requests/abc');
+    assert.equal((await call('GET', '/api/notifications/unread-count', advisor)).body.unreadCount, 1);
   });
 
   await t.test('marks all of my notifications as read and no one else\'s', async () => {
@@ -70,5 +77,7 @@ test('notification API', async (t) => {
     assert.equal(status, 200);
     assert.equal(body.updated, 1);
     assert.equal((await Notification.findById(othersNotification._id)).isRead, false);
+    assert.equal((await call('GET', '/api/notifications/unread-count', advisor)).body.unreadCount, 0);
+    assert.equal((await call('GET', '/api/notifications/unread-count', coordinator)).body.unreadCount, 1);
   });
 });
