@@ -68,6 +68,7 @@ import LecturePairingsPage from './pages/lecture-pairings-page.jsx';
 import LecturePairingDetailPage from './pages/lecture-pairing-detail-page.jsx';
 import MyRequestsPage from './pages/my-requests-page.jsx';
 import StudentBachelorProjectPage from './pages/student-bachelor-project-page.jsx';
+import GpaCalculatorPage from './pages/gpa-calculator-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -234,6 +235,9 @@ export default function App() {
               <Route path="schedule-activity" element={<ScheduleActivityPage />} />
               <Route path="lecture-pairings" element={<LecturePairingsPage />} />
               <Route path="lecture-pairings/:offeringId" element={<LecturePairingDetailPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['normal-student', 'advising-student']} />}>
+              <Route path="gpa-calculator" element={<GpaCalculatorPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

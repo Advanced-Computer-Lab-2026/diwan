@@ -38,3 +38,7 @@ export function canViewScheduleActivity(user) {
 export function canViewWorkflowDashboard(user) {
   return user?.role === 'coordinator';
 }
+
+export function canUseGpaCalculator(user) {
+  return ['normal-student', 'advising-student'].includes(user?.role);
+}
