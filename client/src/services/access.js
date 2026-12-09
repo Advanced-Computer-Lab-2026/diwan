@@ -38,3 +38,8 @@ export function canViewScheduleActivity(user) {
 export function canViewWorkflowDashboard(user) {
   return user?.role === 'coordinator';
 }
+
+// Sprint 3: students compare majors and ask to change theirs
+export function canRequestMajorChange(user) {
+  return ['normal-student', 'advising-student'].includes(user?.role);
+}

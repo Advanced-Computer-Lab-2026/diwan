@@ -68,6 +68,9 @@ import LecturePairingsPage from './pages/lecture-pairings-page.jsx';
 import LecturePairingDetailPage from './pages/lecture-pairing-detail-page.jsx';
 import MyRequestsPage from './pages/my-requests-page.jsx';
 import StudentBachelorProjectPage from './pages/student-bachelor-project-page.jsx';
+import MyMajorChangeRequestsPage from './pages/my-major-change-requests-page.jsx';
+import MajorChangeRequestsPage from './pages/major-change-requests-page.jsx';
+import MajorChangeRequestDetailPage from './pages/major-change-request-detail-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -164,6 +167,8 @@ export default function App() {
               <Route path="exit-exam-requests" element={<ExitExamRequestsPage />} />
               <Route path="exit-exam-requests/:requestId" element={<ExitExamRequestDetailPage />} />
               <Route path="workflow-dashboard" element={<WorkflowDashboardGuard />} />
+              <Route path="major-change-requests" element={<MajorChangeRequestsPage />} />
+              <Route path="major-change-requests/:requestId" element={<MajorChangeRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
@@ -234,6 +239,9 @@ export default function App() {
               <Route path="schedule-activity" element={<ScheduleActivityPage />} />
               <Route path="lecture-pairings" element={<LecturePairingsPage />} />
               <Route path="lecture-pairings/:offeringId" element={<LecturePairingDetailPage />} />
+            </Route>
+            <Route element={<RoleGuard roles={['normal-student', 'advising-student']} />}>
+              <Route path="my-major-change-requests" element={<MyMajorChangeRequestsPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />

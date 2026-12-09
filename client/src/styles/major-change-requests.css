@@ -1,0 +1,8 @@
+/* Major-change requests (pages/my-major-change-requests-page.jsx, pages/major-change-request-detail-page.jsx, components/major-comparison.jsx) */
+.major-change-comparison { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.major-change-comparison h3 { margin: var(--space-2) 0 0; }
+.major-change-course-name { display: block; color: var(--muted); font-size: 12px; }
+.major-change-choice { display: grid; gap: var(--space-2); max-width: 240px; margin-bottom: var(--space-4); }
+.major-change-actions { display: flex; justify-content: flex-end; margin-top: var(--space-4); }
+@media (max-width: 850px) { .major-change-choice { max-width: none; } }
+@media (max-width: 600px) { .major-change-actions .button { width: 100%; justify-content: center; } }
