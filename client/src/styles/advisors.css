@@ -6,8 +6,8 @@
 .advisor-message { margin-bottom: 16px; }
 .advisor-confirm { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin-bottom: 16px; }
 .advisor-confirm-actions { display: flex; gap: 10px; }
-.button-danger { background: var(--danger); color: white; }
-.button-danger:hover:not(:disabled) { background: #8c2b2b; }
+.button-danger { background: var(--danger); color: var(--on-accent); }
+.button-danger:hover:not(:disabled) { background: var(--danger-hover); }
 .assignment-panel { border-color: var(--teal); }
 .assignment-dialog { width: min(640px, calc(100% - 32px)); }
 .assignment-dialog .advisor-form-row { margin-top: var(--space-4); }

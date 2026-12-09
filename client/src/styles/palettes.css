@@ -1,0 +1,167 @@
+/* Colour palettes (utils/palettes.js). <html data-palette> holds the palette of the current mode and
+   overrides the tokens from tokens.css. Status colours (success, warning, danger) never change, so a
+   badge means the same thing in every palette. Each block also styles its preview card on the
+   profile page. Diwan and Midnight are the defaults in tokens.css; their blocks below only feed the
+   preview cards. Screen only: printouts keep the default light look. Every text pair passes WCAG AA. */
+@media screen {
+  .palette-preview[data-palette='diwan'] {
+    --page: #f6f5f1; --surface: #fffefa; --border: #e2e5e1; --chrome: #182b43;
+    --teal: #16686e; --on-accent: #ffffff; --text: #203147; --muted: #626f7c;
+  }
+  .palette-preview[data-palette='midnight'] {
+    --page: #10171f; --surface: #161f29; --border: #283340; --chrome: #0c141d;
+    --teal: #5cc4b6; --on-accent: #08201e; --text: #e3e8ed; --muted: #9aa6b2;
+  }
+
+  /* Sage (light): soft green-grey surfaces, deep green accent */
+  :root[data-theme='light'][data-palette='sage'], .palette-preview[data-palette='sage'] {
+    --navy: #1b3a2c;
+    --chrome: #1d3a2d;
+    --teal: #2f6b4a;
+    --teal-hover: #245639;
+    --teal-light: #e3efe6;
+    --teal-border: #b5d3be;
+    --page: #f3f6f1;
+    --surface: #fdfefb;
+    --surface-muted: #eef3ec;
+    --surface-subtle: #f6f9f4;
+    --surface-hover: #e6eee3;
+    --input-bg: #fdfefb;
+    --input-border: #d3ddd0;
+    --text: #1f3328;
+    --muted: #5b6d62;
+    --faint: #a2b0a6;
+    --placeholder: #64756a;
+    --border: #dde5da;
+    --row-border: #e5ece2;
+    --on-accent: #ffffff;
+    --focus-ring: #4ea374;
+    --neutral-light: #e9efe7;
+    --neutral-text: #526257;
+    --notice-bg: #eaf2e8;
+    --notice-border: #d2e2cf;
+    --notice-text: #4c6252;
+    --shadow: #1d3a2d05;
+    --shadow-strong: #0f231833;
+    --backdrop: #1d3a2d80;
+  }
+
+  /* Lavender (light): pale violet surfaces, plum accent */
+  :root[data-theme='light'][data-palette='lavender'], .palette-preview[data-palette='lavender'] {
+    --navy: #2e2450;
+    --chrome: #2d2349;
+    --teal: #6a3f8f;
+    --teal-hover: #573176;
+    --teal-light: #f0e8f6;
+    --teal-border: #d5c2e4;
+    --page: #f6f4f9;
+    --surface: #fefdff;
+    --surface-muted: #f1eef6;
+    --surface-subtle: #f9f7fb;
+    --surface-hover: #ebe6f2;
+    --input-bg: #fefdff;
+    --input-border: #dcd6e5;
+    --text: #2a2340;
+    --muted: #67607a;
+    --faint: #aca6b8;
+    --placeholder: #736c82;
+    --border: #e3dfea;
+    --row-border: #ebe7f0;
+    --on-accent: #ffffff;
+    --focus-ring: #9a6cc4;
+    --neutral-light: #eeebf2;
+    --neutral-text: #5b566a;
+    --notice-bg: #f1edf6;
+    --notice-border: #e0d8ea;
+    --notice-text: #5c5370;
+    --shadow: #2d234905;
+    --shadow-strong: #1a143033;
+    --backdrop: #2d234980;
+  }
+
+  /* Forest (dark): green-black surfaces, mint accent */
+  :root[data-theme='dark'][data-palette='forest'], .palette-preview[data-palette='forest'] {
+    --navy: #dcebe1;
+    --chrome: #0a120e;
+    --teal: #7fd6a4;
+    --teal-hover: #9fe2bb;
+    --teal-light: #173226;
+    --teal-border: #2a5640;
+    --page: #0e1612;
+    --surface: #142019;
+    --surface-muted: #19271f;
+    --surface-subtle: #16231c;
+    --surface-hover: #1f3027;
+    --input-bg: #0f1813;
+    --input-border: #2c3d33;
+    --text: #e1ebe4;
+    --muted: #98aa9e;
+    --faint: #5c6e62;
+    --placeholder: #7a8d80;
+    --border: #253429;
+    --row-border: #1f2c24;
+    --on-accent: #072014;
+    --focus-ring: #8fe0b2;
+    --neutral-light: #1f2c25;
+    --neutral-text: #aebdb3;
+    --notice-bg: #162a1f;
+    --notice-border: #27443a;
+    --notice-text: #b6cdbf;
+  }
+
+  /* Plum (dark): aubergine surfaces, lilac accent */
+  :root[data-theme='dark'][data-palette='plum'], .palette-preview[data-palette='plum'] {
+    --navy: #efe3f5;
+    --chrome: #120d18;
+    --teal: #e09ad0;
+    --teal-hover: #ebb6de;
+    --teal-light: #35203a;
+    --teal-border: #5e3a5d;
+    --page: #16111c;
+    --surface: #1e1726;
+    --surface-muted: #251c2f;
+    --surface-subtle: #211a2a;
+    --surface-hover: #2c2238;
+    --input-bg: #17121e;
+    --input-border: #3b2f49;
+    --text: #ece4f1;
+    --muted: #ab9db8;
+    --faint: #6c5f79;
+    --placeholder: #8f80a0;
+    --border: #322840;
+    --row-border: #2a2136;
+    --on-accent: #2a0d24;
+    --focus-ring: #eaa8db;
+    --neutral-light: #2b2234;
+    --neutral-text: #bcb0c7;
+    --notice-bg: #2a1d30;
+    --notice-border: #43304a;
+    --notice-text: #cdbfd6;
+  }
+}
+
+/* Appearance panel (components/appearance-panel.jsx) */
+.palette-group + .palette-group { margin-top: var(--space-5); }
+.palette-group > legend { margin-bottom: var(--space-3); padding: 0; color: var(--navy); font-size: 13px; font-weight: 600; }
+.palette-group { margin: 0; padding: 0; border: 0; min-width: 0; }
+.palette-options { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: var(--space-3); }
+.palette-option { display: grid; gap: var(--space-2); padding: var(--space-2); border: 1px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); text-align: left; cursor: pointer; transition: border-color .15s, background .15s, box-shadow .15s, transform .15s; }
+/* The whole card is the button, so hovering anywhere on it lifts and tints it */
+.palette-option:hover { border-color: var(--teal); background: var(--surface-hover); box-shadow: 0 6px 16px var(--shadow-strong); transform: translateY(-2px); }
+.palette-option:active { transform: translateY(0); box-shadow: 0 2px 6px var(--shadow-strong); }
+.palette-option[aria-pressed='true'] { border-color: var(--teal); box-shadow: 0 0 0 1px var(--teal); }
+.palette-option[aria-pressed='true']:hover { box-shadow: 0 0 0 1px var(--teal), 0 6px 16px var(--shadow-strong); }
+@media (prefers-reduced-motion: reduce) { .palette-option, .palette-option:hover, .palette-option:active { transform: none; transition: none; } }
+.palette-option:focus-visible { outline: 2px solid var(--focus-ring); outline-offset: 2px; }
+.palette-option-label { display: flex; align-items: center; justify-content: space-between; gap: var(--space-2); padding: 0 var(--space-1); font-size: 13px; font-weight: 600; }
+.palette-option-label svg { color: var(--teal); flex-shrink: 0; }
+.palette-option-description { padding: 0 var(--space-1) var(--space-1); color: var(--muted); font-size: 11px; }
+/* The mini page: a sidebar strip, a card with two text lines, and a filled button, all in the palette's own colours */
+.palette-preview { display: grid; grid-template-columns: 18px 1fr; height: 64px; overflow: hidden; border: 1px solid var(--border); border-radius: 7px; background: var(--page); }
+.palette-preview-sidebar { background: var(--chrome); }
+.palette-preview-body { display: flex; align-items: center; padding: 8px; }
+.palette-preview-card { flex: 1; display: flex; align-items: center; justify-content: space-between; gap: 6px; height: 100%; padding: 6px 8px; border: 1px solid var(--border); border-radius: 5px; background: var(--surface); }
+.palette-preview-lines { display: grid; gap: 5px; flex: 1; }
+.palette-preview-lines span { display: block; height: 5px; border-radius: 3px; background: var(--text); }
+.palette-preview-lines span + span { width: 65%; background: var(--muted); }
+.palette-preview-button { width: 26px; height: 12px; border-radius: 3px; background: var(--teal); }

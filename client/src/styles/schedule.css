@@ -3,14 +3,14 @@
 .schedule-days-off { display: flex; flex-wrap: wrap; gap: 6px; padding-top: 8px; font-family: var(--font-body); font-size: 13px; }
 
 /* Class colours by type, on top of the WeeklyGrid boxes (two classes, so they win over .grid-box in app.css) */
-.grid-box.grid-box-lecture { background: #eaf1f7; border-color: #bdd1e0; }
-.grid-box.grid-box-tutorial { background: var(--teal-light); border-color: #b7d7cd; }
-.grid-box.grid-box-lab { background: var(--warning-light); border-color: #e6d4ab; }
+.grid-box.grid-box-lecture { background: var(--lecture-bg); border-color: var(--lecture-border); }
+.grid-box.grid-box-tutorial { background: var(--teal-light); border-color: var(--teal-border); }
+.grid-box.grid-box-lab { background: var(--warning-light); border-color: var(--lab-border); }
 .schedule-legend { display: flex; gap: 14px; color: var(--muted); font-size: 11px; }
 .schedule-legend span::before { content: ''; display: inline-block; width: 10px; height: 10px; margin-right: 6px; border: 1px solid; border-radius: 3px; vertical-align: -1px; }
-.schedule-legend .legend-lecture::before { background: #eaf1f7; border-color: #bdd1e0; }
-.schedule-legend .legend-tutorial::before { background: var(--teal-light); border-color: #b7d7cd; }
-.schedule-legend .legend-lab::before { background: var(--warning-light); border-color: #e6d4ab; }
+.schedule-legend .legend-lecture::before { background: var(--lecture-bg); border-color: var(--lecture-border); }
+.schedule-legend .legend-tutorial::before { background: var(--teal-light); border-color: var(--teal-border); }
+.schedule-legend .legend-lab::before { background: var(--warning-light); border-color: var(--lab-border); }
 
 .schedule-columns { display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); gap: 23px; align-items: start; }
 .schedule-columns td .button-quiet { white-space: nowrap; }

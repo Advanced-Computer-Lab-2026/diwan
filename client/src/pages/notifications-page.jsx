@@ -5,7 +5,7 @@ import { Badge } from '../components/badge.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
 import { ResourceState } from '../components/resource-state.jsx';
 import { useResource } from '../hooks/use-resource.js';
-import { notificationService } from '../services/notification-service.js';
+import { announceNotificationsChanged, notificationService } from '../services/notification-service.js';
 import { formatDateTime } from '../utils/format.js';
 import '../styles/notifications.css';
 
@@ -54,6 +54,7 @@ export default function NotificationsPage() {
       if (focused) focusAfterRead.current = { trigger, index };
       setActionError('');
       setReadIds((current) => new Set([...current, ...(id ? [id] : notifications.map((item) => item.id))]));
+      announceNotificationsChanged();
     } catch (err) {
       setActionError(err.message);
     } finally {
@@ -65,7 +66,7 @@ export default function NotificationsPage() {
   // and if it fails the notification just stays unread.
   function handleOpen(notification) {
     if (notification.isRead) return;
-    notificationService.markAsRead(notification.id).catch(() => {});
+    notificationService.markAsRead(notification.id).then(announceNotificationsChanged, () => {});
   }
 
   return (

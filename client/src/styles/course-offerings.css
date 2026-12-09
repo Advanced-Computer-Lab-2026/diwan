@@ -23,14 +23,14 @@
 .offering-clash-list { margin: var(--space-2) 0 0; padding-left: var(--space-5); }
 .offering-course-preview + .muted { margin-top: var(--space-4); }
 .offering-remove { width: 41px; height: 41px; border: 1px solid var(--border); border-radius: 6px; background: var(--surface); color: var(--muted); display: grid; place-items: center; }
-.offering-remove:hover:not(:disabled) { color: var(--danger); border-color: #ebc9c9; }
+.offering-remove:hover:not(:disabled) { color: var(--danger); border-color: var(--danger-border); }
 .offering-add { justify-self: start; margin-top: 12px; padding-left: 8px; padding-right: 10px; min-height: 36px; }
 .offering-actions { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; }
 .offering-actions-end { justify-content: flex-end; padding-top: 18px; border-top: 1px solid var(--border); }
 .button-small { min-height: 34px; padding: 6px 11px; font-size: 12px; }
-.button-danger { border-color: #ebc9c9; background: var(--surface); color: var(--danger); }
-.button-danger:hover:not(:disabled) { background: #fceeee; }
-.button-danger-solid { background: var(--danger); color: white; }
+.button-danger { border-color: var(--danger-border); background: var(--surface); color: var(--danger); }
+.button-danger:hover:not(:disabled) { background: var(--danger-light); }
+.button-danger-solid { background: var(--danger); color: var(--on-accent); }
 .offering-error-list { margin: 6px 0 0; padding-left: 18px; }
 .offering-error-list li + li { margin-top: 4px; }
 .offering-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin: 16px 0; }

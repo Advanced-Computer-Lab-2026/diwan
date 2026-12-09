@@ -1,20 +1,52 @@
+/* Colors are tokens so one attribute switches the whole theme: <html data-theme="dark"> */
 :root {
+  color-scheme: light;
   --navy: #182b43;
   --navy-deep: #122238;
+  /* The dark brand background (sidebar, overview hero, login story); stays dark in both themes */
+  --chrome: #182b43;
   --teal: #16686e;
   --teal-hover: #10555a;
   --teal-light: #e7f3ef;
+  --teal-border: #b9ddd1;
   --page: #f6f5f1;
   --surface: #fffefa;
+  --surface-muted: #f4f5f0;
+  --surface-subtle: #f8f8f3;
+  --surface-hover: #eef1ec;
+  --input-bg: #fffefa;
+  --input-border: #dce0dc;
   --text: #203147;
   --muted: #626f7c;
+  --faint: #a5adb3;
+  --placeholder: #7b868d;
   --border: #e2e5e1;
+  --row-border: #e9ece5;
+  --on-accent: #ffffff;
+  --focus-ring: #38a99b;
   --gold: #c7a56b;
   --warning: #79511d;
   --warning-light: #faf0da;
+  --warning-border: #e9dbbc;
   --danger: #a63535;
+  --danger-hover: #8c2b2b;
+  --danger-light: #fceeee;
+  --danger-border: #ebc9c9;
+  --alert-dot: #d93636;
   --success: #276338;
   --success-light: #d8efdc;
+  --success-text: #16635d;
+  --neutral-light: #eef0eb;
+  --neutral-text: #54616e;
+  --notice-bg: #eef3eb;
+  --notice-border: #d8e4dd;
+  --notice-text: #506258;
+  --lecture-bg: #eaf1f7;
+  --lecture-border: #bdd1e0;
+  --lab-border: #e6d4ab;
+  --shadow: #182b4305;
+  --shadow-strong: #0b1a2a33;
+  --backdrop: #182b4380;
   --radius: 12px;
   --space-1: 4px;
   --space-2: 8px;
@@ -31,4 +63,56 @@
   font-synthesis: none;
   text-rendering: optimizeLegibility;
   -webkit-font-smoothing: antialiased;
+}
+
+/* Dark theme: deep blue-grey surfaces, brighter teal for contrast, dark text on filled buttons (screen only: printouts stay light) */
+@media screen {
+  :root[data-theme='dark'] {
+    color-scheme: dark;
+    --navy: #dbe4ee;
+    --navy-deep: #0a1119;
+    --chrome: #0c141d;
+    --teal: #5cc4b6;
+    --teal-hover: #7fd5c9;
+    --teal-light: #16302f;
+    --teal-border: #285550;
+    --page: #10171f;
+    --surface: #161f29;
+    --surface-muted: #1b2531;
+    --surface-subtle: #18222d;
+    --surface-hover: #212c38;
+    --input-bg: #111921;
+    --input-border: #2f3b48;
+    --text: #e3e8ed;
+    --muted: #9aa6b2;
+    --faint: #5f6b77;
+    --placeholder: #707c88;
+    --border: #283340;
+    --row-border: #222c37;
+    --on-accent: #08201e;
+    --focus-ring: #6fd3c5;
+    --gold: #d3b57f;
+    --warning: #e6bd72;
+    --warning-light: #33291a;
+    --warning-border: #574426;
+    --danger: #f08a8a;
+    --danger-hover: #f5a5a5;
+    --danger-light: #351e22;
+    --danger-border: #5b2f34;
+    --alert-dot: #ff5a5a;
+    --success: #86d29a;
+    --success-light: #1a3324;
+    --success-text: #86d29a;
+    --neutral-light: #232d39;
+    --neutral-text: #aeb8c3;
+    --notice-bg: #17261f;
+    --notice-border: #26403a;
+    --notice-text: #b8cbc2;
+    --lecture-bg: #172636;
+    --lecture-border: #2d4760;
+    --lab-border: #574426;
+    --shadow: #00000040;
+    --shadow-strong: #00000080;
+    --backdrop: #000000a6;
+  }
 }

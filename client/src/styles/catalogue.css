@@ -8,7 +8,7 @@
 .field-error { color: var(--danger); font-size: 12px; margin-top: 6px; }
 .course-hours-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin-top: 12px; }
 .course-total { font-size: 12px; margin-top: 8px; }
-.course-total-ok { color: #16635d; }
+.course-total-ok { color: var(--success-text); }
 .course-total-off { color: var(--danger); }
 .course-plan { display: flex; flex-direction: column; gap: 10px; margin-top: 12px; max-width: 420px; }
 .course-plan-row { display: grid; grid-template-columns: 110px minmax(0, 1fr); align-items: center; gap: 12px; }
@@ -18,7 +18,7 @@
 .course-form-actions { display: flex; justify-content: flex-end; gap: 12px; padding-top: 20px; border-top: 1px solid var(--border); }
 .course-picker { display: flex; flex-direction: column; gap: 14px; margin-top: 12px; max-width: 520px; }
 .course-chips { list-style: none; margin: 0; padding: 0; display: flex; flex-wrap: wrap; gap: 8px; }
-.course-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 11px; border: 1px solid #cfe0d8; border-radius: 6px; background: var(--teal-light); font-size: 12px; }
+.course-chip { display: inline-flex; align-items: center; gap: 8px; padding: 5px 6px 5px 11px; border: 1px solid var(--teal-border); border-radius: 6px; background: var(--teal-light); font-size: 12px; }
 .course-chip button { display: grid; place-items: center; width: 24px; height: 24px; padding: 0; border: 0; border-radius: 4px; background: transparent; color: var(--muted); }
 .course-options { list-style: none; margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 7px; overflow: hidden; }
 .course-options li + li { border-top: 1px solid var(--border); }
@@ -40,5 +40,5 @@
 .import-summary { display: flex; gap: 16px; margin-bottom: 16px; }
 .import-summary strong { font-family: var(--font-display); font-size: 28px; font-weight: 400; color: var(--navy); }
 .import-table { margin-top: 8px; }
-.button-danger { background: var(--danger); color: white; }
-.button-danger:hover:not(:disabled) { background: #8c2b2b; }
+.button-danger { background: var(--danger); color: var(--on-accent); }
+.button-danger:hover:not(:disabled) { background: var(--danger-hover); }

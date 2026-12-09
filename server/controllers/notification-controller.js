@@ -19,6 +19,17 @@ export const getMyNotifications = async (req, res) => {
   }
 };
 
+// GET /api/notifications/unread-count (Req 5): how many of my notifications are unread, for the
+// top-bar bell. A count only, so the bell can check often without loading the whole list.
+export const getUnreadCount = async (req, res) => {
+  try {
+    const unreadCount = await Notification.countDocuments({ userId: req.user._id, isRead: false });
+    res.status(200).json({ unreadCount });
+  } catch {
+    res.status(500).json({ message: 'Could not count your notifications' });
+  }
+};
+
 // PATCH /api/notifications/:id/read (Req 5). Filtering by userId means nobody can mark someone else's
 export const markAsRead = async (req, res) => {
   if (!mongoose.isValidObjectId(req.params.id)) {

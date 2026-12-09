@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createMemoryRouter, Link, RouterProvider, useLocation } from 'react-router-dom';
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
+import { pageCalls } from './shell-requests.js';
 import { addStudentDraftCourse, getStudentEligibleCourses } from '../services/eligible-course-service.js';
 import { formatCreditHours } from '../utils/format.js';
 
@@ -364,7 +365,7 @@ describe('requirement 71 draft-course addition', () => {
       const fetch = mockApi({ role, studentType });
       const view = mount();
       await screen.findByRole('heading', { name: 'This page is not available to your role.' });
-      expect(fetch.mock.calls.map(([url]) => url)).toEqual(['/api/auth/me']);
+      expect(pageCalls(fetch).map(([url]) => url)).toEqual(['/api/auth/me']);
       expect(screen.queryByRole('button', { name: /Add .* to draft/ })).not.toBeInTheDocument();
       view.unmount();
     }

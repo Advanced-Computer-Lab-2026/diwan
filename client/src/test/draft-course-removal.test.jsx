@@ -3,6 +3,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { createMemoryRouter, Link, RouterProvider, useLocation } from 'react-router-dom';
 import App from '../app.jsx';
 import { AuthProvider } from '../context/auth-context.jsx';
+import { pageCalls } from './shell-requests.js';
 import { addStudentDraftCourse, getStudentEligibleCourses, removeStudentDraftCourse } from '../services/eligible-course-service.js';
 import { formatCreditHours } from '../utils/format.js';
 
@@ -473,7 +474,7 @@ describe('requirement 72 draft-course removal', () => {
       const fetch = mockApi({ role, studentType });
       const view = mount();
       await screen.findByRole('heading', { name: 'This page is not available to your role.' });
-      expect(fetch.mock.calls.map(([path]) => path)).toEqual(['/api/auth/me']);
+      expect(pageCalls(fetch).map(([path]) => path)).toEqual(['/api/auth/me']);
       expect(screen.queryByRole('button', { name: /Remove .* from draft/ })).not.toBeInTheDocument();
       view.unmount();
     }
