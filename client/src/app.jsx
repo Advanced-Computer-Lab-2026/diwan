@@ -68,6 +68,8 @@ import LecturePairingsPage from './pages/lecture-pairings-page.jsx';
 import LecturePairingDetailPage from './pages/lecture-pairing-detail-page.jsx';
 import MyRequestsPage from './pages/my-requests-page.jsx';
 import StudentBachelorProjectPage from './pages/student-bachelor-project-page.jsx';
+import OfficeHoursPage from './pages/office-hours-page.jsx';
+import MyOfficeHoursPage from './pages/my-office-hours-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -181,6 +183,7 @@ export default function App() {
               <Route path="my-payments/:paymentId" element={<MyPaymentPage />} />
               <Route path="payment-gateway/:sessionId" element={<PaymentGatewayPage />} />
               <Route path="slot-change-requests/new" element={<Navigate to="/slot-change-requests" replace />} />
+              <Route path="my-office-hours" element={<MyOfficeHoursPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student', 'advisor', 'coordinator']} />}>
               <Route path="slot-change-requests" element={<SlotChangeRequestsRoute />} />
@@ -227,6 +230,7 @@ export default function App() {
               <Route path="students/:studentId/extra-hours-requests/new" element={<ExtraHoursRequestFormPage />} />
               <Route path="students/:studentId/exit-exam-requests/new" element={<ExitExamRequestFormPage />} />
               <Route path="students/:studentId/graduation-plan" element={<GraduationPlanFormPage />} />
+              <Route path="office-hours" element={<OfficeHoursPage />} />
             </Route>
             <Route element={<RoleGuard roles={['coordinator', 'administrator']} />}>
               <Route path="financial-records" element={<FinancialRecordsPage />} />
