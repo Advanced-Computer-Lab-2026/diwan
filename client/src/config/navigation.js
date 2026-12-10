@@ -1,4 +1,4 @@
-import { Clock, ArrowLeftRight, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CalendarCheck, CalendarClock, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, Shuffle, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
+import { Calculator, Clock, ArrowLeftRight, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CalendarCheck, CalendarClock, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, Shuffle, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const academicStaff = ['advisor', 'coordinator'];
 
@@ -74,6 +74,7 @@ export function getNavigation(user) {
     navigation.push({ to: '/financial-records', title: 'Financial records', icon: Files, section: 'Finance' });
   }
   if (['normal-student', 'advising-student'].includes(user.role)) {
+    navigation.push({ to: '/gpa-calculator', title: 'GPA calculator', icon: Calculator, section: 'Academic' });
     navigation.push({ to: '/my-major-change-requests', title: 'Change major', icon: Shuffle, section: 'Academic' });
   }
   navigation.push(...plannedModules.filter((module) => module.roles.includes(user.role)).map((module) => ({ ...module, to: `/modules/${module.id}`, section: 'Planned modules', planned: true })));

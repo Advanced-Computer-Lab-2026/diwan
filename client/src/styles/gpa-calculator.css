@@ -1,0 +1,10 @@
+/* GPA calculator (pages/gpa-calculator-page.jsx) */
+.gpa-calculator-grade { min-width: 130px; max-width: 170px; }
+.gpa-calculator-course-name { display: block; color: var(--muted); font-size: 11px; }
+.gpa-calculator-section + .gpa-calculator-section { margin-top: var(--space-6); }
+.gpa-calculator-section h3 { margin-bottom: var(--space-3); }
+.gpa-calculator-actions { display: flex; justify-content: flex-end; gap: var(--space-3); padding-top: var(--space-5); border-top: 1px solid var(--border); }
+.gpa-calculator-change { display: block; color: var(--muted); font-size: 11px; }
+.gpa-calculator-messages { display: grid; gap: var(--space-3); }
+@media (max-width: 850px) { .gpa-calculator-grade { max-width: none; } }
+@media (max-width: 600px) { .gpa-calculator-actions { flex-direction: column-reverse; } .gpa-calculator-actions .button { width: 100%; justify-content: center; } }

@@ -39,6 +39,10 @@ export function canViewWorkflowDashboard(user) {
   return user?.role === 'coordinator';
 }
 
+export function canUseGpaCalculator(user) {
+  return ['normal-student', 'advising-student'].includes(user?.role);
+}
+
 // Sprint 3: students compare majors and ask to change theirs
 export function canRequestMajorChange(user) {
   return ['normal-student', 'advising-student'].includes(user?.role);
