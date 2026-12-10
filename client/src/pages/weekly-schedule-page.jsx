@@ -8,6 +8,7 @@ import { ResourceState } from '../components/resource-state.jsx';
 import SchedulingPreferencesPanel from '../components/scheduling-preferences-panel.jsx';
 import { WeeklyGrid } from '../components/weekly-grid.jsx';
 import { FilterBar } from '../components/filter-bar.jsx';
+import { GroupStaff } from '../components/instructor-contact.jsx';
 import { StatusBadge } from '../components/status-badge.jsx';
 import { useAuth } from '../context/auth-context.jsx';
 import { useResource } from '../hooks/use-resource.js';
@@ -432,7 +433,7 @@ function CourseDetails({ course, headingId, onClose }) {
               <strong>Group {group.groupNumber}</strong>
               {group.lectureGroup && <span className="muted">Belongs to lecture group {group.lectureGroup}</span>}
             </div>
-            <p className="muted">Instructors: {group.instructors.length > 0 ? group.instructors.join(', ') : 'Not assigned yet'}</p>
+            <GroupStaff group={group} />
             <ul className="schedule-sessions">
               {group.sessions.map((session) => (
                 <li key={`${session.day}-${session.startTime}`}>

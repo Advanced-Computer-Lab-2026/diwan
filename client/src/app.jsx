@@ -74,6 +74,9 @@ import MajorChangeRequestsPage from './pages/major-change-requests-page.jsx';
 import MajorChangeRequestDetailPage from './pages/major-change-request-detail-page.jsx';
 import OfficeHoursPage from './pages/office-hours-page.jsx';
 import MyOfficeHoursPage from './pages/my-office-hours-page.jsx';
+import MyInstructorsPage from './pages/my-instructors-page.jsx';
+import InstructorsPage from './pages/instructors-page.jsx';
+import InstructorFormPage from './pages/instructor-form-page.jsx';
 import MyAdvisingFeedbackPage from './pages/my-advising-feedback-page.jsx';
 import AdvisingFeedbackPage from './pages/advising-feedback-page.jsx';
 import AdvisingFeedbackDetailPage from './pages/advising-feedback-detail-page.jsx';
@@ -209,6 +212,9 @@ export default function App() {
               <Route path="course-offerings/:offeringId/edit" element={<CourseOfferingFormPage />} />
               <Route path="course-offerings/:offeringId/groups/new" element={<CourseOfferingSlotFormPage />} />
               <Route path="course-offerings/:offeringId/groups/:slotId/edit" element={<CourseOfferingSlotFormPage />} />
+              <Route path="instructors" element={<InstructorsPage />} />
+              <Route path="instructors/new" element={<InstructorFormPage />} />
+              <Route path="instructors/:instructorId/edit" element={<InstructorFormPage />} />
             </Route>
             <Route path="wallet" element={<WalletGuard />} />
             <Route path="scheduling-preferences" element={<SchedulingPreferencesGuard />} />
@@ -256,6 +262,7 @@ export default function App() {
             <Route element={<RoleGuard roles={['normal-student', 'advising-student']} />}>
               <Route path="gpa-calculator" element={<GpaCalculatorPage />} />
               <Route path="my-major-change-requests" element={<MyMajorChangeRequestsPage />} />
+              <Route path="my-instructors" element={<MyInstructorsPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
