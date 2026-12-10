@@ -32,9 +32,11 @@ const sendSchedule = async (req, res, student) => {
       select: 'courseId instructorIds',
       populate: [
         { path: 'courseId', select: 'code name creditHours' },
-        { path: 'instructorIds', select: 'fullName' },
+        { path: 'instructorIds', select: 'fullName email office' },
       ],
     })
+    // Sprint 3: each group's own lecturer or TA
+    .populate({ path: 'instructorIds', select: 'fullName email office' })
     .lean();
 
   const view = buildScheduleView({ student, term, schedule, slots });

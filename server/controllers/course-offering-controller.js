@@ -14,7 +14,8 @@ import { formatCount } from '../utils/plural.js';
 
 const COURSE_FIELDS = 'code name creditHours offeringSeasons lectureHours tutorialHours labHours studyPlan';
 const OFFERING_FIELDS = ['instructorIds', 'eligibleGroups'];
-const SLOT_FIELDS = ['type', 'groupNumber', 'lectureGroup', 'sessions', 'maxCapacity'];
+// Sprint 3: `instructorIds` is the group's own lecturer or TA; Req 24 copies it with the group
+const SLOT_FIELDS = ['type', 'groupNumber', 'lectureGroup', 'sessions', 'maxCapacity', 'instructorIds'];
 const COMPONENTS = { Lecture: 'lectureHours', Tutorial: 'tutorialHours', Lab: 'labHours' };
 const idSchema = Joi.string().hex().length(24);
 const integer = Joi.number().integer().min(1).max(Number.MAX_SAFE_INTEGER);
@@ -37,6 +38,8 @@ const slotFields = {
     endTime: Joi.string().pattern(/^([01]\d|2[0-3]):[0-5]\d$/).required(),
     room: Joi.string().pattern(/\S/).required(),
   })).min(1).unique(),
+  // Sprint 3: empty clears the group's own teacher, so the offering's instructors teach it
+  instructorIds: Joi.array().items(idSchema).unique(sameId),
 };
 const slotSchema = Joi.object(slotFields).fork(['type', 'groupNumber', 'maxCapacity', 'sessions'], (field) => field.required());
 const createSchema = Joi.object({
@@ -140,6 +143,14 @@ const checkReferences = async (offering) => {
     path: 'instructorIds', message: `Instructor ${id} was not found`,
   })));
   return { course, term };
+};
+// Sprint 3: every lecturer or TA picked for a group must exist
+const checkSlotInstructors = async (slots) => {
+  const ids = [...new Set(slots.flatMap((slot) => (slot.instructorIds ?? []).map(String)))];
+  const missing = ids.length ? await missingInstructors(ids) : [];
+  if (missing.length) fail(404, 'Some instructors were not found', missing.map((id) => ({
+    path: 'instructorIds', message: `Instructor ${id} was not found`,
+  })));
 };
 const slotsInUse = async (slotIds) => {
   const [assigned, schedules, templates] = await Promise.all([
@@ -266,6 +277,7 @@ export const createCourseOffering = mutation(createSchema, async (req, res) => {
   const slots = (req.body.slots ?? []).map((slot) => new Slot({ ...slot, offeringId: offering._id }));
   await validateDocuments(offering, slots);
   const { course } = await checkReferences(offering);
+  await checkSlotInstructors(slots);
   const errors = checkGroups(slots, course);
   if (errors.length) fail(400, 'Some offering details are invalid. Check the highlighted fields.', errors.map((message) => ({ path: 'slots', message })));
   await checkClashes(offering, slots);
@@ -325,6 +337,7 @@ export const addSlot = mutation(slotSchema, async (req, res) => {
   const slot = new Slot({ ...req.body, offeringId: offering._id });
   await validateDocuments(null, [slot]);
   const { course } = await checkReferences(offering);
+  await checkSlotInstructors([slot]);
   const existing = await Slot.find({ offeringId: offering._id });
   const previousReadiness = offering.isPublished ? await publicationReadiness(offering, existing) : null;
   const groups = [...existing, slot];
@@ -355,6 +368,7 @@ export const updateSlot = mutation(Joi.object(slotFields).min(1), async (req, re
     [{ path: 'maxCapacity', message: `At least ${slot.assignedCount} seats are required` }]);
   await validateDocuments(null, [slot]);
   const { course } = await checkReferences(offering);
+  await checkSlotInstructors([slot]);
   const others = await Slot.find({ offeringId: offering._id, _id: { $ne: slot._id } });
   const previousReadiness = offering.isPublished ? await publicationReadiness(offering, [...others, before]) : null;
   // Validate the complete proposed graph, including children of a renamed/retyped lecture.
