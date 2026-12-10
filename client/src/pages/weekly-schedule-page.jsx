@@ -275,6 +275,10 @@ function ScheduleView({ studentId }) {
       />
       {pdfState === 'error' && <p className="notice notice-warning" role="alert">The PDF could not be prepared. Please try again.</p>}
       {syncError && <div className="form-error" role="alert">{syncError}</div>}
+      {/* Sprint 3: a processed schedule can be rated */}
+      {loaded && !studentId && user.role === 'advising-student' && view.status === 'Processed' && (
+        <p className="notice">Your schedule is processed. <Link className="inline-link" to="/my-advising-feedback">Rate the advising you got</Link></p>
+      )}
       {syncResult?.ok && <div className="notice" role="status">{syncResult.text}</div>}
       {syncResult && !syncResult.ok && <div className="form-error" role="alert">{syncResult.text}</div>}
       {body}

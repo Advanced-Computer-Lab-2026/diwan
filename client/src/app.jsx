@@ -77,6 +77,10 @@ import MyOfficeHoursPage from './pages/my-office-hours-page.jsx';
 import MyInstructorsPage from './pages/my-instructors-page.jsx';
 import InstructorsPage from './pages/instructors-page.jsx';
 import InstructorFormPage from './pages/instructor-form-page.jsx';
+import MyAdvisingFeedbackPage from './pages/my-advising-feedback-page.jsx';
+import AdvisingFeedbackPage from './pages/advising-feedback-page.jsx';
+import AdvisingFeedbackDetailPage from './pages/advising-feedback-detail-page.jsx';
+import ReceivedAdvisingFeedbackPage from './pages/received-advising-feedback-page.jsx';
 
 function SessionGuard() {
   const { user, status, error, retry } = useAuth();
@@ -175,6 +179,8 @@ export default function App() {
               <Route path="workflow-dashboard" element={<WorkflowDashboardGuard />} />
               <Route path="major-change-requests" element={<MajorChangeRequestsPage />} />
               <Route path="major-change-requests/:requestId" element={<MajorChangeRequestDetailPage />} />
+              <Route path="advising-feedback" element={<AdvisingFeedbackPage />} />
+              <Route path="advising-feedback/:advisorId" element={<AdvisingFeedbackDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
@@ -193,6 +199,7 @@ export default function App() {
               <Route path="payment-gateway/:sessionId" element={<PaymentGatewayPage />} />
               <Route path="slot-change-requests/new" element={<Navigate to="/slot-change-requests" replace />} />
               <Route path="my-office-hours" element={<MyOfficeHoursPage />} />
+              <Route path="my-advising-feedback" element={<MyAdvisingFeedbackPage />} />
             </Route>
             <Route element={<RoleGuard roles={['advising-student', 'advisor', 'coordinator']} />}>
               <Route path="slot-change-requests" element={<SlotChangeRequestsRoute />} />
@@ -243,6 +250,7 @@ export default function App() {
               <Route path="students/:studentId/exit-exam-requests/new" element={<ExitExamRequestFormPage />} />
               <Route path="students/:studentId/graduation-plan" element={<GraduationPlanFormPage />} />
               <Route path="office-hours" element={<OfficeHoursPage />} />
+              <Route path="received-advising-feedback" element={<ReceivedAdvisingFeedbackPage />} />
             </Route>
             <Route element={<RoleGuard roles={['coordinator', 'administrator']} />}>
               <Route path="financial-records" element={<FinancialRecordsPage />} />

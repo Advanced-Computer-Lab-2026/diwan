@@ -46,6 +46,7 @@ import { seedFutureTerms } from './future-terms-seed.js';
 import { seedMajorChangeRequests } from './major-change-requests-seed.js';
 import { seedOfficeHours } from './office-hours-seed.js';
 import { seedInstructorContacts } from './instructor-contacts-seed.js';
+import { seedAdvisingFeedback } from './advising-feedback-seed.js';
 
 dotenv.config();
 
@@ -222,6 +223,7 @@ const seed = async () => {
   console.log(await seedMajorChangeRequests({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedOfficeHours());
   console.log(await seedInstructorContacts());
+  console.log(await seedAdvisingFeedback());
 };
 
 seed()

@@ -30,3 +30,4 @@ import './schedule-activity.js';
 import './graduation-plan.js';
 import './major-change-request.js';
 import './office-hour.js';
+import './advising-feedback.js';
