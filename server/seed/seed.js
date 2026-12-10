@@ -43,6 +43,7 @@ import { seedGraduationPlans } from './graduation-plans-seed.js';
 import { seedScheduleLifecycle } from './schedule-lifecycle-seed.js';
 import { seedOfferingDuplication } from './offering-duplication-seed.js';
 import { seedFutureTerms } from './future-terms-seed.js';
+import { seedMajorChangeRequests } from './major-change-requests-seed.js';
 import { seedOfficeHours } from './office-hours-seed.js';
 
 dotenv.config();
@@ -217,6 +218,7 @@ const seed = async () => {
   console.log(await seedScheduleActivity());
   // 9. Notifications (reqs 5, 117-121), built from the records seeded above
   console.log(await seedNotifications());
+  console.log(await seedMajorChangeRequests({ coordinatorId: coordinatorDoc._id }));
   console.log(await seedOfficeHours());
 };
 
