@@ -140,7 +140,7 @@ describe('advising feedback for staff', () => {
     mockApi(advisor, { 'GET /api/advising-feedback/received': () => response({ minimumRatings: 3, visible: false, summary: { average: null, count: 2, latestAt: null }, items: [] }) });
     mount('/received-advising-feedback');
     expect(await screen.findByRole('heading', { name: 'Feedback appears once 3 students have rated you' })).toBeInTheDocument();
-    expect(screen.getByText(/2 students have rated you so far. 1 more rating is needed/)).toBeInTheDocument();
+    expect(screen.getByText(/2 students have rated you so far. Your feedback appears when 1 more student rates you/)).toBeInTheDocument();
     expect(screen.queryByRole('table')).not.toBeInTheDocument();
   });
 

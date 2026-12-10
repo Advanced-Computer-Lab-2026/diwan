@@ -88,6 +88,7 @@ export const createAdvisingFeedback = async (req, res) => {
   const blocker = ratingBlocker({ schedule, advisorId: advisor?._id ?? null });
   if (blocker) throw new AppError(409, blocker);
   let feedback;
+  await AdvisingFeedback.init(); // The unique student/term index must be ready on a fresh database.
   try {
     feedback = await AdvisingFeedback.create({ studentId: student._id, termId, advisorId: advisor._id, rating, comment });
   } catch (error) {
@@ -120,11 +121,12 @@ export const updateAdvisingFeedback = async (req, res) => {
 export const getReceivedAdvisingFeedback = async (req, res) => {
   const feedback = await AdvisingFeedback.find({ advisorId: req.user._id }).sort({ updatedAt: -1, _id: 1 }).populate('termId', TERM_FIELDS).lean();
   const summary = summaryDto(feedback);
-  const visible = canAdvisorSeeFeedback(summary.count);
+  const studentCount = new Set(feedback.map((item) => String(item.studentId))).size;
+  const visible = canAdvisorSeeFeedback(studentCount);
   return res.json({
     minimumRatings: ADVISOR_VIEW_MIN_RATINGS,
     visible,
-    summary: visible ? summary : { average: null, count: summary.count, latestAt: null },
+    summary: visible ? summary : { average: null, count: studentCount, latestAt: null },
     items: visible ? feedback.map(feedbackDto) : [],
   });
 };

@@ -154,6 +154,41 @@ describe('GPA calculator', () => {
     expect(screen.getByLabelText('Expected grade for CSEN 401')).toHaveValue('');
   });
 
+  it('updates the projection as the student picks and changes a grade', async () => {
+    mockApi(advisingStudent, {
+      'GET /api/gpa-calculator/me': () => response(calculator(advisingStudent)),
+      'POST /api/gpa-calculator/me/preview': ({ body }) => {
+        const [{ grade }] = JSON.parse(body).courses;
+        const gpa = { 1: 3.64, 2: 3.68 }[grade];
+        return response({ projection: { ...leavingProbation, projected: { gpa, standing: 'Good', allowance: 30 } } });
+      },
+    });
+    mount('/gpa-calculator');
+    await screen.findByLabelText('Expected grade for CSEN 401');
+    chooseGrade('CSEN 401', '1');
+    const result = await screen.findByRole('region', { name: 'Your projected GPA' });
+    expect(within(result).getByText('3.64')).toBeInTheDocument();
+    chooseGrade('CSEN 401', '2');
+    expect(await screen.findByText('3.68')).toBeInTheDocument();
+  });
+
+  it('shows the continuing transfer reason when an advising student stays in good standing', async () => {
+    const standing = { gpa: 2, standing: 'Good', allowance: 30 };
+    const projection = { current: standing, projected: standing, nextSemester: 5, otherAdvisingReasons: ['transfer'] };
+    const data = calculator(advisingStudent, { projection });
+    data.student.gpa = standing.gpa;
+    mockApi(advisingStudent, {
+      'GET /api/gpa-calculator/me': () => response(data),
+      'POST /api/gpa-calculator/me/preview': () => response({ projection }),
+    });
+    mount('/gpa-calculator');
+    await screen.findByLabelText('Expected grade for CSEN 404');
+    chooseGrade('CSEN 404', '2');
+    fireEvent.click(screen.getByRole('button', { name: 'Calculate GPA' }));
+    const result = await screen.findByRole('region', { name: 'Your projected GPA' });
+    expect(result).toHaveTextContent(/transfer/i);
+  });
+
   it('tells a student without a recorded GPA why it cannot be projected', async () => {
     mockApi(normalStudent, {
       'GET /api/gpa-calculator/me': () => response(calculator(normalStudent, {

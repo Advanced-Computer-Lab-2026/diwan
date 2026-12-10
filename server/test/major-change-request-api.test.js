@@ -226,6 +226,26 @@ test('major-change request API', async (t) => {
     assert.deepEqual(updated.advisingReasons, ['failedCourses']);
   });
 
+  await t.test('a withdrawal racing with approval leaves the request and student in agreement', async () => {
+    const student = await makeStudent();
+    const submitted = await send(student, { toMajor: 'DMET', reason });
+    assert.equal(submitted.status, 201);
+    const requestId = submitted.body.request.id;
+    const [withdrawal, approval] = await Promise.all([
+      withdraw(student, requestId),
+      decide(coordinator, requestId, { decision: 'Approved' }),
+    ]);
+    assert.deepEqual([withdrawal.status, approval.status].sort(), [200, 409]);
+
+    const approved = approval.status === 200;
+    const request = await MajorChangeRequest.findById(requestId).lean();
+    const updated = await Student.findById(student._id).lean();
+    assert.equal(request.status, approved ? 'Approved' : 'Withdrawn');
+    assert.equal(updated.major, approved ? 'DMET' : 'CS');
+    assert.equal(updated.studentType, approved ? 'Advising' : 'Normal');
+    assert.equal(updated.advisingReasons.includes('transfer'), approved);
+  });
+
   await t.test('a student with a schedule this term cannot be approved yet, but can be rejected', async () => {
     const student = await makeStudent();
     const { body } = await send(student, { toMajor: 'DMET', reason });
