@@ -29,3 +29,4 @@ import './slot-change-request.js';
 import './schedule-activity.js';
 import './graduation-plan.js';
 import './major-change-request.js';
+import './office-hour.js';

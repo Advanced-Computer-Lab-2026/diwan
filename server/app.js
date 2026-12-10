@@ -37,6 +37,7 @@ import calendarRoutes from './routes/calendar-routes.js';
 import workflowDashboardRoutes from './routes/workflow-dashboard-routes.js';
 import advisingDetailsRoutes from './routes/advising-details-routes.js';
 import majorChangeRequestRoutes from './routes/major-change-request-routes.js';
+import officeHourRoutes from './routes/office-hour-routes.js';
 
 const app = express();
 
@@ -87,4 +88,5 @@ app.use('/api/calendar', calendarRoutes);
 app.use('/api/workflow-dashboard', workflowDashboardRoutes);
 app.use('/api/advising-schedules', advisingDetailsRoutes);
 app.use('/api/major-change-requests', majorChangeRequestRoutes);
+app.use('/api/office-hours', officeHourRoutes);
 export default app;

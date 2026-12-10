@@ -43,3 +43,8 @@ export function canViewWorkflowDashboard(user) {
 export function canRequestMajorChange(user) {
   return ['normal-student', 'advising-student'].includes(user?.role);
 }
+
+// Sprint 3: advising students book their advisor's office hours
+export function canBookOfficeHours(user) {
+  return user?.role === 'advising-student';
+}
