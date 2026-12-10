@@ -1,4 +1,4 @@
-import { Calculator, Clock, ArrowLeftRight, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CalendarCheck, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
+import { Calculator, Clock, ArrowLeftRight, BookOpen, BriefcaseBusiness, CalendarDays, CalendarRange, CalendarCheck, CalendarClock, CreditCard, Files, GraduationCap, LayoutDashboard, ListChecks, SlidersHorizontal, UserRoundCheck, UsersRound, Wallet } from 'lucide-react';
 
 const academicStaff = ['advisor', 'coordinator'];
 
@@ -63,9 +63,11 @@ export function getNavigation(user) {
   }
   if (user.role === 'advisor') {
     navigation.push({ to: '/graduation-plans', title: 'Graduation plans', icon: GraduationCap, section: 'Graduation' });
+    navigation.push({ to: '/office-hours', title: 'Office hours', icon: CalendarClock, section: 'Advising system' });
   }
   if (user.role === 'advising-student') {
     navigation.push({ to: '/my-payments', title: 'My payments', icon: CreditCard, section: 'Finance' });
+    navigation.push({ to: '/my-office-hours', title: 'Office hours', icon: CalendarClock, section: 'Advising system' });
   }
   if (['coordinator', 'administrator'].includes(user.role)) {
     navigation.push({ to: '/financial-records', title: 'Financial records', icon: Files, section: 'Finance' });

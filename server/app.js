@@ -37,6 +37,7 @@ import calendarRoutes from './routes/calendar-routes.js';
 import workflowDashboardRoutes from './routes/workflow-dashboard-routes.js';
 import advisingDetailsRoutes from './routes/advising-details-routes.js';
 import gpaCalculatorRoutes from './routes/gpa-calculator-routes.js';
+import officeHourRoutes from './routes/office-hour-routes.js';
 
 const app = express();
 
@@ -87,4 +88,5 @@ app.use('/api/calendar', calendarRoutes);
 app.use('/api/workflow-dashboard', workflowDashboardRoutes);
 app.use('/api/advising-schedules', advisingDetailsRoutes);
 app.use('/api/gpa-calculator', gpaCalculatorRoutes);
+app.use('/api/office-hours', officeHourRoutes);
 export default app;

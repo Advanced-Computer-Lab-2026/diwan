@@ -34,3 +34,10 @@ export const ADVISING_REASON_LABELS = Object.freeze({
   transfer: 'Transfer from another major or university',
 });
 export const formatAdvisingReasons = (reasons) => (reasons ?? []).map((reason) => ADVISING_REASON_LABELS[reason] ?? reason).join(', ');
+
+// "Mon 14 Dec 2026, 10:00–10:30" (Sprint 3 office hours: one slot in Cairo time)
+const slotDayFormat = new Intl.DateTimeFormat('en-GB', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric', timeZone: TIME_ZONE });
+const slotTimeFormat = new Intl.DateTimeFormat('en-GB', { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: TIME_ZONE });
+export const formatTimeSlot = (start, end) => (isValidDate(start) && isValidDate(end)
+  ? `${slotDayFormat.format(new Date(start)).replace(',', '')}, ${slotTimeFormat.format(new Date(start))}–${slotTimeFormat.format(new Date(end))}`
+  : 'Not available');
