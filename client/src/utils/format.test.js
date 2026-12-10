@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { formatCount, formatCreditHours, formatDate, formatDateTime, formatEgp } from './format.js';
+import { formatCount, formatCreditHours, formatDate, formatDateTime, formatEgp, formatTimeSlot } from './format.js';
 
 describe('display formats', () => {
   it('shows dates and times in Cairo time', () => {
@@ -27,5 +27,14 @@ describe('display formats', () => {
     expect(formatCount(1, 'student')).toBe('1 student');
     expect(formatCount(3, 'student')).toBe('3 students');
     expect(formatCount(0, 'weekly session')).toBe('0 weekly sessions');
+  });
+});
+
+// Sprint 3 office hours
+describe('formatTimeSlot', () => {
+  it('shows the day and the time range in Cairo time', () => {
+    expect(formatTimeSlot('2026-12-14T08:00:00.000Z', '2026-12-14T08:30:00.000Z')).toBe('Mon 14 Dec 2026, 10:00–10:30');
+    expect(formatTimeSlot('2026-07-14T07:30:00.000Z', '2026-07-14T08:00:00.000Z')).toBe('Tue 14 Jul 2026, 10:30–11:00');
+    expect(formatTimeSlot(null, '2026-12-14T08:30:00.000Z')).toBe('Not available');
   });
 });

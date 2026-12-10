@@ -52,4 +52,9 @@ export const STATUS_TONES = Object.freeze({
   // Academic standing (req 59, 118)
   Probation: 'warning',
   Good: 'success',
+
+  // Advisor office hours (Sprint 3)
+  Free: 'info',
+  Booked: 'success',
+  Ended: 'neutral',
 });

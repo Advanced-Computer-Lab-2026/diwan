@@ -38,3 +38,8 @@ export function canViewScheduleActivity(user) {
 export function canViewWorkflowDashboard(user) {
   return user?.role === 'coordinator';
 }
+
+// Sprint 3: advising students book their advisor's office hours
+export function canBookOfficeHours(user) {
+  return user?.role === 'advising-student';
+}
