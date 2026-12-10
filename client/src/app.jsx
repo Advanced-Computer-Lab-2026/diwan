@@ -69,6 +69,9 @@ import LecturePairingDetailPage from './pages/lecture-pairing-detail-page.jsx';
 import MyRequestsPage from './pages/my-requests-page.jsx';
 import StudentBachelorProjectPage from './pages/student-bachelor-project-page.jsx';
 import GpaCalculatorPage from './pages/gpa-calculator-page.jsx';
+import MyMajorChangeRequestsPage from './pages/my-major-change-requests-page.jsx';
+import MajorChangeRequestsPage from './pages/major-change-requests-page.jsx';
+import MajorChangeRequestDetailPage from './pages/major-change-request-detail-page.jsx';
 import OfficeHoursPage from './pages/office-hours-page.jsx';
 import MyOfficeHoursPage from './pages/my-office-hours-page.jsx';
 
@@ -167,6 +170,8 @@ export default function App() {
               <Route path="exit-exam-requests" element={<ExitExamRequestsPage />} />
               <Route path="exit-exam-requests/:requestId" element={<ExitExamRequestDetailPage />} />
               <Route path="workflow-dashboard" element={<WorkflowDashboardGuard />} />
+              <Route path="major-change-requests" element={<MajorChangeRequestsPage />} />
+              <Route path="major-change-requests/:requestId" element={<MajorChangeRequestDetailPage />} />
             </Route>
             <Route element={<RoleGuard roles={['normal-student']} />}>
               <Route path="swaps" element={<SwapGroupsPage />} />
@@ -242,6 +247,7 @@ export default function App() {
             </Route>
             <Route element={<RoleGuard roles={['normal-student', 'advising-student']} />}>
               <Route path="gpa-calculator" element={<GpaCalculatorPage />} />
+              <Route path="my-major-change-requests" element={<MyMajorChangeRequestsPage />} />
             </Route>
             <Route path="modules/:moduleId" element={<PlannedPage />} />
             <Route path="access-denied" element={<StatusPage denied />} />
