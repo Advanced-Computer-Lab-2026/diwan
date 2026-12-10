@@ -39,6 +39,7 @@ import advisingDetailsRoutes from './routes/advising-details-routes.js';
 import gpaCalculatorRoutes from './routes/gpa-calculator-routes.js';
 import majorChangeRequestRoutes from './routes/major-change-request-routes.js';
 import officeHourRoutes from './routes/office-hour-routes.js';
+import instructorRoutes from './routes/instructor-routes.js';
 
 const app = express();
 
@@ -91,4 +92,5 @@ app.use('/api/advising-schedules', advisingDetailsRoutes);
 app.use('/api/gpa-calculator', gpaCalculatorRoutes);
 app.use('/api/major-change-requests', majorChangeRequestRoutes);
 app.use('/api/office-hours', officeHourRoutes);
+app.use('/api/instructors', instructorRoutes);
 export default app;

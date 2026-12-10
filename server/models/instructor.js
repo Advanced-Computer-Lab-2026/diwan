@@ -11,6 +11,8 @@ const instructorSchema = new mongoose.Schema(
       trim: true,
       match: [/^[^\s@]+@guc\.edu\.eg$/, 'Instructor email must be a GUC staff email'],
     },
+    // Sprint 3: shown to students with the email, e.g. "C7.214"
+    office: { type: String, trim: true, maxlength: 100, default: '' },
   },
   { timestamps: true }
 );

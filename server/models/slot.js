@@ -32,6 +32,13 @@ const slotSchema = new mongoose.Schema(
     maxCapacity: { type: Number, required: true, min: 1, validate: [Number.isSafeInteger, 'Capacity must be an integer'] },
     // Only change this with $inc (see the capacity rule) — never set it directly
     assignedCount: { type: Number, default: 0, min: 0, validate: [Number.isSafeInteger, 'Assigned count must be an integer'] },
+    // Sprint 3: who teaches this group (lecturer for a lecture, TA for a tutorial or lab).
+    // Empty means the offering's instructors teach it.
+    instructorIds: {
+      type: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Instructor' }],
+      default: [],
+      validate: [(v) => Array.isArray(v) && new Set(v.map(String)).size === v.length, 'Group instructors must not repeat'],
+    },
   },
   { timestamps: true, toJSON: { virtuals: true }, toObject: { virtuals: true } }
 );

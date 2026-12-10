@@ -19,12 +19,16 @@ export const emptySlot = (type, slots = []) => ({
 export const toSlotForm = (slot) => ({
   type: slot.type, groupNumber: slot.groupNumber, lectureGroup: slot.lectureGroup ?? '', maxCapacity: slot.maxCapacity,
   sessions: slot.sessions.map(({ day, startTime, endTime, room }) => ({ day, startTime, endTime, room })),
+  // Sprint 3: the group's own lecturer or TA, when one was set
+  ...(Array.isArray(slot.instructorIds) ? { instructorIds: slot.instructorIds.map(idOf) } : {}),
 });
 export const toSlotBody = (slot) => ({
   type: slot.type, groupNumber: Number(slot.groupNumber),
   lectureGroup: slot.type === 'Lecture' || slot.lectureGroup === '' ? null : Number(slot.lectureGroup),
   maxCapacity: Number(slot.maxCapacity),
   sessions: slot.sessions.map(({ day, startTime, endTime, room }) => ({ day, startTime, endTime, room: room.trim() })),
+  // Sprint 3: sent only once the form has a "Taught by" choice
+  ...(Array.isArray(slot.instructorIds) ? { instructorIds: slot.instructorIds } : {}),
 });
 export const formatTerm = (term) => term?.season ? `${term.season} ${term.academicYear}` : idOf(term) || 'Unknown term';
 export const formatGroups = (groups = []) => groups.length ? groups.map((group) => `${group.major} semester ${group.semester}`).join(', ') : 'None selected';

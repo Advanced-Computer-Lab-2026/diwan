@@ -1,4 +1,5 @@
 import { canDownloadSchedule } from './schedule-visibility.js';
+import { groupStaff } from './group-staff.js';
 
 // GUC week: Saturday to Thursday. A day with no session is a day off (req 31).
 export const WEEK_DAYS = ['Saturday', 'Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday'];
@@ -38,6 +39,8 @@ export function buildScheduleView({ student, term, schedule, slots }) {
       groupNumber: slot.groupNumber,
       lectureGroup: slot.lectureGroup ?? null,
       instructors: (slot.offeringId.instructorIds ?? []).map((instructor) => instructor.fullName),
+      // Sprint 3: the group's lecturer or TA with email and office
+      staff: groupStaff(slot, slot.offeringId.instructorIds),
       sessions: sessions.map(({ day, startTime, endTime, room }) => ({ day, startTime, endTime, room })),
     });
 
