@@ -82,6 +82,7 @@ export default function MajorChangeRequestsPage() {
               <DataTable
                 columns={COLUMNS}
                 rows={data.items}
+                rowTo={(row) => `/major-change-requests/${row.id}`}
                 caption="Major-change requests"
                 emptyTitle={filters.q || filters.status ? 'No requests match these filters' : 'No major-change requests yet'}
                 emptyDescription={filters.q || filters.status ? 'Try a different search or clear the filters.' : 'Requests appear here when students send them.'}
