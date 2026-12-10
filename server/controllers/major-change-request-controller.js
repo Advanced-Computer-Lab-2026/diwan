@@ -111,6 +111,7 @@ export const createMajorChangeRequest = async (req, res) => {
   if (blocker) throw new AppError(409, blocker);
 
   let request;
+  await MajorChangeRequest.init(); // Concurrent first writes rely on the unique pending-request index.
   try {
     request = await MajorChangeRequest.create({ studentId: student._id, fromMajor: student.major ?? null, toMajor, reason });
   } catch (error) {

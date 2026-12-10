@@ -233,4 +233,33 @@ test('advising feedback API', async (t) => {
     // Only their own ratings
     assert.equal((await call('GET', '/api/advising-feedback/received', dina)).body.items.every((item) => item.comment.startsWith('Rated')), true);
   });
+
+  await t.test('ratings in two terms from one student count once toward the three-student disclosure threshold', async () => {
+    const advisor = await Advisor.create({
+      fullName: 'Salma Amin', email: 'salma.amin@guc.edu.eg', passwordHash, inAdvisingSystem: true,
+    });
+    const first = await makeStudent({ advisor });
+    const second = await makeStudent({ advisor });
+    await StudentSchedule.create({ studentId: first._id, termId: spring._id, status: 'Processed' });
+    assert.equal((await rate(first, winter._id, 3, 'Winter feedback')).status, 201);
+    assert.equal((await rate(first, spring._id, 4, 'Spring feedback')).status, 201);
+    assert.equal((await rate(second, winter._id, 5)).status, 201);
+
+    const coordinatorView = await call('GET', `/api/advising-feedback/advisors/${advisor._id}`, coordinator);
+    assert.equal(coordinatorView.body.summary.count, 3);
+    assert.equal(coordinatorView.body.summary.average, 4);
+    const received = await call('GET', '/api/advising-feedback/received', advisor);
+    assert.equal(received.status, 200);
+    assert.equal(received.body.visible, false);
+    assert.equal(received.body.summary.count, 2);
+    assert.equal(received.body.summary.average, null);
+    assert.deepEqual(received.body.items, []);
+
+    const third = await makeStudent({ advisor, termDoc: spring });
+    assert.equal((await rate(third, spring._id, 4)).status, 201);
+    const unlocked = await call('GET', '/api/advising-feedback/received', advisor);
+    assert.equal(unlocked.body.visible, true);
+    assert.equal(unlocked.body.summary.count, 4);
+    assert.equal(unlocked.body.items.length, 4);
+  });
 });

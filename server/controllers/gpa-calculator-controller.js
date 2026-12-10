@@ -1,14 +1,20 @@
+import AcademicTerm from '../models/academic-term.js';
 import Course from '../models/course.js';
+import CourseOffering from '../models/course-offering.js';
+import Slot from '../models/slot.js';
 import Student from '../models/student.js';
+import StudentSchedule from '../models/student-schedule.js';
 import AppError from '../utils/app-error.js';
 import { buildAcademicHistory } from '../utils/academic-history.js';
 import { GPA_GRADES, parseGrade, projectGpa, summarizeProjection } from '../utils/gpa-calculator.js';
+import { pickCurrentTerm } from '../utils/schedule-view.js';
+import { STUDENT_VISIBLE_STATUSES } from '../utils/schedule-visibility.js';
 
 const STUDENT_FIELDS = 'studentId fullName studentType major currentSemester gpa completedHours advisingReasons';
 
 // Current courses first, then remaining curriculum courses. A course whose latest graded attempt
 // is a fail is a retake: its new grade replaces that fail
-const plannableCourses = (history) => {
+const plannableCourses = (history, scheduled) => {
   const latestGraded = new Map();
   for (const record of history.completed) latestGraded.set(record.id, record);
   const toCourse = (course, current) => {
@@ -23,7 +29,12 @@ const plannableCourses = (history) => {
       previousGrade,
     };
   };
-  const current = history.current.map((course) => toCourse(course, true));
+  const currentById = new Map(history.current.map((course) => [course.id, course]));
+  for (const course of scheduled) {
+    const id = String(course._id);
+    currentById.set(id, { ...course, id });
+  }
+  const current = [...currentById.values()].map((course) => toCourse(course, true));
   const currentIds = new Set(current.map((course) => course.id));
   const remaining = history.remaining.filter((course) => !currentIds.has(course.id)).map((course) => toCourse(course, false));
   return [...current, ...remaining];
@@ -37,14 +48,28 @@ const withoutEarlierSemesters = async (student, courses) => {
     String(course._id),
     course.studyPlan.find((plan) => plan.major === student.major)?.semester,
   ]));
-  return courses.filter((course) => !(semesterById.get(course.id) < student.currentSemester));
+  return courses.filter((course) => course.current || !(semesterById.get(course.id) < student.currentSemester));
 };
+
+async function currentScheduledCourses(student) {
+  const term = pickCurrentTerm(await AcademicTerm.find().select('termStart termEnd').lean());
+  if (!term) return [];
+  const schedule = await StudentSchedule.findOne({
+    studentId: student._id, termId: term._id, status: { $in: STUDENT_VISIBLE_STATUSES[student.studentType] },
+  }).select('courseIds slotIds').lean();
+  if (!schedule) return [];
+  // Template schedules may carry the course only through a teaching slot.
+  const offeringIds = await Slot.distinct('offeringId', { _id: { $in: schedule.slotIds ?? [] } });
+  const slotCourseIds = await CourseOffering.distinct('courseId', { _id: { $in: offeringIds } });
+  return Course.find({ _id: { $in: [...(schedule.courseIds ?? []), ...slotCourseIds] } })
+    .select('code name creditHours').sort({ code: 1 }).lean();
+}
 
 const loadCalculator = async (userId) => {
   const student = await Student.findById(userId).select(STUDENT_FIELDS).lean();
   if (!student) throw new AppError(404, 'Your student record could not be found');
-  const history = await buildAcademicHistory(student);
-  let courses = plannableCourses(history);
+  const [history, scheduled] = await Promise.all([buildAcademicHistory(student), currentScheduledCourses(student)]);
+  let courses = plannableCourses(history, scheduled);
   if (history.transcripts.length === 0) courses = await withoutEarlierSemesters(student, courses);
   return { student, courses };
 };

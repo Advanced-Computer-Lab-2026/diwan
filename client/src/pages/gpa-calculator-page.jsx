@@ -1,4 +1,4 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Calculator, Eraser } from 'lucide-react';
 import { DataTable } from '../components/data-table.jsx';
 import { PageHeading } from '../components/page-heading.jsx';
@@ -24,10 +24,8 @@ function outcomeMessages({ projection, studentType }) {
   const messages = [];
   if (current.standing === 'Probation' && projected.standing === 'Good') {
     messages.push({ tone: 'notice', text: `You would leave probation, and next semester's allowance would rise to ${formatAllowance(projected.allowance)}.` });
-    if (studentType === 'Advising') {
-      messages.push(projection.otherAdvisingReasons.length > 0
-        ? { tone: 'notice notice-warning', text: `You would still be in advising because of: ${projection.otherAdvisingReasons.map((reason) => ADVISING_REASON_LABELS[reason] ?? reason).join(', ')}.` }
-        : { tone: 'notice', text: 'Probation would no longer be a reason for advising. Your advisor confirms any change to your advising status.' });
+    if (studentType === 'Advising' && projection.otherAdvisingReasons.length === 0) {
+      messages.push({ tone: 'notice', text: 'Probation would no longer be a reason for advising. Your advisor confirms any change to your advising status.' });
     }
   } else if (current.standing !== 'Probation' && projected.standing === 'Probation') {
     messages.push({ tone: 'notice notice-warning', text: `These grades would put you on probation (GPA 3.70 or above), and next semester's allowance would drop to ${formatAllowance(projected.allowance)}.${studentType === 'Normal' ? ' Probation is a reason for advising.' : ''}` });
@@ -35,6 +33,9 @@ function outcomeMessages({ projection, studentType }) {
     messages.push({ tone: 'notice notice-warning', text: 'You would stay on probation. To leave it, your GPA must go below 3.70.' });
   } else {
     messages.push({ tone: 'notice', text: 'You would stay in good standing.' });
+  }
+  if (studentType === 'Advising' && projection.otherAdvisingReasons.length > 0) {
+    messages.push({ tone: 'notice notice-warning', text: `You would still be in advising because of: ${projection.otherAdvisingReasons.map((reason) => ADVISING_REASON_LABELS[reason] ?? reason).join(', ')}.` });
   }
   return messages;
 }
@@ -71,37 +72,55 @@ export default function GpaCalculatorPage() {
   const [result, setResult] = useState(null);
   const [submitError, setSubmitError] = useState('');
   const [calculating, setCalculating] = useState(false);
+  const timer = useRef(null);
+  const version = useRef(0);
 
-  const selections = Object.entries(selected).filter(([, grade]) => grade !== '').map(([courseId, grade]) => ({ courseId, grade: Number(grade) }));
+  useEffect(() => () => {
+    clearTimeout(timer.current);
+    version.current += 1;
+  }, []);
 
   function changeGrade(courseId, grade) {
-    setSelected((current) => ({ ...current, [courseId]: grade }));
-    // An older result would no longer match the chosen grades
+    const next = { ...selected };
+    if (grade === '') delete next[courseId];
+    else next[courseId] = Number(grade);
+    setSelected(next);
+    clearTimeout(timer.current);
+    version.current += 1;
+    setCalculating(false);
     setResult(null);
     setSubmitError('');
+    if (Object.keys(next).length) {
+      timer.current = setTimeout(() => calculate(next), 150);
+    }
   }
 
   function clearGrades() {
+    clearTimeout(timer.current);
+    version.current += 1;
+    setCalculating(false);
     setSelected({});
     setResult(null);
     setSubmitError('');
   }
 
-  async function calculate(event) {
-    event.preventDefault();
-    if (selections.length === 0) {
+  async function calculate(grades) {
+    clearTimeout(timer.current);
+    const requestVersion = ++version.current;
+    const courses = Object.entries(grades).map(([courseId, grade]) => ({ courseId, grade }));
+    if (courses.length === 0) {
       setSubmitError('Choose an expected grade for at least one course.');
       return;
     }
     setCalculating(true);
     setSubmitError('');
     try {
-      const { projection } = await previewMyGpa(null, { courses: selections });
-      setResult(projection);
+      const { projection } = await previewMyGpa(null, { courses });
+      if (version.current === requestVersion) setResult(projection);
     } catch (requestError) {
-      setSubmitError(requestError.message);
+      if (version.current === requestVersion) setSubmitError(requestError.message);
     } finally {
-      setCalculating(false);
+      if (version.current === requestVersion) setCalculating(false);
     }
   }
 
@@ -136,7 +155,7 @@ export default function GpaCalculatorPage() {
               {missingGpa && <div className="notice notice-warning" role="status">Your GPA has not been recorded yet, so it cannot be projected. It appears here once the administration records it.</div>}
             </section>
 
-            <form className="panel" aria-labelledby="gpa-grades-heading" onSubmit={calculate} noValidate>
+            <form className="panel" aria-labelledby="gpa-grades-heading" onSubmit={(event) => { event.preventDefault(); calculate(selected); }} noValidate>
               <div className="panel-header">
                 <div>
                   <p className="eyebrow">What if</p>
@@ -154,7 +173,7 @@ export default function GpaCalculatorPage() {
               </div>
               {submitError && <div className="form-error" role="alert">{submitError}</div>}
               <div className="gpa-calculator-actions">
-                <button type="button" className="button button-secondary" onClick={clearGrades} disabled={calculating || selections.length === 0}><Eraser size={16} aria-hidden="true" />Clear grades</button>
+                <button type="button" className="button button-secondary" onClick={clearGrades} disabled={Object.keys(selected).length === 0}><Eraser size={16} aria-hidden="true" />Clear grades</button>
                 <button type="submit" className="button button-primary" disabled={calculating}><Calculator size={16} aria-hidden="true" />{calculating ? 'Calculating...' : 'Calculate GPA'}</button>
               </div>
             </form>
@@ -170,7 +189,7 @@ export default function GpaCalculatorPage() {
                 <dl className="metric-grid">
                   <div className="metric"><dt className="detail-label">Projected GPA</dt><dd>{formatGpa(result.projected.gpa)}<span className="gpa-calculator-change">Now {formatGpa(result.current.gpa)}</span></dd></div>
                   <div className="metric"><dt className="detail-label">Projected standing</dt><dd><StatusBadge status={result.projected.standing} /></dd></div>
-                  <div className="metric"><dt className="detail-label">Courses graded</dt><dd>{selections.length}</dd></div>
+                  <div className="metric"><dt className="detail-label">Courses graded</dt><dd>{Object.keys(selected).length}</dd></div>
                   <div className="metric"><dt className="detail-label">Allowance in semester {result.nextSemester}</dt><dd>{formatAllowance(result.projected.allowance)}<span className="gpa-calculator-change">Now {formatAllowance(result.current.allowance)}</span></dd></div>
                 </dl>
                 <div className="gpa-calculator-messages" role="status">

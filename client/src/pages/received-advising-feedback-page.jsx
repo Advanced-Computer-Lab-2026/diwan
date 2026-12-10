@@ -28,7 +28,7 @@ export default function ReceivedAdvisingFeedbackPage() {
             <h2>Feedback appears once {data.minimumRatings} students have rated you</h2>
             <p>{data.summary.count === 0
               ? 'No student has rated your advising yet.'
-              : `${data.summary.count} ${data.summary.count === 1 ? 'student has' : 'students have'} rated you so far. ${remaining} more ${remaining === 1 ? 'rating is' : 'ratings are'} needed, so no comment can be traced back to one student.`}</p>
+              : `${data.summary.count} ${data.summary.count === 1 ? 'student has' : 'students have'} rated you so far. Your feedback appears when ${remaining} more ${remaining === 1 ? 'student rates' : 'students rate'} you.`}</p>
           </section>
         )}
         {data?.visible && (

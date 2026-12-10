@@ -5,11 +5,16 @@ import mongoose from 'mongoose';
 import jwt from 'jsonwebtoken';
 import { MongoMemoryServer } from 'mongodb-memory-server';
 import AcademicRecord from '../models/academic-record.js';
+import AcademicTerm from '../models/academic-term.js';
 import Admin from '../models/admin.js';
 import Advisor from '../models/advisor.js';
 import Coordinator from '../models/coordinator.js';
 import Course from '../models/course.js';
+import CourseOffering from '../models/course-offering.js';
+import Instructor from '../models/instructor.js';
+import Slot from '../models/slot.js';
 import Student from '../models/student.js';
+import StudentSchedule from '../models/student-schedule.js';
 
 // Sprint 3 GPA calculator: students project their GPA from expected grades
 test('GPA calculator API', async (t) => {
@@ -192,5 +197,33 @@ test('GPA calculator API', async (t) => {
     assert.equal(stored.gpa, 3.8);
     assert.equal(stored.completedHours, 96);
     assert.deepEqual(stored.advisingReasons, ['probation', 'unattendedCourses']);
+  });
+
+  await t.test('a normal student sees scheduled courses as current before transcript records exist', async () => {
+    const day = 86400000;
+    const term = await AcademicTerm.create({
+      season: 'Winter', academicYear: '2026/2027', createdBy: admin._id,
+      termStart: new Date(Date.now() - 10 * day), teachingStart: new Date(Date.now() - day),
+      teachingEnd: new Date(Date.now() + 20 * day), termEnd: new Date(Date.now() + 30 * day),
+      advisingDeadline: new Date(), swapDeadline: new Date(),
+    });
+    const lecturer = await Instructor.create({ fullName: 'Nadia Samir', email: 'nadia.samir@guc.edu.eg' });
+    const scheduled = await course('CSEN 501', 4, 'CS', 5);
+    const offering = await CourseOffering.create({
+      courseId: scheduled._id, termId: term._id, instructorIds: [lecturer._id],
+      eligibleGroups: [{ major: 'CS', semester: 5 }], isPublished: true, createdBy: admin._id,
+    });
+    const slot = await Slot.create({
+      offeringId: offering._id, type: 'Lecture', groupNumber: 1, maxCapacity: 20, assignedCount: 1,
+      sessions: [{ day: 'Sunday', startTime: '10:00', endTime: '11:00', room: 'C1' }],
+    });
+    await StudentSchedule.create({ studentId: normal._id, termId: term._id, slotIds: [slot._id], status: 'Processed' });
+    const weekly = await call('GET', '/api/schedules/me', normal);
+    assert.equal(weekly.status, 200);
+    assert.deepEqual(weekly.body.courses.map(({ code }) => code), [scheduled.code]);
+
+    const calculator = await getCalculator(normal);
+    assert.equal(calculator.status, 200);
+    assert.deepEqual(calculator.body.courses.filter((item) => item.current).map(({ code }) => code), [scheduled.code]);
   });
 });
