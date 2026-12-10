@@ -1,0 +1,15 @@
+/* Advising feedback (components/star-rating.jsx, pages/my-advising-feedback-page.jsx, pages/advising-feedback-page.jsx, pages/advising-feedback-detail-page.jsx, pages/received-advising-feedback-page.jsx) */
+.advising-feedback-stars { display: inline-flex; align-items: center; gap: 2px; white-space: nowrap; }
+.advising-feedback-star-on { color: var(--warning); fill: var(--warning); }
+.advising-feedback-star-off { color: var(--border); }
+.advising-feedback-score { margin-left: var(--space-2); color: var(--muted); font-size: 12px; }
+.advising-feedback-star-input { margin: 0; padding: 0; border: 0; }
+.advising-feedback-star-input legend { margin-bottom: var(--space-2); font-weight: 600; }
+.advising-feedback-star-options { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-1); }
+.advising-feedback-star-option { display: inline-flex; padding: var(--space-1); border-radius: 6px; cursor: pointer; }
+.advising-feedback-star-option input { position: absolute; opacity: 0; pointer-events: none; }
+.advising-feedback-star-option:focus-within { outline: 2px solid var(--teal); outline-offset: 1px; }
+.advising-feedback-form { display: grid; gap: var(--space-4); margin-top: var(--space-4); }
+.advising-feedback-actions { display: flex; justify-content: flex-end; gap: var(--space-3); }
+.advising-feedback-comment { white-space: pre-wrap; overflow-wrap: anywhere; }
+@media (max-width: 600px) { .advising-feedback-actions .button { width: 100%; justify-content: center; } }
